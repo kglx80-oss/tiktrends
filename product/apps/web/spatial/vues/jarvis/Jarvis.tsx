@@ -7,14 +7,14 @@ import {
   conceptPropose, citationsReponse, titreValide, ACTION_PREMIERE_MARQUE, TITRE_ONBOARDING_JARVIS, SOUS_TITRE_ONBOARDING_JARVIS, ENTREES_ONBOARDING_JARVIS,
   lienGesteJarvis, suiteReponseJarvis, EFFET_GESTES_JARVIS, EFFET_POURQUOI, LIBELLE_AUTRE_VARIABLE, LIBELLE_POURQUOI,
   type CategorieJarvis, type EncartKpiJarvis, type IterationRecente, type ConceptPropose, type TypeContexteJarvis, type GesteJarvis, type CandidatIteration,
-  type VarianteEssaiJarvis,
+  type VarianteEssaiJarvis, hauteurFilTelephone,
 } from '@tiktrends/core';
 import { GestesEssaiTexte } from './GestesEssaiTexte';
 import { chatThreadAction, clearChatAction, onboardingThreadAction, clearOnboardingAction, type ChatTurn } from '../../../app/actions/jarvis-chat';
 import { creerConversationAction, renommerConversationAction } from '../../../app/actions/jarvis-conversations';
 import { draftConceptAction, type DraftView } from '../../../app/actions/adsmap-draft';
 import { Brouillon } from '../resultats/Brouillon';
-import { EnTete, Ic, Lien, Vue } from '../../communs';
+import { EnTete, Ic, Lien, Vue, useTelephone } from '../../communs';
 import { useSpatial } from '../../coquille/contexte';
 import { boutonAction, FERME } from '../projet/action-serveur';
 
@@ -144,6 +144,26 @@ export function Jarvis(p: PropsJarvis) {
   const maintenant = useMemo(() => new Date(p.maintenant), [p.maintenant]);
 
   useEffect(() => { if (fil.current) fil.current.scrollTop = fil.current.scrollHeight; }, [tours.length, partiel]);
+
+  // Au téléphone, la tuile du fil (hauteur fixe de la maquette, 480 px au moins)
+  // poussait le compositeur sous la barre du bas au premier écran · sa hauteur
+  // s'arrête au-dessus du rail (`hauteurFilTelephone`), selon sa position dans
+  // la page, relue à chaque changement de largeur (rotation).
+  const telephone = useTelephone();
+  const tuileFil = useRef<HTMLDivElement>(null);
+  const [hautFil, setHautFil] = useState<number | null>(null);
+  useEffect(() => {
+    if (!telephone) { setHautFil(null); return; }
+    let largeur = -1;
+    const mesurer = () => {
+      if (window.innerWidth === largeur || !tuileFil.current) return;
+      largeur = window.innerWidth;
+      setHautFil(tuileFil.current.getBoundingClientRect().top + window.scrollY);
+    };
+    mesurer();
+    window.addEventListener('resize', mesurer);
+    return () => window.removeEventListener('resize', mesurer);
+  }, [telephone]);
 
   const actif = sansMarque ? tours.length > 0 || enCours : !!ouverte && (tours.length > 0 || enCours);
   const titreOuvert = ouverte ? (conversations.find((c) => c.id === ouverte.id)?.titre ?? (tours.find((t) => t.role === 'user')?.content.slice(0, 60) || 'Nouvelle conversation')) : 'Jarvis';
@@ -382,7 +402,7 @@ export function Jarvis(p: PropsJarvis) {
           )}
           {p.annexes && p.marque && <Annexes a={p.annexes} marque={p.marque.nom} />}
         </aside>
-        <div className="tile jchat">
+        <div className="tile jchat" ref={tuileFil} style={telephone && hautFil !== null ? hauteurFilTelephone(hautFil) : undefined}>
           <header className="jch">
             <span className="orb">J</span>
             <div style={{ flex: 1, minWidth: 0, display: 'grid' }}><strong>{sansMarque ? (actif ? 'Accueil' : 'Jarvis') : actif ? titreOuvert : 'Jarvis'}</strong><small className="faint">{sansMarque ? 'Sans marque · Jarvis t’aide à démarrer' : 'S’appuie sur : Fiche marque · Résultats mesurés · Veille'}</small></div>
