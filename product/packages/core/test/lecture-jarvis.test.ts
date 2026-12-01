@@ -30,16 +30,48 @@ describe('questionLisible · le JSON joint devient un libellé', () => {
     expect(q.joints.map((j) => j.libelle)).toEqual(['Pub · Typology']);
   });
 
-  it('sans annonceur · un libellé neutre ; un JSON rogné par la borne de 4 000 signes ne s’affiche pas non plus', () => {
-    expect(questionLisible(JSON.stringify({ reference: 'x' })).joints[0]!.libelle).toBe('Pub · annonce de la Veille');
-    const rogne = questionLisible(`Demande.\n\n${PUB.slice(0, 40)}`);
-    expect(rogne.texte).toBe('Demande.');
-    expect(rogne.joints).toEqual([{ libelle: 'Pub · annonce de la Veille', note: null, texte: null }]);
+  it('sans annonceur · un libellé neutre ; sans texte publicitaire · la ligne elle-même reste dépliable', () => {
+    const q = questionLisible(JSON.stringify({ reference: 'x' }));
+    expect(q.joints).toEqual([{ libelle: 'Pub · annonce de la Veille', note: null, texte: '{"reference":"x"}' }]);
   });
 
-  it('un autre objet joint · ses valeurs en clair, jamais l’objet brut', () => {
-    const q = questionLisible('Regarde.\n\n{"lot":"Lot 3","n":4}');
-    expect(q.joints).toEqual([{ libelle: 'Données jointes', note: null, texte: 'lot : Lot 3\nn : 4' }]);
+  it('un JSON rogné · reconnu SEULEMENT en dernière ligne d’une question arrivée à la borne de 4 000 signes', () => {
+    const debut = `Demande.\n\n${SOURCE}\n\n`;
+    const coupe = (debut + PUB.slice(0, -2) + 'x'.repeat(4000)).slice(0, 4000);
+    const q = questionLisible(coupe);
+    expect(q.texte).toBe('Demande.');
+    expect(q.joints).toEqual([{ libelle: 'Pub · annonce de la Veille', note: SOURCE, texte: coupe.slice(debut.length) }]);
+    // Loin de la borne · la même ligne est du texte, gardé.
+    expect(questionLisible(`Demande.\n\n${PUB.slice(0, 40)}`)).toEqual({ texte: `Demande.\n\n${PUB.slice(0, 40)}`, joints: [] });
+  });
+
+  it('un autre objet joint · ses valeurs en clair, objets imbriqués et listes compris, jamais vide', () => {
+    expect(questionLisible('Regarde.\n\n{"lot":"Lot 3","n":4}').joints).toEqual([{ libelle: 'Données jointes', note: null, texte: 'lot : Lot 3\nn : 4' }]);
+    expect(questionLisible('{"campagne":{"budget":1200},"notes":["a","b"]}').joints[0]!.texte).toBe('campagne.budget : 1200\nnotes : a, b');
+    expect(questionLisible('{}').joints[0]!.texte).toBe('{}');
+  });
+
+  /**
+   * Relecture sécurité (PR #1149) · aucun texte réellement écrit ne sort de l'écran.
+   * Pour chaque entrée, chaque mot hors JSON se retrouve dans la question ou dans
+   * un contenu joint dépliable.
+   */
+  it('aucun mot écrit ne disparaît · texte après la pub, vraie question commençant comme une pub, objet imbriqué', () => {
+    const cas = [
+      `Demande.\n\n${PUB}\nEt garde le ton sobre surtout.`,
+      'Pourquoi ce champ ?\n\n{"reference": est-ce obligatoire pour la campagne',
+      '{"campagne":{"budget":1200},"notes":["a"]}',
+      `${SOURCE}\n\n${PUB}`,
+    ];
+    for (const entree of cas) {
+      const q = questionLisible(entree);
+      const lu = [q.texte, ...q.joints.flatMap((j) => [j.note ?? '', j.texte])].join('\n');
+      const mots = entree.split('\n').filter((l) => !/^\s*\{.*\}\s*$/.test(l)).join(' ').split(/\s+/).filter(Boolean);
+      for (const m of mots) expect(lu, `« ${m} » a disparu de l’écran · ${JSON.stringify(entree)}`).toContain(m);
+      for (const j of q.joints) expect(j.texte.trim(), 'une pièce jointe vide').not.toBe('');
+    }
+    expect(questionLisible(cas[0]!).texte).toBe('Demande.\n\nEt garde le ton sobre surtout.');
+    expect(questionLisible(cas[1]!)).toEqual({ texte: cas[1], joints: [] });
   });
 });
 
@@ -75,5 +107,40 @@ describe('blocsMarkdown · la réponse en blocs et segments', () => {
     expect(blocsMarkdown('<img src=x onerror=alert(1)> **ok**')).toEqual([
       { type: 'paragraphe', lignes: [[{ t: '<img src=x onerror=alert(1)> ' }, { t: 'ok', gras: true }]] },
     ]);
+  });
+});
+
+/**
+ * Relecture sécurité (PR #1149) · ce module tourne au rendu serveur · une réponse
+ * piégée ne doit pas bloquer la boucle Node. L'ancien intertitre prenait 1,3 s à
+ * 2 000 espaces, 9,6 s à 4 000 (cubique). Chaque forme coûteuse pour une expression
+ * qui revient en arrière est mesurée sur 32 000 signes (meilleur de trois essais).
+ */
+describe('blocsMarkdown · coût linéaire, mesuré', () => {
+  const N = 32_000;
+  const pieges: Record<string, string> = {
+    'intertitre suivi d’espaces': '# a' + ' '.repeat(N) + 'b',
+    'intertitre de dièses': '# ' + '#'.repeat(N) + ' x',
+    'puce suivie d’espaces': '- a' + ' '.repeat(N) + 'b',
+    'numéro suivi d’espaces': '1. a' + ' '.repeat(N) + 'b',
+    'presque filet': '-' + ' -'.repeat(N / 2) + ' x',
+    'fin de ligne en espaces': 'a' + ' '.repeat(N) + 'b',
+    'gras jamais fermé': '**x '.repeat(N / 4),
+    'gras souligné jamais fermé': '__x '.repeat(N / 4),
+    'italiques jamais fermés': '*x '.repeat(N / 3),
+    'code jamais fermé': '`x '.repeat(N / 3),
+    'astérisques et espaces': '* '.repeat(N / 2) + 'x',
+  };
+  for (const [nom, texte] of Object.entries(pieges)) {
+    it(`${nom} · sous 50 ms`, () => {
+      let meilleur = Infinity;
+      for (let k = 0; k < 3; k++) { const t0 = performance.now(); blocsMarkdown(texte); questionLisible(texte); meilleur = Math.min(meilleur, performance.now() - t0); }
+      expect(meilleur, `${nom} · ${meilleur.toFixed(1)} ms pour ${texte.length} signes`).toBeLessThan(50);
+    });
+  }
+
+  it('l’intertitre garde son texte · `#` de fermeture retirés, `C#` gardé', () => {
+    expect(blocsMarkdown('## Plan ##')).toEqual([{ type: 'titre', ligne: [{ t: 'Plan' }] }]);
+    expect(blocsMarkdown('## Langage C#')).toEqual([{ type: 'titre', ligne: [{ t: 'Langage C#' }] }]);
   });
 });

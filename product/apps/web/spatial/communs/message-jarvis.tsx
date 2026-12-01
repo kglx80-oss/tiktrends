@@ -42,7 +42,8 @@ function Ligne({ l }: { l: LigneMd }) {
 export function TexteJarvis({ texte }: { texte: string }) {
   const blocs = blocsMarkdown(texte);
   const seul = blocs.length === 1 ? blocs[0]! : null;
-  if (!blocs.length) return null;
+  // Rien de lisible en markdown (un filet seul) · le texte tel quel, jamais une bulle vide.
+  if (!blocs.length) return <>{lignes(texte)}</>;
   if (seul?.type === 'paragraphe') return <>{seul.lignes.map((l, i) => <Fragment key={i}>{i > 0 && <br />}<Ligne l={l} /></Fragment>)}</>;
   return (
     <>
@@ -68,13 +69,11 @@ export function QuestionJarvis({ contenu, children }: { contenu: string; childre
         {lignes(q.texte)}
         {q.joints.map((j, i) => {
           const cadre = q.texte || i ? JOINT : { ...JOINT, marginTop: 0, borderTop: 0 };
-          // Rien à déplier · le libellé seul, pas un bouton qui n'ouvre rien.
-          if (!j.note && !j.texte) return <span key={i} data-joint="" style={{ ...cadre, ...JOINT_RESUME, cursor: 'auto' }}>{j.libelle}</span>;
           return (
             <details key={i} data-joint="" style={cadre}>
               <summary style={JOINT_RESUME}>{j.libelle}</summary>
               {j.note && <small style={JOINT_NOTE}>{j.note}</small>}
-              {j.texte && <span style={{ display: 'block', paddingBottom: 6 }}>{lignes(j.texte)}</span>}
+              <span style={{ display: 'block', paddingBottom: 6, overflowWrap: 'anywhere' }}>{lignes(j.texte)}</span>
             </details>
           );
         })}

@@ -20,8 +20,11 @@ export interface PieceJointeJarvis {
   libelle: string;
   /** La mention qui l'accompagnait dans la question (ce que Jarvis a reçu), s'il y en a une. */
   note: string | null;
-  /** Le contenu joint, en clair (le texte publicitaire), s'il y en a un. */
-  texte: string | null;
+  /**
+   * Le contenu joint, en clair (le texte publicitaire, les valeurs d'un objet) ·
+   * jamais vide · à défaut, la ligne telle qu'elle a été écrite (rien ne sort de l'écran).
+   */
+  texte: string;
 }
 
 export interface QuestionLisible {
@@ -32,50 +35,78 @@ export interface QuestionLisible {
 
 /** La mention que `brouillonJarvisVeille` place juste avant la pub jointe. */
 const MENTION_SOURCE = /^Source : données publicitaires externes\b/;
-/** Une pub de la Veille dont le JSON a été rogné (borne de 4 000 signes) · reconnue à son début. */
-const DEBUT_PUB = /^\{\s*"reference"\s*:/;
+/**
+ * Une pub de la Veille dont le JSON a été rogné · `brouillonJarvisVeille` borne la
+ * question à 4 000 signes (la route aussi) · seule la DERNIÈRE ligne d'une question
+ * arrivée à cette borne, ouverte comme `JSON.stringify` ouvre la pub, est reconnue.
+ */
+const BORNE_QUESTION = 4000;
+const MARGE_BORNE = 10;
+const DEBUT_PUB = '{"reference":"';
 
 const chaine = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
-function objetJson(paragraphe: string): Record<string, unknown> | null {
-  const t = paragraphe.trim();
-  if (!t.startsWith('{') || !t.endsWith('}')) return null;
+function objetJson(ligne: string): Record<string, unknown> | null {
+  if (!ligne.startsWith('{') || !ligne.endsWith('}')) return null;
   try {
-    const v: unknown = JSON.parse(t);
+    const v: unknown = JSON.parse(ligne);
     return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
   } catch { return null; }
 }
 
-function pieceJointe(paragraphe: string): Omit<PieceJointeJarvis, 'note'> | null {
-  const o = objetJson(paragraphe);
+/** Les valeurs d'un objet joint, en clair · `campagne.budget : 1200`, `notes : a, b`. */
+function aplatir(o: Record<string, unknown>, prefixe = '', profondeur = 0): string[] {
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(o)) {
+    const cle = prefixe ? `${prefixe}.${k}` : k;
+    if (v === null || ['string', 'number', 'boolean'].includes(typeof v)) out.push(`${cle} : ${String(v)}`);
+    else if (Array.isArray(v) && v.every((x) => x === null || ['string', 'number', 'boolean'].includes(typeof x))) out.push(`${cle} : ${v.map(String).join(', ')}`);
+    else if (v && typeof v === 'object' && !Array.isArray(v) && profondeur < 4) out.push(...aplatir(v as Record<string, unknown>, cle, profondeur + 1));
+    else out.push(`${cle} : ${JSON.stringify(v)}`);
+  }
+  return out;
+}
+
+function pieceJointe(ligne: string, derniere: boolean, aLaBorne: boolean): Omit<PieceJointeJarvis, 'note'> | null {
+  const o = objetJson(ligne);
   if (o && ('reference' in o || 'textePublicitaire' in o)) {
-    return { libelle: `Pub · ${chaine(o.annonceur) ?? 'annonce de la Veille'}`, texte: chaine(o.textePublicitaire) };
+    return { libelle: `Pub · ${chaine(o.annonceur) ?? 'annonce de la Veille'}`, texte: chaine(o.textePublicitaire) ?? ligne };
   }
   if (o) {
-    // Un autre objet joint · ses valeurs simples, en clair, jamais l'objet brut.
-    const lignes = Object.entries(o)
-      .filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
-      .map(([k, v]) => `${k} : ${String(v)}`);
-    return { libelle: 'Données jointes', texte: lignes.length ? lignes.join('\n') : null };
+    const lignes = aplatir(o);
+    return { libelle: 'Données jointes', texte: lignes.length ? lignes.join('\n') : ligne };
   }
-  if (DEBUT_PUB.test(paragraphe.trim())) return { libelle: 'Pub · annonce de la Veille', texte: null };
+  if (derniere && aLaBorne && ligne.startsWith(DEBUT_PUB)) return { libelle: 'Pub · annonce de la Veille', texte: ligne };
   return null;
 }
 
-/** La question d'une personne telle que l'écran la montre · le JSON joint devient un libellé. */
+/**
+ * La question d'une personne telle que l'écran la montre · une LIGNE qui est un
+ * objet JSON (`JSON.stringify` n'écrit jamais de retour à la ligne) devient un
+ * libellé, dont le contenu reste dépliable · tout le reste est gardé tel quel.
+ */
 export function questionLisible(contenu: string): QuestionLisible {
-  const paragraphes = contenu.split(/\n[ \t]*\n/);
+  const lignes = contenu.split('\n');
+  let derniere = lignes.length - 1;
+  while (derniere > 0 && !lignes[derniere]!.trim()) derniere--;
+  const aLaBorne = contenu.length >= BORNE_QUESTION - MARGE_BORNE;
   const gardes: string[] = [];
   const joints: PieceJointeJarvis[] = [];
-  for (const p of paragraphes) {
-    const j = pieceJointe(p);
-    if (!j) { gardes.push(p); continue; }
+  lignes.forEach((brute, i) => {
+    const j = pieceJointe(brute.trim(), i === derniere, aLaBorne);
+    if (!j) { gardes.push(brute); return; }
     // La mention de la source accompagne la pub · elle passe sous le libellé.
-    const prec = gardes.length ? gardes[gardes.length - 1]!.trim() : '';
-    const note = MENTION_SOURCE.test(prec) ? (gardes.pop(), prec) : null;
+    let k = gardes.length - 1;
+    while (k >= 0 && !gardes[k]!.trim()) k--;
+    const prec = k >= 0 ? gardes[k]!.trim() : '';
+    const note = MENTION_SOURCE.test(prec) ? prec : null;
+    if (note) gardes.splice(k, 1);
     joints.push({ ...j, note });
-  }
-  return { texte: gardes.join('\n\n').trim(), joints };
+  });
+  // Les lignes retirées laissent des blancs · deux retours au plus, comme un paragraphe.
+  const texte: string[] = [];
+  for (const l of gardes) if (l.trim() || (texte.length && texte[texte.length - 1]!.trim())) texte.push(l);
+  return { texte: texte.join('\n').trim(), joints };
 }
 
 /* ───────────────────────────── markdown léger ───────────────────────────── */
@@ -88,13 +119,43 @@ export type BlocMd =
   | { type: 'titre'; ligne: LigneMd }
   | { type: 'liste'; ordonnee: boolean; debut: number; items: LigneMd[] };
 
-const TITRE = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
-const PUCE = /^\s{0,3}[-*•+]\s+(.*)$/;
-const NUMERO = /^\s{0,3}(\d{1,3})[.)]\s+(.*)$/;
-const FILET = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
-/** Code, gras (`**` ou `__`), italique (`*`) · un délimiteur ouvert sans fermeture reste du texte (réponse en cours). */
-const EN_LIGNE = /`([^`\n]+)`|\*\*(?=\S)([^\n]*?\S)\*\*|__(?=\S)([^\n]*?\S)__|\*(?=[^\s*])([^*\n]*?[^\s*])\*|\*([^\s*])\*/g;
+/*
+ * Coût LINÉAIRE en la longueur d'une ligne, garanti (relecture sécurité de la PR #1149) ·
+ * ce module tourne aussi au rendu serveur, une réponse piégée ne doit pas bloquer
+ * la boucle Node. Aucune expression ici n'a deux quantificateurs qui se disputent
+ * les mêmes caractères (l'ancien `#{1,6}\s+(.*?)\s*#*\s*$` était cubique · 8,6 s
+ * pour une ligne de 4 000 espaces), et le gras, l'italique et le code sont lus à la
+ * main · chaque caractère est parcouru un nombre borné de fois. Garde mesurée dans
+ * `test/lecture-jarvis.test.ts` (32 000 signes, sous 50 ms).
+ */
+const TITRE = /^[ \t]{0,3}#{1,6}[ \t]+(.*)$/;
+const PUCE = /^[ \t]{0,3}[-*•+][ \t]+(.*)$/;
+const NUMERO = /^[ \t]{0,3}(\d{1,3})[.)][ \t]+(.*)$/;
 
+const blanc = (c: string | undefined) => c === undefined || c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\u00a0';
+
+/** `---`, `***`, `___` (espaces permis) · un filet sépare, il ne s'affiche pas. */
+function estFilet(ligne: string): boolean {
+  const t = ligne.replace(/[ \t]/g, '');
+  if (t.length < 3 || !'-*_'.includes(t[0]!)) return false;
+  for (const c of t) if (c !== t[0]) return false;
+  return true;
+}
+
+/** Le texte d'un intertitre · les `#` de fermeture retirés (précédés d'un blanc), en un passage. */
+function texteTitre(brut: string): string {
+  const t = brut.trimEnd();
+  let k = t.length;
+  while (k > 0 && t[k - 1] === '#') k--;
+  return k === t.length || (k > 0 && !blanc(t[k - 1])) ? t : t.slice(0, k).trimEnd();
+}
+
+/**
+ * Code, gras (`**` ou `__`), italique (`*`) · un délimiteur ouvert sans fermeture
+ * reste du texte (réponse en cours). Un gras sans fermeture rend tout gras suivant
+ * du même délimiteur impossible sur la ligne (ses fermetures possibles sont un
+ * sous-ensemble) · on ne le cherche plus, d'où le coût linéaire.
+ */
 function enLigne(s: string, gras = false): LigneMd {
   const out: LigneMd = [];
   const pousser = (seg: SegmentMd) => {
@@ -104,17 +165,35 @@ function enLigne(s: string, gras = false): LigneMd {
     else out.push(seg);
   };
   const base = (t: string): SegmentMd => (gras ? { t, gras: true } : { t });
+  const morts = new Set<string>();
+  let texte = '';
+  const vider = () => { pousser(base(texte)); texte = ''; };
   let i = 0;
-  for (const m of s.matchAll(EN_LIGNE)) {
-    pousser(base(s.slice(i, m.index)));
-    if (m[1] !== undefined) pousser({ t: m[1], code: true });
-    else if (m[2] !== undefined || m[3] !== undefined) {
-      if (gras) pousser(base(m[0]));
-      else for (const seg of enLigne((m[2] ?? m[3])!, true)) pousser(seg);
-    } else pousser({ ...base(m[4] ?? m[5]!), italique: true });
-    i = m.index! + m[0].length;
+  while (i < s.length) {
+    const c = s[i]!;
+    if (c === '`' && !morts.has('`')) {
+      const j = s.indexOf('`', i + 1);
+      if (j === -1) morts.add('`');
+      else if (j > i + 1) { vider(); pousser({ t: s.slice(i + 1, j), code: true }); i = j + 1; continue; }
+    }
+    if ((c === '*' || c === '_') && s[i + 1] === c) {
+      const d = c + c;
+      if (gras) { texte += d; i += 2; continue; }
+      if (!morts.has(d) && !blanc(s[i + 2])) {
+        let k = s.indexOf(d, i + 3);
+        while (k !== -1 && blanc(s[k - 1])) k = s.indexOf(d, k + 1);
+        if (k === -1) morts.add(d);
+        else { vider(); for (const seg of enLigne(s.slice(i + 2, k), true)) pousser(seg); i = k + 2; continue; }
+      }
+    }
+    if (c === '*' && !blanc(s[i + 1]) && s[i + 1] !== '*') {
+      // Le contenu d'un italique n'a pas d'astérisque · sa fermeture est le prochain `*`, ou rien.
+      const k = s.indexOf('*', i + 1);
+      if (k !== -1 && !blanc(s[k - 1])) { vider(); pousser({ ...base(s.slice(i + 1, k)), italique: true }); i = k + 1; continue; }
+    }
+    texte += c; i++;
   }
-  pousser(base(s.slice(i)));
+  vider();
   return out;
 }
 
@@ -124,10 +203,10 @@ export function blocsMarkdown(texte: string): BlocMd[] {
   let courant: BlocMd | null = null;
   const fermer = () => { if (courant) blocs.push(courant); courant = null; };
   for (const brute of texte.replace(/\r\n?/g, '\n').split('\n')) {
-    const ligne = brute.replace(/\s+$/, '');
-    if (!ligne.trim() || FILET.test(ligne)) { fermer(); continue; }
+    const ligne = brute.trimEnd();
+    if (!ligne.trim() || estFilet(ligne)) { fermer(); continue; }
     const titre = TITRE.exec(ligne);
-    if (titre) { fermer(); blocs.push({ type: 'titre', ligne: enLigne(titre[1]!) }); continue; }
+    if (titre) { fermer(); blocs.push({ type: 'titre', ligne: enLigne(texteTitre(titre[1]!)) }); continue; }
     const puce = PUCE.exec(ligne);
     const numero = puce ? null : NUMERO.exec(ligne);
     if (puce || numero) {
@@ -140,7 +219,7 @@ export function blocsMarkdown(texte: string): BlocMd[] {
       continue;
     }
     // Une ligne en retrait sous une puce la prolonge.
-    if (courant?.type === 'liste' && /^\s/.test(ligne)) {
+    if (courant?.type === 'liste' && blanc(ligne[0])) {
       const der = courant.items[courant.items.length - 1]!;
       courant.items[courant.items.length - 1] = [...der, { t: ' ' }, ...enLigne(ligne.trim())];
       continue;

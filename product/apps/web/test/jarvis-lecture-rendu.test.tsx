@@ -114,6 +114,29 @@ describe('le tiroir Jarvis · la recette du 1er décembre', () => {
   });
 });
 
+describe('le tiroir · rien ne disparaît de l’écran (relecture sécurité #1149)', () => {
+  const rien = () => {};
+  const rendu = (tours: Array<{ id: string; moi: boolean; texte: string }>) => dom(renderToStaticMarkup(
+    <aside id="jdraw" className="jdraw glass" aria-label="Jarvis">
+      <VueTiroirJarvis sousTitre="Conversation · Neva" creer={null} tours={tours} partiel={null} statut={null} erreur={null}
+        suggestions={[]} saisie="" enCours={false} onSaisie={rien} onEnvoyer={rien} onSuggestion={rien} onCopier={rien} onCreer={rien} onFermer={rien} />
+    </aside>,
+  ));
+
+  it('une réponse faite d’un filet seul · la bulle montre le texte, jamais vide', () => {
+    const bulle = rendu([{ id: '1', moi: false, texte: '---' }]).querySelector('.jdb .jm:not(.me) .jb')!;
+    expect(bulle.textContent, 'la bulle de Jarvis est vide').toBe('---');
+  });
+
+  it('du texte écrit après la pub · visible dans la bulle ; la pub sans texte publicitaire reste dépliable', () => {
+    const r = rendu([{ id: '1', moi: true, texte: `Demande.\n\n${JSON.stringify({ reference: 'x', annonceur: 'Typology' })}\nEt garde le ton sobre.` }]);
+    const bulle = r.querySelector('.jm.me .jb')!;
+    expect(bulle.textContent).toContain('Et garde le ton sobre.');
+    expect(bulle.querySelector('[data-joint] summary')?.textContent).toBe('Pub · Typology');
+    expect(bulle.querySelector('[data-joint] > span')?.textContent, 'la pièce jointe se déplie sur du vide').toContain('"reference":"x"');
+  });
+});
+
 /* ───────────────────────── l'écran Jarvis et Jarvis depuis la Veille ───────────────────────── */
 
 const T0 = '2026-10-20T10:00:00.000Z';
