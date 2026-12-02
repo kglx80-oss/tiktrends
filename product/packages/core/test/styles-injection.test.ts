@@ -30,10 +30,10 @@ const prompt = (r: ReturnType<typeof requeteFalImage>): string => {
 };
 const calques = (style: StyleFige | null) => parametresImageDuDevis({ consigne, references: refs, largeur: 1080, hauteur: 1350, promptRunId: null, style });
 const entiere = (style: StyleFige | null, moteur = 'gpt2') => parametresImageDuDevis({ consigne, references: refs, largeur: 1080, hauteur: 1350, promptRunId: null, pubEntiere: pub(moteur), style });
-function imageCle(style: StyleFige | null): ParametresImageSnapshot {
+function imageCle(style: StyleFige | null, shotId = 's1', instruction = 'Un coureur ajuste ses lunettes au lever du jour.'): ParametresImageSnapshot {
   const plan = construireConsignePlan({
-    runId: '11111111-1111-4111-8111-111111111111', shotId: 's1', sourceVersionId: '22222222-2222-4222-8222-222222222222', entrees: SHA_P,
-    resultat: { generationInstruction: 'Un coureur ajuste ses lunettes au lever du jour.', referenceBindings: [{ referenceId: 'pph_a', role: 'product', scope: 'product' }], protectedComponents: [] },
+    runId: '11111111-1111-4111-8111-111111111111', shotId, sourceVersionId: '22222222-2222-4222-8222-222222222222', entrees: SHA_P,
+    resultat: { generationInstruction: instruction, referenceBindings: [{ referenceId: 'pph_a', role: 'product', scope: 'product' }], protectedComponents: [] },
     references: [refs[0]!], composantsProteges: [], surimpression: true, largeur: 1080, hauteur: 1920, compileeLe: new Date('2026-11-15T10:00:00Z'),
   });
   if (!plan.ok) throw new Error('plan');
@@ -112,6 +112,23 @@ describe('L3 · en calques et en image clé, aucune ligne de typo, et les interd
       expect(p).toContain(`${ENTETE(s)}\n${blocStyle(s, 'image_cle')}`);
       expect(LIGNE_TYPO.test(p), `style « ${s.id} » : ligne de typo dans le prompt de l’image clé`).toBe(false);
       expect(p, `style « ${s.id} » : interdit de texte de l’image clé perdu`).toContain(INTERDIT_TEXTE_IMAGE_CLE);
+    }
+  });
+
+  it('style figé au niveau du PROJET · deux plans d’une même version portent le même bloc, la même empreinte, la même section', () => {
+    for (const s of CATALOGUE_STYLES) {
+      const projet = fige(s.id, 'image_cle', true);
+      const p1 = imageCle(figerStyle(s.id, 'image_cle', 'explicite', charte), 's1', 'Un coureur ajuste ses lunettes au lever du jour.');
+      const p2 = imageCle(figerStyle(s.id, 'image_cle', 'explicite', charte), 's2', 'Gros plan sur le bandeau trempé, piste mouillée.');
+      expect(p1.style, `style « ${s.id} » : plan 1 différent du style du projet`).toEqual(projet);
+      expect(p2.style, `style « ${s.id} » : deux plans d’une même version n’ont pas le même style`).toEqual(p1.style);
+      const t1 = prompt(req(p1));
+      const t2 = prompt(req(p2));
+      const section = sectionStyle(projet);
+      expect(t1.includes(section) && t2.includes(section), `style « ${s.id} » : section de style différente d’un plan à l’autre`).toBe(true);
+      const r1 = req(p1);
+      const r2 = req(p2);
+      expect(r1.ok && r2.ok && r1.style).toEqual(r2.ok && r2.style);
     }
   });
 
