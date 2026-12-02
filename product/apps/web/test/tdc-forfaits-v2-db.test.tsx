@@ -96,6 +96,10 @@ describe('Tour de contrôle · l’offre V2 compte, en HT', () => {
     expect(total).toBe(259.25);
     expect(somme(lignes), 'la répartition ne somme pas au MRR').toBe(259.25);
     expect(texte(s)).toMatch(/Essentiel 24,17 €/);
+    // Une teinte par formule payante · deux formules de même couleur ne se distinguent plus dans la barre.
+    const teintes = [...s.matchAll(/class="rvrows"[\s\S]*$/g)].flatMap((m) => [...m[0].matchAll(/<i style="background:([^"]+)"/g)].map((x) => x[1]));
+    expect(teintes.length).toBe(6);
+    expect(new Set(teintes).size, 'deux formules partagent une teinte').toBe(6);
   });
 
   it('Stripe & Whop · le défaut de paiement Essentiel dit sa formule et son prix, et compte au MRR concerné', async () => {
