@@ -1,26 +1,32 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BRIEF_BASE, COTE_BRIEF_BASE, COULOIR_MIN, NOEUD_MIN_PILE, PANNEAU_JARVIS, TEXTE_JOURNAL_MIN, baseFlexPlateau, largeurFrise, type CouloirSpatial, type NoeudSpatial } from '@tiktrends/core';
+import { BRIEF_BASE, CADRE_PLATEAU, COTE_BRIEF_BASE, COULOIR_MIN, ECART_PLATEAU, NOEUD_MIN_PILE, PANNEAU_JARVIS, TEXTE_JOURNAL_MIN, largeurFrise, type CouloirSpatial, type NoeudSpatial } from '@tiktrends/core';
 
 /**
  * Fiche projet · la mise en page en bureau ET au téléphone · gardes au RENDU
  * (recette du propriétaire, points 7, 9, 11 · relevé dans `mise-en-page.ts`).
  *
- *  · Canvas · le plateau et le panneau Jarvis forment une rangée souple (le
- *    panneau passe dessous plutôt que de rogner « Mesure ») ; les couloirs se
- *    partagent la largeur en FRISE, ou s'empilent en PILE quand le plateau
- *    mesuré est trop étroit (téléphone) · aucun couloir hors cadre.
+ *  · Canvas · le panneau Jarvis passe sous le plateau quand cela rend la
+ *    frise possible (1440, 1920) · à côté sinon (1280, comme la maquette) ;
+ *    les couloirs se partagent la largeur en FRISE, ou s'empilent en PILE
+ *    quand le plateau mesuré est trop étroit · aucun couloir hors cadre. La
+ *    mesure suit l'élément VIVANT · le plateau n'existe que sur l'onglet
+ *    Canvas (arrivée par Activité, aller-retour par Brief).
  *  · Brief · le brief prend la colonne large, références et fiche marque
  *    l'étroite · plus la grille à trois tiers (brief dans 344 px à 1440).
  *  · Activité · la phrase d'une ligne garde sa largeur, le lien passe dessous
  *    (« Dupliqué en « … » » dans 90 px à 390, avant).
  *
  * jsdom ne calcule pas la mise en page · on lit ce qui la DÉCIDE dans le HTML
- * rendu (styles en ligne), et la largeur du plateau est donnée par un
- * `ResizeObserver` simulé, comme le navigateur la donnerait.
+ * rendu (styles en ligne), et les largeurs sont celles d'une mise en page
+ * simulée (`ecran`) · `clientWidth` (lu au montage) et un `ResizeObserver`
+ * qui ne répond qu'à l'image suivante (`image()`), 0 pour un élément détaché,
+ * comme le navigateur.
  */
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -104,46 +110,108 @@ const doc = (h: string) => { const t = document.createElement('template'); t.inn
 /** Le style en ligne d'un élément, en paires `propriété → valeur` (lecture du HTML, pas du navigateur). */
 const style = (el: Element | null | undefined) => Object.fromEntries((el?.getAttribute('style') ?? '').split(';').filter(Boolean).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; }));
 
+const CSS = readFileSync(join(__dirname, '..', 'spatial', 'spatial.css'), 'utf8');
+/** Une règle de la feuille de la maquette, en paires `propriété → valeur`. */
+const regle = (sel: string) => {
+  const debut = CSS.split('\n').find((l) => l.startsWith(`${sel}{`)) ?? '';
+  const corps = debut.slice(sel.length + 1, debut.indexOf('}'));
+  return Object.fromEntries(corps.split(';').filter(Boolean).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; }));
+};
+
 let racine: Root | null = null;
 let hote: HTMLDivElement;
-afterEach(() => { if (racine) act(() => racine!.unmount()); racine = null; document.body.innerHTML = ''; vi.unstubAllGlobals(); });
 
-/** Monte la fiche avec un plateau dont la boîte de contenu mesure `largeur` px (ce que le navigateur donnerait). */
-async function monterA(largeur: number) {
+/**
+ * La mise en page simulée · `.ws` mesure `ws` px ; le plateau prend la rangée entière quand l'écran pose le panneau dessous
+ * (style en ligne sur `.ws`), sinon il le laisse à côté (la feuille · `ECART_PLATEAU` + `PANNEAU_JARVIS`) · moins son cadre.
+ * Un élément détaché mesure 0, comme dans le navigateur.
+ */
+const ecran = { ws: 1064 };
+function contenu(el: Element): number {
+  if (!el.isConnected) return 0;
+  if (el.classList.contains('ws')) return ecran.ws;
+  if (el.classList.contains('board')) {
+    const ws = el.closest('.ws') as HTMLElement | null;
+    const dessous = !!ws?.style.gridTemplateColumns;
+    return (dessous ? ecran.ws : ecran.ws - ECART_PLATEAU - PANNEAU_JARVIS) - CADRE_PLATEAU;
+  }
+  return 0;
+}
+/** Les observateurs vivants · `image()` leur livre la mesure, comme le navigateur à l'image suivante. */
+const observes = new Set<{ cb: ResizeObserverCallback; el: Element }>();
+function image() {
+  act(() => { for (const o of [...observes]) o.cb([{ contentRect: { width: contenu(o.el) } } as ResizeObserverEntry], {} as ResizeObserver); });
+}
+
+afterEach(() => { if (racine) act(() => racine!.unmount()); racine = null; document.body.innerHTML = ''; vi.unstubAllGlobals(); vi.restoreAllMocks(); observes.clear(); });
+
+/** Monte la fiche dans un écran dont `.ws` mesure `ws` px. */
+async function monter(ws: number, o: Partial<PropsProjet> = {}) {
+  ecran.ws = ws;
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return contenu(this); });
   vi.stubGlobal('ResizeObserver', class {
+    private mes = new Set<{ cb: ResizeObserverCallback; el: Element }>();
     constructor(private cb: ResizeObserverCallback) {}
-    observe() { this.cb([{ contentRect: { width: largeur } } as ResizeObserverEntry], this as unknown as ResizeObserver); }
+    observe(el: Element) { const o = { cb: this.cb, el }; this.mes.add(o); observes.add(o); }
     unobserve() {}
-    disconnect() {}
+    disconnect() { for (const o of this.mes) observes.delete(o); this.mes.clear(); }
   });
   hote = document.createElement('div'); document.body.appendChild(hote);
-  await act(async () => { racine = createRoot(hote); racine.render(avecSpatial(<Projet {...props()} />)); });
+  await act(async () => { racine = createRoot(hote); racine.render(avecSpatial(<Projet {...props(o)} />)); });
 }
+const onglet = (cle: string) => act(() => { (hote.querySelector(`[data-ptab="${cle}"]`) as HTMLButtonElement).click(); });
+const lu = () => ({
+  panneau: hote.querySelector('.ws')?.getAttribute('data-panneau-jarvis'),
+  colonnesWs: style(hote.querySelector('.ws'))['grid-template-columns'],
+  couloirs: style(hote.querySelector('.lanes'))['grid-template-columns'],
+});
+const FRISE = `repeat(5, minmax(${COULOIR_MIN}px, 1fr))`;
+const PILE = 'minmax(0, 1fr)';
 
 /* ───────────────────────────── Canvas ───────────────────────────── */
 
 describe('Canvas · aucun couloir hors cadre, ni sous le panneau Jarvis', () => {
-  it('le plateau et le panneau forment une rangée souple · le panneau passe dessous dès qu’il retirerait la frise', () => {
-    const d = doc(html());
-    const ws = style(d.querySelector('.ws'));
-    expect(ws.display, '`.ws` en grille fixe 1fr | 300 px · « Mesure » coupée sous le panneau à 1440').toBe('flex');
-    expect(ws['flex-wrap']).toBe('wrap');
-    expect(style(d.querySelector('.ws > .board')).flex, 'le plateau ne réclame pas la frise entière').toBe(`999 1 ${baseFlexPlateau(5)}px`);
-    expect(style(d.querySelector('.ws > aside.jpanel')).flex, 'le panneau n’a pas sa base de 300 px').toBe(`1 1 ${PANNEAU_JARVIS}px`);
+  it('les constantes du noyau sont celles de la feuille · écart et panneau de `.ws`, cadre du plateau', () => {
+    const ws = regle('.ws');
+    expect(ws.gap, '`ECART_PLATEAU` n’est pas l’écart réel de `.ws`').toBe(`${ECART_PLATEAU}px`);
+    expect(ws['grid-template-columns'], '`PANNEAU_JARVIS` n’est pas la colonne réelle du panneau').toBe(`minmax(0,1fr) ${PANNEAU_JARVIS}px`);
+    const board = regle('.board');
+    expect(board.padding).toBe('16px');
+    expect(board.border).toMatch(/^1px /);
+    expect(CADRE_PLATEAU, '`CADRE_PLATEAU` n’est pas le cadre réel du plateau').toBe(2 * (16 + 1));
   });
 
-  it('rendu serveur (non mesuré) · la frise · cinq couloirs fluides, jamais sous `COULOIR_MIN`', () => {
-    const lanes = style(doc(html()).querySelector('.lanes'));
-    expect(lanes['grid-template-columns'], 'couloirs fixes de 200 px (min-width 1140)').toBe(`repeat(5, minmax(${COULOIR_MIN}px, 1fr))`);
+  it('rendu serveur (non mesuré) · la maquette · panneau à côté par la feuille, cinq couloirs fluides, jamais sous `COULOIR_MIN`', () => {
+    const d = doc(html());
+    expect(d.querySelector('.ws')!.getAttribute('style'), 'la grille de `.ws` réécrite avant toute mesure').toBeNull();
+    expect(d.querySelector('.ws')!.getAttribute('data-panneau-jarvis')).toBe('cote');
+    const lanes = style(d.querySelector('.lanes'));
+    expect(lanes['grid-template-columns'], 'couloirs fixes de 200 px (min-width 1140)').toBe(FRISE);
     expect(lanes['min-width']).toBe(`${largeurFrise(5)}px`);
-    const copie = [...doc(html()).querySelectorAll('.node > a.pill')].find((a) => a.textContent === 'Ouvrir la copie');
+    const copie = [...d.querySelectorAll('.node > a.pill')].find((a) => a.textContent === 'Ouvrir la copie');
     expect(style(copie)['white-space'], 'une pastille insécable fixe la largeur minimale du couloir').toBe('normal');
   });
 
-  it('plateau mesuré à 298 px (iPhone 13) · pile · un couloir par rangée, la flèche rognée, « Ouvrir la copie » dans le cadre', async () => {
-    await monterA(298);
+  it('à 1440 (`.ws` 1064) · le panneau passe dessous, ce qui rend la frise possible · lu au montage, sans attendre une image', async () => {
+    await monter(1064);
+    expect(lu(), 'à 1440, la frise rognée par le panneau à côté (ou la pile)').toEqual({ panneau: 'dessous', colonnesWs: PILE, couloirs: FRISE });
+    expect(style(hote.querySelector('.lane'))['overflow-x']).toBeUndefined();
+  });
+
+  it('à 1920 (`.ws` 1124) · même chose', async () => {
+    await monter(1124);
+    expect(lu()).toEqual({ panneau: 'dessous', colonnesWs: PILE, couloirs: FRISE });
+  });
+
+  it('à 1280 (`.ws` 904) · pile de toute façon · le panneau reste À CÔTÉ, comme la maquette', async () => {
+    await monter(904);
+    expect(lu(), 'le panneau passé dessous sans rendre la frise possible').toEqual({ panneau: 'cote', colonnesWs: undefined, couloirs: PILE });
+  });
+
+  it('au téléphone (`.ws` 332) · pile · un couloir par rangée, la flèche rognée, « Ouvrir la copie » dans le cadre', async () => {
+    await monter(332);
+    expect(lu().couloirs, 'au téléphone, les couloirs restent côte à côte · un seul visible').toBe(PILE);
     const lanes = hote.querySelector('.lanes')!;
-    expect(style(lanes)['grid-template-columns'], 'au téléphone, les couloirs restent côte à côte · un seul visible').toBe('minmax(0, 1fr)');
     expect(style(lanes)['min-width']).toBe('0px');
     const couloirs = [...lanes.querySelectorAll(':scope > .lane')];
     expect(couloirs).toHaveLength(5);
@@ -156,16 +224,38 @@ describe('Canvas · aucun couloir hors cadre, ni sous le panneau Jarvis', () => 
     expect(copie?.closest('.lane .node'), '« Ouvrir la copie » n’est plus dans un nœud du couloir Itération').toBeTruthy();
   });
 
-  it('plateau mesuré à 1030 px (1440, panneau dessous) · la frise, comme au rendu serveur', async () => {
-    await monterA(1030);
-    const lanes = style(hote.querySelector('.lanes'));
-    expect(lanes['grid-template-columns']).toBe(`repeat(5, minmax(${COULOIR_MIN}px, 1fr))`);
-    expect(style(hote.querySelector('.lane'))['overflow-x']).toBeUndefined();
+  it('juste sous le seuil de la frise · pile (le seuil est celui du noyau)', async () => {
+    await monter(largeurFrise(5) + CADRE_PLATEAU - 1);
+    expect(lu().couloirs, 'la frise tenue sous le seuil du noyau · un couloir rogné').toBe(PILE);
   });
 
-  it('plateau mesuré juste sous la frise · pile (le seuil est celui du noyau)', async () => {
-    await monterA(largeurFrise(5) - 1);
-    expect(style(hote.querySelector('.lanes'))['grid-template-columns'], 'la frise tenue sous le seuil du noyau · un couloir rogné').toBe('minmax(0, 1fr)');
+  it('arrivée par Activité (lien de commentaire), puis Canvas · le plateau né après le montage est mesuré · pile au téléphone', async () => {
+    await monter(332, { ongletInitial: 'activite' });
+    expect(hote.querySelector('.board')).toBeNull();
+    onglet('canvas');
+    expect(lu().couloirs, 'le plateau né sur Canvas n’est jamais mesuré · la frise de 986 px au téléphone').toBe(PILE);
+    image();
+    expect(lu().couloirs).toBe(PILE);
+  });
+
+  it('Canvas → Brief → Canvas à 1440 · la frise tient, rien n’observe un plateau détaché', async () => {
+    await monter(1064);
+    image();
+    onglet('brief');
+    onglet('canvas');
+    image();
+    expect(lu(), 'la mesure figée sur l’ancien plateau détaché (0) · pile à 1440').toEqual({ panneau: 'dessous', colonnesWs: PILE, couloirs: FRISE });
+    const suivis = [...observes].map((o) => o.el);
+    expect(suivis.every((el) => el.isConnected), 'un observateur reste branché sur un élément détaché').toBe(true);
+    expect(suivis.map((el) => el.className).sort()).toEqual(['board', 'ws']);
+  });
+
+  it('la fenêtre change · 1440 → 1280 → 1440 · le panneau revient à côté puis repasse dessous', async () => {
+    await monter(1064);
+    ecran.ws = 904; image();
+    expect(lu()).toEqual({ panneau: 'cote', colonnesWs: undefined, couloirs: PILE });
+    ecran.ws = 1064; image();
+    expect(lu()).toEqual({ panneau: 'dessous', colonnesWs: PILE, couloirs: FRISE });
   });
 });
 

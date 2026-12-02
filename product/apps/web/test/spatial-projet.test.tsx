@@ -186,14 +186,11 @@ function vueVideo(nbPlans: number): VueVideo {
 const IGNORER_PROJET = ['.lane:first-child > div:nth-of-type(3) .ph'];
 /**
  * Écarts DÉCLARÉS au CSS de la maquette (recette du propriétaire, point 11 · relevé `mise-en-page.ts`) · la frise de cinq
- * couloirs de 200 px à côté du panneau demande 1488 px de `.ws`, aucun écran ne les a. Le plateau et le panneau deviennent une
- * rangée souple (le panneau passe dessous s'il retirerait la frise), les couloirs se partagent la largeur sans descendre
- * sous `COULOIR_MIN`. Au téléphone (pile), le couloir porte en plus ses colonnes, sa coupe et sa marge · mesuré, pas rendu serveur.
+ * couloirs de 200 px à côté du panneau demande 1488 px de `.ws`, aucun écran ne les a. Les couloirs se partagent la largeur
+ * sans descendre sous `COULOIR_MIN`. Mesuré, pas rendu serveur · le panneau passe dessous quand cela rend la frise possible
+ * (`.ws` porte alors sa colonne unique), et au téléphone (pile) le couloir porte ses colonnes, sa coupe et sa marge.
  */
 const CORRECTIFS_PROJET: CorrectifParite[] = [
-  { selecteur: '.ws', style: ['display', 'flex-wrap', 'align-items', 'gap'], motif: 'R11 · « Mesure » coupée sous le panneau Jarvis à 1440' },
-  { selecteur: '.ws > .board', style: ['flex', 'min-width'], motif: 'R11 · « Itération » et « Ouvrir la copie » hors cadre à 1440' },
-  { selecteur: '.ws > aside.jpanel', style: ['flex', 'min-width'], motif: 'R11 · le panneau passe sous le plateau plutôt que de le rogner' },
   { selecteur: '.lanes', style: ['grid-template-columns', 'min-width'], motif: 'R11 · cinq couloirs fluides au lieu de 5 × 200 px fixes' },
   { selecteur: '.node > span.pill, .node > a.pill', style: ['white-space'], motif: 'R11 · « Ouvrir le projet source » (179 px, insécable) fixait la largeur minimale d’un couloir' },
 ];

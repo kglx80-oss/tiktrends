@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CADRE_PLATEAU, COULOIR_MIN, ECART_COULOIRS, NOEUD_LE_PLUS_LARGE, NOEUD_MIN_PILE, TEXTE_JOURNAL_MIN, baseFlexPlateau, dispositionCouloirs, largeurFrise, panneauJarvisACote,
+  CADRE_PLATEAU, COULOIR_MIN, ECART_COULOIRS, ECART_PLATEAU, NOEUD_EN_CADRE, NOEUD_LE_PLUS_LARGE, NOEUD_MIN_PILE, PANNEAU_JARVIS, PILE_LISIBLE, TEXTE_JOURNAL_MIN,
+  baseFlexPlateau, dispositionCouloirs, largeurFrise, panneauJarvisACote, placementPanneauJarvis,
 } from '../src/spatial/projet/mise-en-page';
 
 /**
@@ -13,49 +14,68 @@ import {
 const WS = { o1920: 1124, o1440: 1064, o1280: 904, mobile: 332, mobile360: 302 } as const;
 const COULOIRS = 5;
 
-/** Ce que l'écran rend · le panneau à côté s'il laisse la frise, sinon dessous et le plateau prend toute la rangée. */
+/** Ce que l'écran rend · le panneau là où le noyau le place, le plateau prend le reste de la rangée. */
 function rendu(ws: number) {
-  const aCote = panneauJarvisACote(ws, COULOIRS);
-  const plateau = aCote ? ws - 16 - 300 : ws;
+  const panneau = placementPanneauJarvis(ws, COULOIRS);
+  const plateau = panneau === 'cote' ? ws - ECART_PLATEAU - PANNEAU_JARVIS : ws;
   const interieur = plateau - CADRE_PLATEAU;
   const disposition = dispositionCouloirs(interieur, COULOIRS);
   const couloir = disposition === 'frise' ? (interieur - (COULOIRS - 1) * ECART_COULOIRS) / COULOIRS : null;
-  return { aCote, disposition, couloir };
+  return { panneau, interieur, disposition, couloir };
 }
 
 describe('Fiche projet · la frise tient sur les écrans d’ordinateur relevés, la pile au téléphone', () => {
-  it('à 1440 (l’écran du propriétaire) · panneau Jarvis dessous, cinq couloirs côte à côte, chaque nœud relevé y tient', () => {
+  it('à 1440 (l’écran du propriétaire) · panneau Jarvis dessous, ce qui rend la frise possible · chaque nœud relevé y tient', () => {
     const r = rendu(WS.o1440);
-    expect(r.aCote, 'le panneau à côté rogne la frise à 1440').toBe(false);
+    expect(panneauJarvisACote(WS.o1440, COULOIRS), 'le panneau à côté laisse la frise à 1440').toBe(false);
+    expect(r.panneau).toBe('dessous');
     expect(r.disposition).toBe('frise');
     expect(r.couloir!, 'un couloir plus étroit que le nœud le plus large relevé').toBeGreaterThanOrEqual(NOEUD_LE_PLUS_LARGE);
+    expect(r.couloir!, 'un couloir plus étroit que le cadre de lot le plus large relevé').toBeGreaterThanOrEqual(NOEUD_EN_CADRE);
   });
   it('à 1920 · même chose, avec plus de place', () => {
-    expect(rendu(WS.o1920)).toMatchObject({ aCote: false, disposition: 'frise' });
+    expect(rendu(WS.o1920)).toMatchObject({ panneau: 'dessous', disposition: 'frise' });
   });
-  it('à 1280 · la frise exigerait des couloirs plus étroits que les nœuds · pile, rien à faire glisser de côté', () => {
+  it('à 1280 · la frise exigerait des couloirs plus étroits que les nœuds même panneau dessous · pile, et le panneau reste À CÔTÉ', () => {
     expect((WS.o1280 - CADRE_PLATEAU - 4 * ECART_COULOIRS) / 5).toBeLessThan(COULOIR_MIN);
-    expect(rendu(WS.o1280)).toMatchObject({ aCote: false, disposition: 'pile' });
+    const r = rendu(WS.o1280);
+    expect(r.panneau, 'le panneau passé dessous sans rendre la frise possible').toBe('cote');
+    expect(r.disposition).toBe('pile');
+    expect(r.interieur, 'la pile à côté du panneau sous le plancher de lisibilité').toBeGreaterThanOrEqual(PILE_LISIBLE);
   });
-  it('au téléphone (390, 360) · pile', () => {
-    expect(rendu(WS.mobile).disposition).toBe('pile');
-    expect(rendu(WS.mobile360).disposition).toBe('pile');
+  it('au téléphone (390, 360) · pile, panneau dessous (la maquette le fait aussi sous 1100 px)', () => {
+    expect(rendu(WS.mobile)).toMatchObject({ panneau: 'dessous', disposition: 'pile' });
+    expect(rendu(WS.mobile360)).toMatchObject({ panneau: 'dessous', disposition: 'pile' });
+  });
+  it('le plancher de lisibilité · la pile la plus étroite relevée (téléphone de 360) · en dessous, le panneau passe dessous', () => {
+    expect(PILE_LISIBLE, 'le plancher n’est pas la pile relevée à 360').toBe(WS.mobile360 - CADRE_PLATEAU);
+    const seuil = PILE_LISIBLE + CADRE_PLATEAU + ECART_PLATEAU + PANNEAU_JARVIS;
+    expect(placementPanneauJarvis(seuil, COULOIRS)).toBe('cote');
+    expect(placementPanneauJarvis(seuil - 1, COULOIRS)).toBe('dessous');
   });
   it('le panneau reste à côté quand la frise entière tient avec lui · pas avant', () => {
-    const seuil = baseFlexPlateau(COULOIRS) + 16 + 300;
+    const seuil = baseFlexPlateau(COULOIRS) + ECART_PLATEAU + PANNEAU_JARVIS;
     expect(panneauJarvisACote(seuil, COULOIRS)).toBe(true);
     expect(panneauJarvisACote(seuil - 1, COULOIRS)).toBe(false);
-    expect(rendu(seuil)).toMatchObject({ aCote: true, disposition: 'frise' });
+    expect(rendu(seuil)).toMatchObject({ panneau: 'cote', disposition: 'frise' });
+    expect(rendu(seuil - 1)).toMatchObject({ panneau: 'dessous', disposition: 'frise' });
   });
-  it('non mesuré (rendu serveur) · la frise de la maquette', () => {
+  it('le panneau passe dessous dès que cela rend la frise possible · pas avant', () => {
+    const seuil = largeurFrise(COULOIRS) + CADRE_PLATEAU;
+    expect(rendu(seuil)).toMatchObject({ panneau: 'dessous', disposition: 'frise' });
+    expect(rendu(seuil - 1)).toMatchObject({ panneau: 'cote', disposition: 'pile' });
+  });
+  it('non mesuré (rendu serveur) · la maquette · frise, panneau à côté', () => {
     expect(dispositionCouloirs(null, COULOIRS)).toBe('frise');
     expect(dispositionCouloirs(Number.NaN, COULOIRS)).toBe('frise');
+    expect(placementPanneauJarvis(null, COULOIRS)).toBe('cote');
   });
   it('les bornes · la frise est la somme des couloirs et des écarts ; en pile, le nœud le plus large tient', () => {
     expect(largeurFrise(5)).toBe(5 * COULOIR_MIN + 4 * ECART_COULOIRS);
     expect(dispositionCouloirs(largeurFrise(5), 5)).toBe('frise');
     expect(dispositionCouloirs(largeurFrise(5) - 1, 5)).toBe('pile');
     expect(NOEUD_MIN_PILE).toBeGreaterThanOrEqual(NOEUD_LE_PLUS_LARGE);
+    expect(NOEUD_MIN_PILE, 'en pile, un cadre de lot plus large que sa colonne').toBeGreaterThanOrEqual(NOEUD_EN_CADRE);
   });
 });
 

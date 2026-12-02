@@ -28,6 +28,13 @@
  * MARQUE 100, COPIE 100, PROJET SOURCE 100, BRIEF et DIRECTION 145 (le plus
  * large, `NOEUD_LE_PLUS_LARGE`).
  *
+ * Relevé du 2026-12-02 (même banc, 1440, `min-content` dans un couloir) ·
+ * RÉSULTAT à barres (trois barres « A 70 % ») 90 ; un nœud BRIEF seul 73,
+ * dans un cadre de lot (marge 8 + bordure 1, de chaque côté) 91 ; cadre de
+ * LOT de production (une création) 117 ; cadre de LOT DE TEST sans entête
+ * (résultat à barres + apprentissage) 150, avec son entête (« Ouvrir le lot
+ * de test ») 160 · le plus large, `NOEUD_EN_CADRE`. Couloir à 1440 · 178,8.
+ *
  * ── Les décisions ──────────────────────────────────────────────────────────
  *
  *  · FRISE (les couloirs côte à côte, comme la maquette) dès que les cinq
@@ -35,8 +42,18 @@
  *    en grille) · jamais de défilement de côté à découvrir. 170 · à 1440 la
  *    frise tient avec 44 px de marge (couloirs de 178 px) ; à 1280 elle
  *    exigerait des couloirs de 146 px, sous tous les nœuds relevés · pile.
- *  · Le panneau Jarvis reste À CÔTÉ seulement s'il laisse la frise entière ·
- *    sinon il passe DESSOUS (ce que la maquette fait déjà sous 1100 px).
+ *  · Le panneau Jarvis passe DESSOUS seulement si cela REND la frise
+ *    possible (`.ws` mesurée · 1440, 1920). Si les couloirs s'empilent de
+ *    toute façon (1280, `.ws` 904), il reste À CÔTÉ comme dans la maquette
+ *    (qui le passe elle-même dessous sous 1100 px de fenêtre) · sauf si la
+ *    pile, à côté de lui, tombait sous `PILE_LISIBLE`. Non mesurée (rendu
+ *    serveur), la maquette décide.
+ *  · Le saut au chargement · la largeur est lue au montage, avant que le
+ *    navigateur ne peigne (`useLayoutEffect`) · aucun saut en navigation dans
+ *    l'application. Le premier rendu SERVEUR, lui, ne connaît pas la largeur ·
+ *    il montre la frise de la maquette, panneau à côté, jusqu'à l'hydratation
+ *    (au téléphone, la frise puis la pile). Écart déclaré, non corrigé ici ·
+ *    il faudrait connaître la largeur côté serveur.
  *  · Le brief prend la colonne large, références et fiche marque la colonne
  *    étroite · sous `BRIEF_BASE + COTE_BRIEF_BASE`, tout s'empile.
  *  · Une ligne du journal garde au moins `TEXTE_JOURNAL_MIN` à sa phrase · le
@@ -52,13 +69,22 @@
 /** Le nœud le plus large relevé après correctif (`min-content`, BRIEF et DIRECTION CRÉATIVE). */
 export const NOEUD_LE_PLUS_LARGE = 145;
 
+/** Le cadre de lot le plus large relevé (`min-content`, LOT DE TEST avec son entête). */
+export const NOEUD_EN_CADRE = 160;
+
 /** Écart entre deux couloirs · la maquette (la flèche entre deux couloirs s'y loge). */
 export const ECART_COULOIRS = 34;
 
 /** Largeur minimale d'un couloir en frise · voir le relevé ci-dessus. */
 export const COULOIR_MIN = 170;
 
-/** Largeur minimale d'un nœud quand les couloirs s'empilent · le nœud le plus large relevé (179) tient. */
+/**
+ * Largeur minimale d'une colonne de nœuds quand les couloirs s'empilent ·
+ * au-dessus du nœud le plus large relevé (`NOEUD_LE_PLUS_LARGE`, 145 ; 179
+ * était la mesure AVANT que les pastilles ne passent à la ligne) et du nœud
+ * dans un cadre de lot (`NOEUD_EN_CADRE`). 180 · une colonne au téléphone
+ * (298 − 12 de marge du couloir), deux à 1280 à côté du panneau.
+ */
 export const NOEUD_MIN_PILE = 180;
 
 /** Le cadre du plateau · `padding:16px` et bordure de 1 px, de chaque côté (maquette). */
@@ -67,6 +93,14 @@ export const CADRE_PLATEAU = 34;
 /** Le panneau Jarvis et l'écart qui le sépare du plateau (maquette `.ws`). */
 export const PANNEAU_JARVIS = 300;
 export const ECART_PLATEAU = 16;
+
+/**
+ * Le plancher de lisibilité d'une pile À CÔTÉ du panneau (largeur intérieure
+ * du plateau) · la pile la plus étroite relevée au banc et tenue pour lisible,
+ * celle du téléphone de 360 px (268 · une colonne, chaque nœud entier). En
+ * dessous, le panneau passe dessous. À 1280 la pile à côté a 554 px.
+ */
+export const PILE_LISIBLE = 268;
 
 export type DispositionCouloirs = 'frise' | 'pile';
 
@@ -92,12 +126,24 @@ export function dispositionCouloirs(interieur: number | null, n: number): Dispos
 
 /**
  * Le panneau Jarvis tient-il à côté du plateau sans lui retirer la frise ?
- * C'est la règle que la rangée de l'écran applique d'elle-même (retour à la
- * ligne d'une rangée souple · plateau à `baseFlexPlateau`, panneau à
- * `PANNEAU_JARVIS`) · écrite ici pour être lue et éprouvée.
+ * (`.ws` mesurée · le plateau à `baseFlexPlateau`, l'écart, le panneau.)
  */
 export function panneauJarvisACote(largeurWs: number, n: number): boolean {
   return largeurWs >= baseFlexPlateau(n) + ECART_PLATEAU + PANNEAU_JARVIS;
+}
+
+export type PlacementPanneau = 'cote' | 'dessous';
+
+/**
+ * Où va le panneau Jarvis, selon la largeur MESURÉE de `.ws` · dessous
+ * seulement quand cela rend la frise possible (ou quand la pile à côté
+ * tomberait sous `PILE_LISIBLE`) · à côté sinon, la maquette décide (elle le
+ * passe dessous sous 1100 px de fenêtre). `null` (rendu serveur) · à côté.
+ */
+export function placementPanneauJarvis(largeurWs: number | null, n: number): PlacementPanneau {
+  if (largeurWs === null || !Number.isFinite(largeurWs) || panneauJarvisACote(largeurWs, n)) return 'cote';
+  if (largeurWs - CADRE_PLATEAU >= largeurFrise(n)) return 'dessous';
+  return largeurWs - ECART_PLATEAU - PANNEAU_JARVIS - CADRE_PLATEAU >= PILE_LISIBLE ? 'cote' : 'dessous';
 }
 
 /** Brief · la colonne large (le brief) et l'étroite (références, fiche marque), en largeur de base. */

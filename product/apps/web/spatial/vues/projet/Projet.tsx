@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { COULOIR_MIN, ECART_PLATEAU, NOEUD_MIN_PILE, PANNEAU_JARVIS, VIDE_COULOIR, baseFlexPlateau, dispositionCouloirs, elementsCouloir, largeurFrise, rechercheDisposition, repliPossible, replierPerdants, type CibleJarvisNoeud, type ModeDispositionProjet, type NoeudSpatial } from '@tiktrends/core';
+import { useEffect, useId, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
+import { COULOIR_MIN, NOEUD_MIN_PILE, VIDE_COULOIR, dispositionCouloirs, elementsCouloir, largeurFrise, placementPanneauJarvis, rechercheDisposition, repliPossible, replierPerdants, type CibleJarvisNoeud, type ModeDispositionProjet, type NoeudSpatial } from '@tiktrends/core';
 import { EnTete, Ic, Lien, Vue } from '../../communs';
 import { Noeud } from './briques';
 import { useNaviguer } from './naviguer';
@@ -49,22 +49,35 @@ const ANCRES: Record<string, OngletProjet> = { '#brief': 'brief', '#propositions
 /** Lot 10 · quatrième onglet, HORS maquette · offert seulement quand la page a lu l'activité (`p.activite`). */
 const ONGLET_ACTIVITE = { cle: 'activite' as const, libelle: 'Activité' };
 
+/** La largeur de la boîte de contenu (sans les marges intérieures), lue tout de suite · 0 si l'élément n'est pas mis en page. */
+function largeurContenu(el: HTMLElement): number {
+  const cs = getComputedStyle(el);
+  return Math.round(el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+}
+
 /**
- * La largeur INTÉRIEURE du plateau (boîte de contenu), suivie aux
- * redimensionnements · `null` tant qu'elle n'est pas mesurée (rendu serveur,
- * navigateur sans `ResizeObserver`) · la frise de la maquette, alors.
+ * La largeur de contenu d'un élément VIVANT, suivie aux redimensionnements ·
+ * `null` tant qu'elle n'est pas mesurée (rendu serveur). L'élément n'existe
+ * que sur l'onglet Canvas · la ref de rappel le suit quand il naît, meurt
+ * (Brief, Activité) et renaît · l'observateur est rebranché sur l'élément du
+ * moment, jamais laissé sur un élément détaché. Lue au montage avant que le
+ * navigateur ne peigne (`useLayoutEffect`) · pas de saut en navigation
+ * client ; `relire` la fait relire quand la mise en page autour change.
+ * Une largeur nulle (élément détaché ou caché) n'est jamais retenue.
  */
-function useLargeurInterieure() {
-  const ref = useRef<HTMLDivElement>(null);
+function useLargeurContenu(relire?: unknown) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [largeur, setLargeur] = useState<number | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver((entrees) => { const w = entrees[0]?.contentRect.width; if (typeof w === 'number') setLargeur(Math.round(w)); });
+  useLayoutEffect(() => {
+    if (!el) return;
+    const lue = largeurContenu(el);
+    if (lue > 0) setLargeur(lue);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entrees) => { const w = entrees[0]?.contentRect.width; if (typeof w === 'number' && w > 0) setLargeur(Math.round(w)); });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  return [ref, largeur] as const;
+  }, [el, relire]);
+  return [setEl, largeur] as const;
 }
 
 /**
@@ -115,9 +128,13 @@ export function Projet(p: PropsProjet) {
   const id = useId();
   const raisons = { generer: `${id}-generer`, replier: `${id}-replier`, libre: `${id}-libre` };
   const couloirs = useMemo(() => replierPerdants(p.couloirs, replie && repli.possible), [p.couloirs, replie, repli.possible]);
-  const [plateau, interieur] = useLargeurInterieure();
   const nCouloirs = couloirs.length;
-  const mise = stylesCouloirs(dispositionCouloirs(interieur, nCouloirs), nCouloirs);
+  // `.ws` mesurée décide du panneau (dessous seulement s'il rend la frise possible) ; le plateau mesuré, de la frise ou de la pile.
+  const [refWs, largeurWs] = useLargeurContenu();
+  const panneau = placementPanneauJarvis(largeurWs, nCouloirs);
+  const [refPlateau, interieur] = useLargeurContenu(panneau);
+  const dispositionLue = dispositionCouloirs(interieur, nCouloirs);
+  const mise = stylesCouloirs(dispositionLue, nCouloirs);
   const noeud = (n: NoeudSpatial) => (
     <Noeud key={n.id} n={n} geste={n.cible && (
       // Un « Cibler Jarvis » par nœud · le nom dit LEQUEL (il commence par le mot affiché).
@@ -142,9 +159,10 @@ export function Projet(p: PropsProjet) {
       </div>
 
       {onglet === 'canvas' && (
-        // Le panneau Jarvis passe sous le plateau dès qu'il lui retirerait la frise (`panneauJarvisACote`, noyau) · retour à la ligne de la rangée, sans mesure.
-        <div className="ws" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: ECART_PLATEAU }}>
-          <div className="board" ref={plateau} data-disposition-couloirs={dispositionCouloirs(interieur, nCouloirs)} style={{ flex: `999 1 ${baseFlexPlateau(nCouloirs)}px`, minWidth: 0 }}>
+        // Le panneau Jarvis passe sous le plateau seulement quand cela rend la frise possible (`placementPanneauJarvis`, noyau) ·
+        // à côté sinon, la feuille de la maquette décide (`.ws` en grille, panneau dessous sous 1100 px de fenêtre).
+        <div className="ws" ref={refWs} data-panneau-jarvis={panneau} style={panneau === 'dessous' ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
+          <div className="board" ref={refPlateau} data-disposition-couloirs={dispositionLue}>
             <div className="btool">
               {/* Une puce fermée reste FOCALISABLE (`aria-disabled`, atténuée par la feuille, clic ignoré) et dit pourquoi
                   en toutes lettres sous la barre (`aria-describedby`) · le `title` ne se lit ni au doigt ni au clavier. */}
@@ -194,7 +212,7 @@ export function Projet(p: PropsProjet) {
             </div>
             )}
           </div>
-          <PanneauJarvis {...p.jarvis} ouvrirBrief={() => setOnglet('brief')} style={{ flex: `1 1 ${PANNEAU_JARVIS}px`, minWidth: 0 }} />
+          <PanneauJarvis {...p.jarvis} ouvrirBrief={() => setOnglet('brief')} />
         </div>
       )}
 
