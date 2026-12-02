@@ -1,7 +1,7 @@
 import 'server-only';
 import { db } from '@tiktrends/db';
 import {
-  construireConsignePersistee, empreinteEntreesCompilation, changementsConsigne, erreurStudio, styleAFiger, charteVisuelleMarque,
+  construireConsignePersistee, empreinteEntreesCompilation, changementsConsigne, erreurStudio, charteVisuelleMarque,
   ACTION_CONSIGNE_COMPILEE, CHEMINS_CONSIGNE,
   type ConsigneImagePersistee, type ContenuVersion, type ErreurStudio, type PreparationCompilation,
 } from '@tiktrends/core';
@@ -11,6 +11,7 @@ import { enregistrerVersion, estUuid, lireProjet, lireVersion, type VersionStudi
 import { compilerConsigneImagePour, type DependancesCompilation } from '../produit/compilation';
 import { consigneDuRun, formatImageDuContenu } from './verification';
 import { lireMarqueDaBrute } from '../prompts/contexte';
+import { styleAFiger, figerStyle } from '../styles';
 
 /**
  * Studios · F-B · la consigne image compilée, conservée CÔTÉ SERVEUR.
@@ -62,13 +63,14 @@ export async function compilerEtAttesterPour(ctx: ContexteStudio, e: { projectId
   if (!v.ok) return v;
   // L3 · le style RECONNU par la règle existante est figé tel quel (texte du catalogue, jamais
   // paraphrasé), avec la charte visuelle de la marque, prioritaire. Aucun style reconnu : rien ne change.
-  const choix = styleAFiger({ reconnu: r.directionReconnue, mode: r.pubEntiere ? 'entiere' : 'calques' });
+  const modeStyle = r.pubEntiere ? 'entiere' : 'calques';
+  const choix = styleAFiger({ reconnu: r.directionReconnue, mode: modeStyle });
   const marque = choix ? await lireMarqueDaBrute({ workspaceId: p.projet.workspaceId, brandId: p.projet.brandId }) : null;
   const c = construireConsignePersistee({
     runId: r.runId, mode: e.mode as ConsigneImagePersistee['mode'], sourceVersionId: v.version.id,
     contenu: v.version.content as ContenuVersion, consigne: r.consigne, referencesTransmises: r.preparation.references,
     largeur: format.largeur, hauteur: format.hauteur, compileeLe: o.maintenant, pubEntiere: r.pubEntiere,
-    ...(choix ? { style: { ...choix, charte: marque ? charteVisuelleMarque(marque) : null } } : {}),
+    ...(choix ? { style: figerStyle(choix.id, modeStyle, choix.choix, marque ? charteVisuelleMarque(marque) : null) } : {}),
   });
   if (!c.ok) {
     return erreurStudio('INVALID_SCHEMA', { traceId: ctx.traceId, violations: c.violations.map((raison) => ({ chemin: 'consigne', raison })), message: 'La consigne compilée n’est pas exécutable telle quelle · rien n’a été retenu.' });

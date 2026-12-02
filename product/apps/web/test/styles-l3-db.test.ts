@@ -28,7 +28,8 @@ vi.mock('../lib/auth', () => ({ getSession: async () => etat.session }));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 
 import { db, schema, eq, and } from '@tiktrends/db';
-import { blocStyle, styleParId, empreinteStyle, PRIORITE_CHARTE_MARQUE, charteVisuelleMarque, lireSnapshotJob } from '@tiktrends/core';
+import { PRIORITE_CHARTE_MARQUE, charteVisuelleMarque, lireSnapshotJob } from '@tiktrends/core';
+import { blocStyle, styleParId, empreinteStyle } from '../lib/studios/styles';
 import { enregistrerVersion } from '../lib/studios/depot';
 import * as depotPrompts from '../lib/studios/prompts/depot-prompts';
 import { chargerCatalogueProjet } from '../lib/studios/produit/catalogue';

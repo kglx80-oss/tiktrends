@@ -46,7 +46,7 @@ import type { ConsigneImage } from '../produit/compilation';
 import type { ReferenceProduitEpinglee } from '../produit/epinglage';
 import { lireTextesBrief, type TexteStudio } from '../textes/textes';
 import { idSourceProduit } from '../sources/produit';
-import { sectionStyle, type StyleFige } from '../styles/fige';
+import { sectionStyle, type StyleFige } from '../styles/forme';
 
 /* ───────────────────────────── Le choix ──────────────────────────────────── */
 

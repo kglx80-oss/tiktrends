@@ -10,3 +10,4 @@
  */
 export * from './catalogue';
 export * from './fige';
+export * from './forme';

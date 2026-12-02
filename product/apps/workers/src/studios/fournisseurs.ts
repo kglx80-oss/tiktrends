@@ -9,6 +9,8 @@ import {
   decisionLogoServi, empreinteDuLogo, DUREE_URL_FOURNISSEUR_S,
   type DecisionFournisseur, type DemandeFournisseur, type EmpreinteFichier, type FournisseurStudio, type MediaResolu, type RequeteFal, type StockageStudio,
 } from '@tiktrends/core';
+// Le catalogue des styles (texte secret) n'est pas dans le baril du noyau · importé par chemin profond, injecté.
+import { CATALOGUE_STYLES_SERVEUR } from '@tiktrends/core/src/studios/styles/fige';
 import {
   FournisseurFal, BarriereDepenseStudio, TranscripteurFal, storageFromEnv, putObject, presignGetUrl, presignGetUrlFournisseur, privateObjectUrlFournisseur, objectKeyFromUrl, basePubliqueStockage, verifierEmpreinteObjetEspace,
   type PortDepense, type PreparationFal, type StorageConfig,
@@ -177,7 +179,7 @@ export function preparateurFal(base: BaseStudio, o: { modeles: { generation: str
       const lu = lireParametresImage(snap.parametres);
       ids = lu.ok ? lu.parametres.references.map((x) => x.assetId) : [];
       const medias = await resoudreMedias(base, job, ids, o.stockage);
-      r = requeteFalImage({ operations: operationsDuSnapshot(snap), parametres: snap.parametres, medias, modeles: o.modeles });
+      r = requeteFalImage({ operations: operationsDuSnapshot(snap), parametres: snap.parametres, medias, modeles: o.modeles, styles: CATALOGUE_STYLES_SERVEUR });
     }
     await base.insert(schema.studioAuditEvents).values({
       actorId: null, effectiveRole: 'systeme:worker', workspaceId: job.workspaceId, brandId: job.brandId,

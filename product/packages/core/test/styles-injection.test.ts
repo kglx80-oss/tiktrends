@@ -8,7 +8,8 @@ import {
 import { construireConsignePlan, parametresDepuisConsignePlan, INTERDIT_TEXTE_IMAGE_CLE } from '../src/studios/video';
 import { interditLeTexte, PROMPT_PUB_ENTIERE_MAX } from '../src/studios/image/pub-entiere';
 import { CATALOGUE_STYLES, blocStyle, styleParId, empreinteStyle, type ModeStyle } from '../src/studios/styles/catalogue';
-import { figerStyle, sectionStyle, styleAFiger, PRIORITE_CHARTE_MARQUE, type StyleFige } from '../src/studios/styles/fige';
+import { figerStyle, styleAFiger, CATALOGUE_STYLES_SERVEUR } from '../src/studios/styles/fige';
+import { sectionStyle, PRIORITE_CHARTE_MARQUE, ErreurStyleNonRecalculable, type StyleFige } from '../src/studios/styles/forme';
 import { charteVisuelleMarque } from '../src/studios/sources/da-marque';
 import { casSansStyle, consigne, refs, medias, ops, modeles, pub, brief, SHA_P } from './styles-reference-commune';
 
@@ -23,7 +24,8 @@ const LIGNE_TYPO = /^(Typography|Layout)\s*:/m;
 const ENTETE = (s: { id: string; version: string }) => `Direction artistique · style ${s.id}@${s.version}`;
 const charte = charteVisuelleMarque({ creativeRules: 'Toujours le logo en bas à droite.\nJamais de fond noir.', colors: ['#0A7F5A', '#F4EDE0'], fonts: ['Satoshi'] })!;
 
-const req = (p: unknown, m = modeles) => requeteFalImage({ operations: ops, parametres: p, medias, modeles: m });
+const req = (p: unknown, m = modeles) => requeteFalImage({ operations: ops, parametres: p, medias, modeles: m, styles: CATALOGUE_STYLES_SERVEUR });
+const C = CATALOGUE_STYLES_SERVEUR;
 const prompt = (r: ReturnType<typeof requeteFalImage>): string => {
   if (!r.ok) throw new Error(`${r.code} · ${r.motif}`);
   return r.corps.prompt as string;
@@ -133,7 +135,8 @@ describe('L3 · en calques et en image clé, aucune ligne de typo, et les interd
   });
 
   it('une recette (sans typographie) n’est pas figée en entière · aucun style plutôt qu’un style tronqué', () => {
-    expect(figerStyle('clay_playful', 'entiere', 'reconnu')).toBeNull();
+    expect(() => figerStyle('clay_playful', 'entiere', 'reconnu'), 'blocStyle nul sans erreur nommée').toThrow(ErreurStyleNonRecalculable);
+    expect(() => figerStyle('maison', 'calques', 'reconnu')).toThrow(ErreurStyleNonRecalculable);
     expect(styleAFiger({ reconnu: 'clay_playful', mode: 'entiere' })).toBeNull();
     expect(styleAFiger({ reconnu: 'clay_playful', mode: 'calques' })).toEqual({ id: 'clay_playful', choix: 'reconnu' });
     expect(styleAFiger({ explicite: 'bold', reconnu: 'nature', mode: 'entiere' })).toEqual({ id: 'bold', choix: 'explicite' });
@@ -204,7 +207,7 @@ describe('L3 · le devis fige le style · la consigne n’en garde que la réfé
     const c = construireConsignePersistee({
       runId: RUN, mode: 'generative_scene', sourceVersionId: '22222222-2222-4222-8222-222222222222', contenu: { brief: brief as never, productRef: null },
       consigne, referencesTransmises: brief.references as never, largeur: 1080, hauteur: 1350, compileeLe: new Date('2026-11-15T10:00:00Z'),
-      ...(pubEntiere ? { pubEntiere: pub('gpt2') } : {}), ...(style ? { style: { ...style, charte } } : {}),
+      ...(pubEntiere ? { pubEntiere: pub('gpt2') } : {}), ...(style ? { style: figerStyle(style.id, pubEntiere ? 'entiere' : 'calques', style.choix, charte) } : {}),
     });
     if (!c.ok) throw new Error(JSON.stringify(c));
     return c;
@@ -223,7 +226,7 @@ describe('L3 · le devis fige le style · la consigne n’en garde que la réfé
   it('les paramètres du job (approbation) portent le bloc exact du mode, et le corps fal le contient', () => {
     for (const [pe, mode] of [[false, 'calques'], [true, 'entiere']] as const) {
       const c = construire({ id: 'cinematic', choix: 'reconnu' }, pe);
-      const p = parametresDepuisConsigne(c.consigne);
+      const p = parametresDepuisConsigne(c.consigne, C);
       expect(p.style?.bloc).toBe(blocStyle(styleParId('cinematic')!, mode));
       expect(prompt(req(p))).toContain(sectionStyle(p.style!));
     }
@@ -232,18 +235,28 @@ describe('L3 · le devis fige le style · la consigne n’en garde que la réfé
   it('un style retouché au catalogue après la compilation bloque devis et approbation, sans substitution', () => {
     const c = construire({ id: 'cinematic', choix: 'reconnu' });
     const perime = { ...c.consigne, style: { ...c.consigne.style!, empreinte: 'b'.repeat(64) } };
-    const v = verdictConsigne({ consigne: perime, attestee: true, entreesCourantes: empreinteEntreesCompilation({ brief: brief as never, productRef: null }), resolutions: new Map(refs.map((r) => [r.assetId, { etat: 'present' as const, sha256: r.sha256, assetVersion: r.assetVersion, transmissible: true }])) });
+    const v = verdictConsigne({ consigne: perime, attestee: true, entreesCourantes: empreinteEntreesCompilation({ brief: brief as never, productRef: null }), resolutions: new Map(refs.map((r) => [r.assetId, { etat: 'present' as const, sha256: r.sha256, assetVersion: r.assetVersion, transmissible: true }])), styles: C });
     expect(v.ok, 'un style retouché au catalogue depuis la compilation n’a pas bloqué le devis').toBe(false);
     expect(v).toMatchObject({ ok: false, cause: 'style_modifie', code: 'VERSION_CONFLICT', cibles: ['cinematic'] });
-    const p = parametresDepuisConsigne(perime);
-    expect(p.style?.bloc).toBe('');
-    expect(lireParametresImage(p)).toMatchObject({ ok: false });
-    const ok = verdictConsigne({ consigne: c.consigne, attestee: true, entreesCourantes: empreinteEntreesCompilation({ brief: brief as never, productRef: null }), resolutions: new Map(refs.map((r) => [r.assetId, { etat: 'present' as const, sha256: r.sha256, assetVersion: r.assetVersion, transmissible: true }])) });
+    expect(() => parametresDepuisConsigne(perime, C), 'style périmé sans erreur nommée').toThrow(ErreurStyleNonRecalculable);
+    const ok = verdictConsigne({ consigne: c.consigne, attestee: true, entreesCourantes: empreinteEntreesCompilation({ brief: brief as never, productRef: null }), resolutions: new Map(refs.map((r) => [r.assetId, { etat: 'present' as const, sha256: r.sha256, assetVersion: r.assetVersion, transmissible: true }])), styles: C });
     expect(ok).toEqual({ ok: true });
   });
 
+  it('catalogue non injecté · erreur nommée ou refus, jamais un bloc vide ni un envoi', () => {
+    const c = construire({ id: 'cinematic', choix: 'reconnu' });
+    let err: unknown = null;
+    try { parametresDepuisConsigne(c.consigne); } catch (e) { err = e; }
+    expect(err instanceof ErreurStyleNonRecalculable && err.name, 'paramètres construits sans catalogue, sans erreur nommée').toBe('ErreurStyleNonRecalculable');
+    const v = verdictConsigne({ consigne: c.consigne, attestee: true, entreesCourantes: empreinteEntreesCompilation({ brief: brief as never, productRef: null }), resolutions: new Map(refs.map((r) => [r.assetId, { etat: 'present' as const, sha256: r.sha256, assetVersion: r.assetVersion, transmissible: true }])) });
+    expect(v).toMatchObject({ ok: false, cause: 'style_modifie' });
+    const sansCatalogue = requeteFalImage({ operations: ops, parametres: parametresDepuisConsigne(c.consigne, C), medias, modeles });
+    expect(sansCatalogue.ok, 'le worker a envoyé un style sans pouvoir le recalculer').toBe(false);
+    expect(!sansCatalogue.ok && sansCatalogue.motif).toContain('catalogue des styles non fourni au worker');
+  });
+
   it('la trace (requête) porte le style sans son texte', () => {
-    const r = req(parametresDepuisConsigne(construire({ id: 'cinematic', choix: 'reconnu' }).consigne));
+    const r = req(parametresDepuisConsigne(construire({ id: 'cinematic', choix: 'reconnu' }).consigne, C));
     if (!r.ok) throw new Error(r.motif);
     expect(r.style).toEqual({ id: 'cinematic', version: '1.0.0', empreinte: empreinteStyle(styleParId('cinematic')!), choix: 'reconnu', charte: charte.version });
     expect(empreinteConsigne).toBeTypeOf('function');

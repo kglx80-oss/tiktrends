@@ -6,6 +6,7 @@ import {
   formatDepuisBrief, FORMATS_DOCUMENT, ACTION_CONSIGNE_COMPILEE,
   type ConsigneImagePersistee, type ContenuVersion, type VerdictConsigne,
 } from '@tiktrends/core';
+import { CATALOGUE_STYLES_SERVEUR } from '../styles';
 import type { ExecStudio } from '../execution/types';
 import { MESSAGE_MODE_FIDELE_INDISPONIBLE } from '../produit/compilation';
 import { resoudreReferencesImage } from './references';
@@ -74,7 +75,7 @@ export async function verifierConsigne(ex: ExecStudio, p: Portee, contenu: Conte
   if (consigne.mode === 'faithful_composite') return { consigne, empreinte, verdict: { ok: false, cause: 'non_transmissible', code: 'UNSUPPORTED_CAPABILITY', motif: MESSAGE_MODE_FIDELE_INDISPONIBLE, cibles: [] } };
   const attestee = await consigneAttestee(ex, p, empreinte);
   const resolutions = attestee ? await resoudreReferencesImage(ex, p, consigne.references.map((r) => r.assetId), verifier) : new Map();
-  return { consigne, empreinte, verdict: verdictConsigne({ consigne, attestee, entreesCourantes, resolutions }) };
+  return { consigne, empreinte, verdict: verdictConsigne({ consigne, attestee, entreesCourantes, resolutions, styles: CATALOGUE_STYLES_SERVEUR }) };
 }
 
 /** Le format de l'image · celui que le brief dit (sinon 4:5, annoncé comme défaut). */

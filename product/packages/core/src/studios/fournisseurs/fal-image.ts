@@ -31,7 +31,7 @@ import {
   violationsPubEntiere, promptFalPubEntiere, moteurEnvoye, selectionReferencesPubEntiere, PROMPT_PUB_ENTIERE_MAX, REFERENCES_PUB_ENTIERE_MAX, type PubEntiere,
 } from '../image/pub-entiere';
 import type { ModeStyle } from '../styles/catalogue';
-import { motifStyleNonRecalcule, sectionStyle, violationsStyleFige, type ChoixStyle, type StyleFige } from '../styles/fige';
+import { sectionStyle, violationsStyleFige, type CatalogueStyles, type ChoixStyle, type StyleFige } from '../styles/forme';
 
 export const SCHEMA_PARAMETRES_IMAGE = 'studio_image/1' as const;
 
@@ -328,6 +328,11 @@ export function requeteFalImage(e: {
   parametres: unknown;
   medias: ReadonlyArray<MediaResolu>;
   modeles: ModelesRoutes;
+  /**
+   * Le catalogue des styles, INJECTÉ par le worker (`CATALOGUE_STYLES_SERVEUR`,
+   * hors du baril) · requis dès que l'instantané porte un style, sinon rien ne part.
+   */
+  styles?: CatalogueStyles | null;
 }): RequeteFal {
   const horsImage = e.operations.filter((o) => o.profil !== 'image_generation' && o.profil !== 'calcul');
   if (horsImage.length) return { ok: false, code: 'UNSUPPORTED_CAPABILITY', motif: 'opération hors du fournisseur image (animation ou voix)', cibles: horsImage.map((o) => o.operation) };
@@ -349,7 +354,8 @@ export function requeteFalImage(e: {
   // Style figé au devis · il doit se recalculer depuis le catalogue pour CE mode, sinon rien ne part.
   const style = p.style ?? null;
   if (style) {
-    const motif = motifStyleNonRecalcule(style, modeStyleDesParametres(p));
+    if (!e.styles) return { ok: false, code: 'INVALID_SCHEMA', motif: `style « ${style.id} » · catalogue des styles non fourni au worker, rien n’est envoyé`, cibles: [style.id] };
+    const motif = e.styles.motif(style, modeStyleDesParametres(p));
     if (motif) return { ok: false, code: 'INVALID_SCHEMA', motif: `${motif} · aucune substitution, recompile la consigne`, cibles: [style.id] };
   }
   let ecartees: string[] = [];

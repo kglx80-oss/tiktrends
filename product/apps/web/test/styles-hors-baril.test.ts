@@ -12,6 +12,8 @@ import { describe, it, expect } from 'vitest';
 const INTERDITS = [
   'CATALOGUE_STYLES', 'RECETTES_STYLE_PACK', 'blocStyle', 'styleParId', 'empreinteStyle', 'styleAdmis',
   'violationsCatalogueStyles', 'VERSIONS_DIRECTIONS', 'FORMAT_BLOC_STYLE', 'MODES_STYLE',
+  // L3 · ce qui lit le catalogue pour figer, recalculer ou choisir un style.
+  'figerStyle', 'figerRef', 'motifStyleNonRecalcule', 'styleAFiger', 'CATALOGUE_STYLES_SERVEUR',
 ];
 
 describe('L1 · le catalogue des styles n’est pas exporté par le baril du noyau', () => {
