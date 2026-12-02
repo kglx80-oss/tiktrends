@@ -79,7 +79,7 @@ export interface OptionsParite {
  */
 export interface CorrectifParite { selecteur: string; style?: string[]; classes?: string[]; motif: string }
 
-function corriger(html: string, correctifs: readonly CorrectifParite[]): string {
+export function corriger(html: string, correctifs: readonly CorrectifParite[]): string {
   const t = document.createElement('template');
   t.innerHTML = html.trim();
   for (const c of correctifs) {
