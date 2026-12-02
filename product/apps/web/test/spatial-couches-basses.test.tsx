@@ -299,3 +299,35 @@ describe('Spatial · couches basses · le compositeur de Jarvis reste au-dessus 
     expect($('.tile.jchat')!.getAttribute('style')).toBeNull();
   });
 });
+
+describe('Spatial · couches basses · « Tous les modules » garde ce que le rail signale (relevé G10)', () => {
+  const signale = (): Donnees => ({
+    ...DONNEES,
+    // Les accès réels (la coquille ne les déduit des liens du rail que faute de mieux · `/brands/b1` n'ouvre pas `/brands`).
+    ouverts: [...ouverts],
+    espace: DONNEES.espace.map((e) => (e.cle === 'marque' ? { ...e, pastille: { classe: 'rbadge' as const, valeur: '4', libelle: '4 étapes à compléter' } } : e)),
+    aImporter: { valeur: '1', href: '/adsmap/import?lot=l1', titre: 'À importer', libelle: 'Lot #3 · attend ses mesures', sous: 'Mesures du lot #3' },
+  });
+
+  it('au téléphone, la feuille porte les lots à importer et le compteur de Marque · dits en mots, dessinés en pastille', async () => {
+    telephone = true;
+    await monter(<Coquille donnees={signale()}><div className="view" /></Coquille>);
+    await cliquer($('#morebtn'), '« Plus de modules »');
+    const liens = [...document.querySelectorAll<HTMLAnchorElement>('#sheet a')];
+    expect(liens.map((a) => a.getAttribute('href')), 'les lots à importer n’ont plus de chemin au téléphone').toEqual(['/adsmap/import?lot=l1', '/veille/formats', '/assets', '/brands/b1', '/settings']);
+    const importer = liens[0]!;
+    expect(importer.getAttribute('aria-label'), 'le lien ne dit pas ce qui attend').toBe('À importer · Lot #3 · attend ses mesures');
+    expect(importer.querySelector('[data-pastille-module]')?.textContent).toBe('1');
+    const fiche = liens.find((a) => a.getAttribute('href') === '/brands/b1')!;
+    expect(fiche.getAttribute('aria-label'), 'le compteur de Marque disparaît au téléphone').toBe('Marque · 4 étapes à compléter');
+    expect(fiche.querySelector('.rbadge[data-pastille-module]')?.textContent).toBe('4');
+    expect(document.querySelectorAll('#sheet [data-pastille-module]'), 'une pastille posée sur un module sans signal').toHaveLength(2);
+  });
+
+  it('sans signal, la feuille reste celle de la maquette · ni pastille ni nom réécrit', async () => {
+    telephone = true;
+    await monter(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    await cliquer($('#morebtn'), '« Plus de modules »');
+    expect(document.querySelectorAll('#sheet [data-pastille-module], #sheet a[aria-label]')).toHaveLength(0);
+  });
+});
