@@ -30,6 +30,18 @@ const ZONE_TACTILE = <span {...{ [ATTRIBUT_ZONE_TACTILE]: '' }} aria-hidden="tru
  */
 const RESERVE_RENOMMER = { marginRight: CIBLE_TACTILE_PX } as const;
 const VISIBLE = { opacity: 1 } as const;
+/**
+ * La colonne des archives au bureau (recette du propriétaire #15, 1440) · la
+ * feuille fige sa hauteur sur celle du fil (`.jws>.jarch{height:100%}`), la
+ * rogne (`.jarch{overflow:hidden}`) et laisse CHAQUE liste rétrécir sous son
+ * contenu (`.jarch .jlist{min-height:0}`, `.jlist{overflow-y:auto}`, la
+ * dernière plafonnée à 34 %) · quatre boîtes qui défilent chacune, coupées au
+ * milieu d'une ligne, l'en-tête de la section suivante collé dessous (8 lignes
+ * entières sur 15 au banc). Les listes gardent leur hauteur, la colonne défile
+ * d'un seul tenant. Au téléphone et à la tablette, rien ne change (hauteur libre).
+ */
+const COLONNE_DEFILE = { overflowY: 'auto' } as const;
+const LISTE_ENTIERE = { flex: 'none', maxHeight: 'none' } as const;
 
 /**
  * « Jarvis » · `docs/spatial/reference/jarvis.html`, balisage à l'identique.
@@ -378,11 +390,11 @@ export function Jarvis(p: PropsJarvis) {
     <Vue>
       <EnTete titre="Jarvis" sous="S’appuie uniquement sur ta fiche marque, ta Veille et tes résultats" outils="credits" />
       <section className="jws">
-        <aside className="tile jarch" aria-label="Archives Jarvis">
+        <aside className="tile jarch" aria-label="Archives Jarvis" style={COLONNE_DEFILE}>
           <button className="btn pri" type="button" onClick={() => { if (!enCours) { setOuverte(null); setTours([]); setErreur(null); champ.current?.focus(); } }} disabled={!p.marque}><Ic n="plus" />Nouvelle conversation</button>
           <label className="jsearch"><Ic n="search" /><input id="jaq" type="search" placeholder="Rechercher dans les échanges" value={recherche} onChange={(e) => setRecherche(e.target.value)} autoComplete="off" /></label>
           <div className="jgrp">Conversations</div>
-          <div className="jlist" id="jarchlist">
+          <div className="jlist" id="jarchlist" style={LISTE_ENTIERE}>
             {actif && !recherche.trim() && (
               <div className="jit on"><span className="jdot" /><div className="jit-t"><strong>{titreOuvert}</strong><small>En cours · {tours.length} message{tours.length > 1 ? 's' : ''}</small></div></div>
             )}
@@ -402,7 +414,7 @@ export function Jarvis(p: PropsJarvis) {
           {p.iterations && (
             <>
               <div className="jgrp">Dernières itérations</div>
-              <div className="jlist">
+              <div className="jlist" style={LISTE_ENTIERE}>
                 {p.iterations.length ? p.iterations.map((it) => (
                   <Lien key={it.id} className="jit jit-b" href={it.href}>
                     <span className="jic"><Ic n="loop" /></span>
@@ -661,7 +673,7 @@ function Annexes({ a, marque }: { a: AnnexesJarvis; marque: string }) {
       {a.projets.length > 0 && (
         <>
           <div className="jgrp">Projets</div>
-          <div className="jlist">
+          <div className="jlist" style={LISTE_ENTIERE}>
             {a.projets.map((pr) => (
               <Lien key={pr.id} className="jit jit-b" href={pr.href} title={pr.titre}>
                 <span className="jic"><Ic n="brush" /></span>
@@ -672,7 +684,7 @@ function Annexes({ a, marque }: { a: AnnexesJarvis; marque: string }) {
         </>
       )}
       <div className="jgrp">Contexte</div>
-      <div className="jlist">
+      <div className="jlist" style={LISTE_ENTIERE}>
         {a.completude && (
           <Lien className="jit jit-b" href={a.completude.ficheHref} title="Compléter la fiche marque">
             <span className="jic"><Ic n="tag" /></span>
