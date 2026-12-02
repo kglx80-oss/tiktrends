@@ -78,6 +78,8 @@ describe('Spatial · thème clair · aucun texte blanc écrit en dur sur le verr
   // DE COULEUR (logos de fournisseur, de marque) gardent leur blanc.
   const MONOGRAMMES: Record<string, number> = {
     'admin/Couts.tsx': 1, 'admin/Modeles.tsx': 1, 'admin/Paiements.tsx': 1, 'reglages/Espace.tsx': 1,
+    // L'initiale de la marque active sur le dégradé du logo du rail (« Changer de marque », « Plus de modules »).
+    'coquille/Surcouches.tsx': 1,
   };
   it('chaque `color` blanc en ligne d’une vue Spatial est un monogramme sur aplat', () => {
     const vues = join(WEB, 'spatial');

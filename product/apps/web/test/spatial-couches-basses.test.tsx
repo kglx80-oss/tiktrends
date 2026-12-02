@@ -1,0 +1,269 @@
+// @vitest-environment jsdom
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { COUCHES_BASSES, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, basOrbe, encartKpiJarvis, entreesRail, entreesRailEspace, margeDroiteApplication } from '@tiktrends/core';
+
+/**
+ * Spatial · les couches basses de la coquille · rail, orbe Jarvis, barre `#orn`,
+ * et le choix de la marque au téléphone. Relevé du banc (main 35233d06) et
+ * constats du propriétaire en production ·
+ *
+ *  · l'orbe était posée DANS la bande du rail (feuille · `body .jv{bottom:24px}`)
+ *    · elle mordait le rail du compte fondateur, couvrait « Plus de modules » à
+ *    360 px ; au bureau elle couvrait les 26 derniers px du contenu, dont
+ *    l'envoi de Jarvis ;
+ *  · au téléphone, `#brandsw` est masqué par la feuille (`.rail .logo`) et
+ *    aucun autre chemin n'ouvrait la feuille des marques ;
+ *  · au bureau, la feuille des marques s'ouvrait en bas à droite (x 1058,
+ *    y 639), loin du bouton en haut à gauche (x 33, y 33) ;
+ *  · sur /jarvis au téléphone, le compositeur tombait sous la barre du bas.
+ *
+ * Chaque garde lit le HTML RENDU ou le DOM après un vrai clic. Les valeurs
+ * CSS elles-mêmes (téléphone / bureau) sont résolues par la garde du noyau
+ * (`packages/core/test/spatial-couches-basses.test.ts`).
+ */
+
+const nav = vi.hoisted(() => ({ chemin: '/dashboard' }));
+vi.mock('@tiktrends/db', () => ({ db: undefined, schema: {} }));
+vi.mock('next/navigation', () => ({ usePathname: () => nav.chemin, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock('../app/actions/brands', () => ({ setActiveBrand: vi.fn(async () => ({})) }));
+vi.mock('../app/actions/notifications', () => ({ fetchNotifications: vi.fn(async () => []), markAllNotificationsRead: vi.fn(), markNotificationRead: vi.fn() }));
+vi.mock('../app/actions/studios/projets', () => ({ listerProjets: vi.fn(async () => ({ ok: true, projets: [] })) }));
+vi.mock('../app/actions/jarvis-chat', () => ({ chatThreadAction: vi.fn(), clearChatAction: vi.fn(), onboardingThreadAction: vi.fn(), clearOnboardingAction: vi.fn() }));
+vi.mock('../app/actions/jarvis-conversations', () => ({ creerConversationAction: vi.fn(), renommerConversationAction: vi.fn() }));
+vi.mock('../app/actions/adsmap-draft', () => ({ draftConceptAction: vi.fn() }));
+vi.mock('../app/actions/studios/sources', () => ({ preparerCreation: vi.fn() }));
+vi.mock('../app/actions/jarvis-veille-studio', () => ({ creerStudioDepuisJarvis: vi.fn() }));
+vi.mock('../app/actions/adsmap-analyze', () => ({ analysisCoverageAction: vi.fn(async () => ({})), analyzeAssetsAction: vi.fn() }));
+vi.mock('../app/actions/jarvis', () => ({ trainJarvisAction: vi.fn(), saveJarvisLearningsAction: vi.fn(), proposeJarvisRulesAction: vi.fn(), saveJarvisRulesAction: vi.fn() }));
+
+const { attendreEtat } = await import('./helpers/attendre-etat');
+const { Coquille } = await import('../spatial/coquille/Coquille');
+const { Jarvis } = await import('../spatial/vues/jarvis/Jarvis');
+const { FournisseurSpatial } = await import('../spatial/coquille/contexte');
+type Donnees = Parameters<typeof Coquille>[0]['donnees'];
+
+const CSS = readFileSync(join(__dirname, '..', 'spatial', 'spatial.css'), 'utf8');
+/** Le bloc `@media (max-width:760px){…}` qui contient la déclaration donnée. */
+const dansMobile = (texte: string) => {
+  for (const m of CSS.matchAll(/@media \(max-width:760px\)\{/g)) {
+    let i = m.index! + m[0].length, prof = 1;
+    const debut = i;
+    while (prof > 0 && i < CSS.length) { if (CSS[i] === '{') prof++; else if (CSS[i] === '}') prof--; i++; }
+    if (CSS.slice(debut, i).includes(texte)) return true;
+  }
+  return false;
+};
+
+const ouverts = new Set(['/studio/projets', '/veille', '/adsmap', '/assets', '/jarvis', '/brands', '/settings']);
+const marque = { id: 'b1', nom: 'Neva' };
+const DONNEES: Donnees = {
+  entrees: entreesRail({ ouverts, marque }), espace: entreesRailEspace({ ouverts, marque }),
+  marque: { ...marque, logoUrl: null, imageUrl: null }, marques: [{ id: 'b1', nom: 'Neva' }, { id: 'b2', nom: 'Maison Solène' }], peutGererMarques: true, admin: true,
+  passer: null, railOuvert: false, espaceNom: 'GLX', nonLues: 0, deconnexion: async () => {}, jarvis: true,
+  utilisateur: { nom: 'Kevin', initiales: 'K', email: 'k@x.fr', role: 'Fondateur' }, credits: { solde: 0, dotation: 0, illimite: true },
+};
+/** L'attribut `style` d'un élément du HTML serveur, tel que sérialisé (jsdom réécrit `calc()` à sa façon). */
+const styleDe = (html: string, id: string) => new RegExp(`<[a-z]+ [^>]*id="${id}"[^>]*>`).exec(html)?.[0].match(/style="([^"]*)"/)?.[1] ?? null;
+const styleApp = (html: string) => /<div class="app" style="([^"]*)"/.exec(html)?.[1] ?? null;
+
+let telephone = false;
+const restaurer: Array<() => void> = [];
+beforeAll(() => {
+  const mm = window.matchMedia;
+  window.matchMedia = ((q: string) => ({ matches: telephone && q.includes('760'), media: q, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+  restaurer.push(() => { window.matchMedia = mm; });
+});
+afterAll(() => { for (const r of restaurer) r(); });
+
+let hote: HTMLDivElement;
+let racine: Root | null = null;
+beforeEach(() => { telephone = false; nav.chemin = '/dashboard'; hote = document.createElement('div'); document.body.appendChild(hote); });
+afterEach(() => { act(() => racine?.unmount()); racine = null; document.body.innerHTML = ''; vi.restoreAllMocks(); });
+const monter = async (n: React.ReactNode) => { await act(async () => { racine = createRoot(hote); racine.render(n); }); };
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T | null;
+const cliquer = async (b: Element | null, quoi: string) => { expect(b, `${quoi} · introuvable`).toBeTruthy(); await act(async () => { (b as HTMLElement).click(); }); };
+
+describe('Spatial · couches basses · l’orbe et le rail ne se recouvrent plus', () => {
+  it('la feuille pose l’orbe DANS la bande du rail au téléphone (la cause) · ses mesures sont celles du noyau', () => {
+    expect(dansMobile('body .jv{bottom:calc(24px + env(safe-area-inset-bottom,0px))'), '`body .jv{bottom:24px}` a disparu de la feuille · relire `couches-basses`').toBe(true);
+    expect(dansMobile(`.rail{position:fixed;top:auto;bottom:calc(${COUCHES_BASSES.railBas}px + env(safe-area-inset-bottom,0px))`), 'le bas du rail a changé · relire `COUCHES_BASSES.railBas`').toBe(true);
+    expect(dansMobile(`.orn{bottom:calc(${COUCHES_BASSES.ornBas}px + env(safe-area-inset-bottom,0px))}`), 'le bas de la barre d’action a changé · relire `COUCHES_BASSES.ornBas`').toBe(true);
+  });
+
+  it('l’orbe rendue porte son `bottom` en ligne · au-dessus du rail au téléphone, à sa place au bureau', () => {
+    const html = renderToStaticMarkup(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    const s = styleDe(html, 'jv');
+    expect(s, 'l’orbe n’a plus de position en ligne · la feuille la repose dans la bande du rail (fondateur, 360 px)').toBe(`bottom:${basOrbe()}`);
+  });
+
+  it('au bureau, l’application laisse à l’orbe sa gouttière · le contenu ne passe plus dessous', () => {
+    const html = renderToStaticMarkup(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    expect(styleApp(html), 'la marge droite de l’application n’est plus posée · l’orbe recouvre la colonne de droite au bureau').toContain(`padding-right:${margeDroiteApplication()}`);
+  });
+
+  it('sur la page Jarvis, l’orbe n’est pas posée · elle couvrait le bouton d’envoi (bureau) et doublait le compositeur', () => {
+    nav.chemin = '/jarvis';
+    const html = renderToStaticMarkup(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    expect(html.includes('id="jv"'), 'l’orbe « Demander à Jarvis sur cette page » est posée sur /jarvis').toBe(false);
+    // Le chemin interne de l'arbre Spatial (réécriture) · celui que lit la coquille au banc.
+    nav.chemin = '/sp/jarvis';
+    expect(renderToStaticMarkup(<Coquille donnees={DONNEES}><div className="view" /></Coquille>).includes('id="jv"'), 'l’orbe est posée sur /sp/jarvis').toBe(false);
+    nav.chemin = '/jarvis/sources';
+    expect(renderToStaticMarkup(<Coquille donnees={DONNEES}><div className="view" /></Coquille>).includes('id="jv"')).toBe(true);
+  });
+
+  it('sur la page Jarvis, sans orbe, l’application ne garde pas de gouttière pour elle', () => {
+    nav.chemin = '/jarvis';
+    expect(styleApp(renderToStaticMarkup(<Coquille donnees={DONNEES}><div className="view" /></Coquille>)), 'la gouttière de l’orbe est posée sur /jarvis, où l’orbe n’est pas · 36 px de contenu perdus').toBe('min-height:100vh');
+  });
+
+  it('sur la page Jarvis, J puis Échap rend le focus à ce qui l’avait · jamais au corps de la page', async () => {
+    nav.chemin = '/jarvis';
+    await monter(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    const bouton = $('#brandsw')!;
+    bouton.focus();
+    await act(async () => { bouton.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true })); });
+    // Le tiroir ouvert prend le focus (son champ) · c'est l'état à attendre avant Échap.
+    await attendreEtat('le tiroir ouvert par J a pris le focus', () => { expect($('#jdraw')!.hidden, 'la touche J n’ouvre pas le tiroir sur /jarvis').toBe(false); expect(document.activeElement).not.toBe(bouton); return true; });
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+    expect($('#jdraw')!.hidden).toBe(true);
+    await attendreEtat('le focus rendu au bouton qui l’avait', () => { expect(document.activeElement, 'le focus est perdu sur le corps de la page à la fermeture du tiroir').toBe(bouton); return true; });
+  });
+});
+
+describe('Spatial · couches basses · aucune règle ne laisse le contenu sous le rail', () => {
+  it('la réserve sous le contenu couvre la plus haute couche, et la zone sûre s’y ajoute', () => {
+    // La réserve de la maquette (`.app{padding-block:12px 170px}` au téléphone) …
+    expect(dansMobile(`.app{grid-template-columns:1fr;padding-block:12px ${COUCHES_BASSES.reserveMaquette}px;`), 'la réserve du bas a changé dans la feuille · relire `COUCHES_BASSES.reserveMaquette`').toBe(true);
+    expect(COUCHES_BASSES.reserveMaquette).toBeGreaterThanOrEqual(HAUT_COUCHES_TELEPHONE + COUCHES_BASSES.ecart);
+    // … plus la zone sûre du bas, portée par la racine (`:root{padding-bottom:env(safe-area-inset-bottom)}`).
+    expect(/:root\{[^}]*padding-bottom:env\(safe-area-inset-bottom,0px\)/.test(CSS), 'la racine ne réserve plus la zone sûre du bas').toBe(true);
+  });
+
+  it('la coquille ne rogne pas cette réserve · aucun `padding-bottom` ni `padding` en ligne sur `.app`', () => {
+    const s = styleApp(renderToStaticMarkup(<Coquille donnees={DONNEES}><div className="view" /></Coquille>)) ?? '';
+    expect(s, 'un style en ligne remplace la réserve du bas de la maquette').not.toMatch(/(^|;)padding(-bottom|-block)?:/);
+  });
+});
+
+describe('Spatial · couches basses · la marque se change au téléphone', () => {
+  it('le sélecteur du rail est masqué au téléphone par la feuille (la cause)', () => {
+    expect(dansMobile('.rail .logo{display:none}'), 'le logo du rail est de nouveau visible au téléphone · relire ce garde').toBe(true);
+  });
+
+  it('« Plus de modules » mène à la feuille des marques · on y choisit une marque, on y en ajoute une', async () => {
+    telephone = true;
+    await monter(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    await cliquer($('#morebtn'), '« Plus de modules »');
+    const entree = $('#sheet [data-ouvre-marques]');
+    expect(entree, '« Tous les modules » ne propose pas de changer de marque · aucun chemin au téléphone').not.toBeNull();
+    expect(entree!.tagName).toBe('BUTTON');
+    expect(entree!.textContent).toContain('Changer de marque');
+    expect(entree!.textContent, 'la marque active n’est pas nommée').toContain('Neva');
+    await cliquer(entree, 'l’entrée « Changer de marque »');
+    const feuille = $('#sheet')!;
+    expect(feuille.hidden).toBe(false);
+    expect(feuille.querySelector('strong')?.textContent).toBe('Changer de marque');
+    expect([...feuille.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Neva', 'Maison Solène', 'Ajouter une marque']);
+    expect(feuille.querySelector('a[aria-current="true"]')?.textContent, 'la marque active n’est pas marquée').toBe('Neva');
+  });
+
+  it('l’entrée annonce ce qu’elle ouvre (une feuille, pas un menu) et se distingue de « Marque » (la fiche)', async () => {
+    telephone = true;
+    await monter(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    await cliquer($('#morebtn'), '« Plus de modules »');
+    const entree = $('#sheet [data-ouvre-marques]')!;
+    expect([entree.getAttribute('aria-haspopup'), entree.getAttribute('aria-controls')], 'l’entrée s’annonce comme un menu').toEqual(['dialog', 'sheet']);
+    expect(entree.querySelector('[data-initiale-marque]')?.textContent, 'l’entrée reprend l’icône de « Marque »').toBe('N');
+  });
+
+  it('au téléphone, la feuille est bornée à l’écran et défile · 12 marques restent toutes atteignables, titre compris', async () => {
+    expect(dansMobile(`.sheet{bottom:calc(${COUCHES_BASSES.sheetBas}px + env(safe-area-inset-bottom,0px))}`), 'le bas de la feuille a changé · relire `COUCHES_BASSES.sheetBas`').toBe(true);
+    telephone = true;
+    const douze = Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, nom: `Marque numéro ${i + 1}` }));
+    await monter(<Coquille donnees={{ ...DONNEES, marques: douze }}><div className="view" /></Coquille>);
+    await cliquer($('#morebtn'), '« Plus de modules »');
+    const borne = (quoi: string) => {
+      const f = $('#sheet')!;
+      expect(f.style.overflowY, `${quoi} · la feuille ne défile pas · ses premières entrées sortent par le haut`).toBe('auto');
+      expect(f.style.maxHeight, `${quoi} · la feuille n’est pas bornée à l’écran`).toContain('100svh');
+      expect(f.style.maxHeight).toContain(`${COUCHES_BASSES.sheetBas + COUCHES_BASSES.sheetMargeHaut}px`);
+    };
+    borne('« Tous les modules »');
+    await cliquer($('#sheet [data-ouvre-marques]'), 'l’entrée « Changer de marque »');
+    borne('les marques');
+    expect($('#sheet')!.querySelectorAll('a')).toHaveLength(13);
+  });
+
+  it('une feuille ouverte au bureau puis rouverte au téléphone reprend la place du téléphone · l’ancre du bureau ne la suit pas', async () => {
+    await monter(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    const bouton = $('#brandsw')!;
+    vi.spyOn(bouton, 'getBoundingClientRect').mockReturnValue({ left: 33, top: 33, right: 77, bottom: 77, width: 44, height: 44, x: 33, y: 33, toJSON: () => ({}) });
+    await cliquer(bouton, 'le sélecteur de marque');
+    expect($('#sheet')!.style.top).toBe('85px');
+    await cliquer(bouton, 'le sélecteur de marque (fermer)');
+    expect($('#sheet')!.hidden).toBe(true);
+    telephone = true;
+    await cliquer($('#morebtn'), '« Plus de modules »');
+    await cliquer($('#sheet [data-ouvre-marques]'), 'l’entrée « Changer de marque »');
+    const f = $('#sheet')!;
+    expect(f.querySelector('strong')?.textContent).toBe('Changer de marque');
+    expect([f.style.top, f.style.left], 'la feuille du téléphone garde l’ancre du bureau · posée en haut à gauche, hors de la barre du bas').toEqual(['', '']);
+    expect(f.style.overflowY).toBe('auto');
+  });
+});
+
+describe('Spatial · couches basses · au bureau, la feuille des marques s’ouvre sous son bouton', () => {
+  it('un clic sur le sélecteur du rail ancre la feuille sous lui, alignée à gauche', async () => {
+    await monter(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    const bouton = $('#brandsw')!;
+    vi.spyOn(bouton, 'getBoundingClientRect').mockReturnValue({ left: 33, top: 33, right: 77, bottom: 77, width: 44, height: 44, x: 33, y: 33, toJSON: () => ({}) });
+    await cliquer(bouton, 'le sélecteur de marque');
+    const feuille = $('#sheet')!;
+    expect(feuille.hidden).toBe(false);
+    expect(feuille.querySelector('strong')?.textContent).toBe('Changer de marque');
+    expect([feuille.style.top, feuille.style.left], 'la feuille des marques s’ouvre loin de son bouton (bas droite de l’écran)').toEqual(['85px', '33px']);
+    expect([feuille.style.right, feuille.style.bottom]).toEqual(['auto', 'auto']);
+  });
+});
+
+describe('Spatial · couches basses · le compositeur de Jarvis reste au-dessus du rail au téléphone', () => {
+  const T0 = '2026-10-20T10:00:00.000Z';
+  const CTX = {
+    utilisateur: { nom: 'Kevin', initiales: 'K', email: 'k@x.fr', role: 'Propriétaire' }, credits: { solde: 10, dotation: 20, illimite: false },
+    nonLues: 0, ouvrirPalette: () => {}, basculer: () => {}, toast: () => {},
+  } as unknown as Parameters<typeof FournisseurSpatial>[0]['value'];
+  const props = () => ({ marque: { id: 'b1', nom: 'Neva' }, conversations: [], iterations: null, measuredAds: 0, kpi: encartKpiJarvis(null), cout: 'Coût annoncé avant l’envoi.', maintenant: T0 });
+
+  let restaurerScroll: (() => void) | null = null;
+  afterEach(() => { restaurerScroll?.(); restaurerScroll = null; });
+
+  it('la tuile du fil s’arrête au-dessus du rail sur le premier écran, selon sa position dans la page', async () => {
+    telephone = true;
+    const scrollY = Object.getOwnPropertyDescriptor(window, 'scrollY');
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 120 });
+    restaurerScroll = () => { if (scrollY) Object.defineProperty(window, 'scrollY', scrollY); };
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      // Page déjà défilée de 120 px · le haut du fil DANS LA PAGE vaut 88 + 120 = 208.
+      const haut = this.classList.contains('jchat') ? 88 : 0;
+      return { left: 0, top: haut, right: 0, bottom: haut, width: 0, height: 0, x: 0, y: haut, toJSON: () => ({}) };
+    });
+    await monter(<FournisseurSpatial value={CTX}><Jarvis {...props()} /></FournisseurSpatial>);
+    const tuile = $('.tile.jchat')!;
+    const s = tuile.getAttribute('style') ?? '';
+    expect(s, 'la tuile garde la hauteur de la maquette (480 px au moins) · le compositeur tombe sous la barre du bas').toContain('100svh');
+    expect(s, 'le retrait ne compte pas la position du fil et le dégagement du rail').toContain(`${208 + DEGAGEMENT_RAIL_TELEPHONE}px`);
+    expect(s).toContain('min-height: 300px');
+    expect(tuile.querySelector('#jform button[type="submit"]'), 'le bouton Envoyer n’est plus dans la tuile').not.toBeNull();
+  });
+
+  it('au bureau, la tuile garde la hauteur de la maquette', async () => {
+    await monter(<FournisseurSpatial value={CTX}><Jarvis {...props()} /></FournisseurSpatial>);
+    expect($('.tile.jchat')!.getAttribute('style')).toBeNull();
+  });
+});
