@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -67,11 +67,27 @@ export async function imageBaseMigree(): Promise<Uint8Array> {
   return new Uint8Array(await tar.arrayBuffer());
 }
 
-/** La base migrée · rechargée depuis l'image du semis global quand elle existe. */
+/**
+ * L'image du semis, ou `null` si elle n'existe pas (ou plus). Une lecture tentée
+ * plutôt qu'un `existsSync` préalable : l'image peut être retirée entre les
+ * deux (teardown d'une autre exécution, nettoyage des semis orphelins, voir
+ * `semis-orphelins.ts`). Toute autre erreur (droits, dossier…) remonte.
+ */
+function lireImage(chemin: string) {
+  try {
+    return readFileSync(chemin);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw e;
+  }
+}
+
+/** La base migrée · rechargée depuis l'image du semis global quand elle existe, sinon migrée sur place. */
 export async function pgMemoireBrut(): Promise<PGlite> {
   const chemin = process.env[VAR_INSTANTANE];
-  if (chemin && existsSync(chemin)) {
-    const pg = new PGlite({ loadDataDir: new Blob([readFileSync(chemin)]) });
+  const image = chemin ? lireImage(chemin) : null;
+  if (image) {
+    const pg = new PGlite({ loadDataDir: new Blob([image]) });
     await pg.waitReady;
     return pg;
   }
