@@ -19,10 +19,9 @@ vi.mock('../app/actions/beta', () => ({ grantTestPackAction: async () => {}, rev
 
 import { LARGEUR_MIN_TABLE_TELEPHONE } from '@tiktrends/core';
 import { Couts } from '../spatial/vues/admin/Couts';
-import { TourDeControle } from '../spatial/vues/admin/TourDeControle';
 import { Console } from '../spatial/vues/admin/Console';
 import { avecSpatial } from './spatial/fournisseur';
-import { BANDEAU, propsCouts, propsTourDeControle } from './spatial/props-admin';
+import { BANDEAU, propsCouts } from './spatial/props-admin';
 
 const ZONE_BUREAU = { pleine: 866, demi: 406 } as const;
 
@@ -30,7 +29,6 @@ const doc = (html: string) => { const t = document.createElement('template'); t.
 const rendre = (n: React.ReactElement) => doc(renderToStaticMarkup(avecSpatial(n)));
 
 const couts = rendre(<Couts {...propsCouts()} parPoste={[{ poste: 'studio:image', montant: '0,080 $', appels: '1 appel', part: 50 }]} appels={[{ id: 'a', quand: '2 déc.', fournisseur: 'fal', modele: 'fal-ai/nano-banana/edit', poste: 'studio:image', jetons: 'n.c.', cout: '0,080 $' }]} />);
-const tour = rendre(<TourDeControle {...propsTourDeControle()} />);
 const consoleVue = rendre(<Console
   bandeau={BANDEAU} message={null}
   deploiement={{ etat: { libelle: 'ok', c: 'g' }, resume: 'r', cases: [] }}
@@ -45,7 +43,6 @@ const CAS = [
   { vue: couts, table: 'appels', cle: 'appelsCouts', zone: ZONE_BUREAU.pleine },
   { vue: consoleVue, table: 'espaces', cle: 'espacesConsole', zone: ZONE_BUREAU.pleine },
   { vue: consoleVue, table: 'essais', cle: 'essaisConsole', zone: ZONE_BUREAU.pleine },
-  { vue: tour, table: 'rentabilite-tour', cle: 'rentabiliteTour', zone: ZONE_BUREAU.demi },
 ] as const;
 
 describe('Tour de contrôle · les tables d’argent défilent au téléphone, sans rogner', () => {

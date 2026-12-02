@@ -115,19 +115,17 @@ export const LARGEUR_MIN_TABLE_TELEPHONE = {
   //
   // | table                                   | col. | sans | 340 | 480 | 560 | 640 | 700 | retenu |
   // | --------------------------------------- | ---- | ---- | --- | --- | --- | --- | --- | ------ |
-  // | Coûts · marge par opération             |  5   |  17  |  ·  |  0  |  0  |  0  |  0  |  560   |
-  // | Coûts · où part l'argent                |  4   |   1  |  ·  |  0  |  0  |  0  |  0  |  560   |
+  // | Coûts · marge par opération             |  5   |  17  |  ·  |  0  |  0  |  0  |  0  |  640   |
+  // | Coûts · où part l'argent                |  4   |   1  |  ·  |  0  |  0  |  0  |  0  |  640   |
   // | Coûts · derniers appels                 |  6   |   9  |  ·  |  2  |  1  |  0  |  0  |  760   |
   // | Console · tous les espaces              |  6   |  12  |  ·  |  5  |  4  |  0  |  0  |  700   |
   // | Console · comptes de test & beta        |  6   |   9  |  ·  |  1  |  1  |  0  |  0  |  700   |
-  // | Vue d'ensemble · rentabilité par forfait|  4   |   1  |  0  |  0  |  0  |  0  |  0  |  380   |
   //
-  // Retenu · le seuil plus un cran (les vraies données sont plus longues ·
-  // « Derniers appels » prend 760 comme les durées, pour un nom de modèle du
-  // fournisseur). Toutes tiennent dans leur zone au bureau · 866 px (pleine
-  // largeur à 1280), 406 px (demi-tuile à 1280) pour la rentabilité · aucun
-  // défilement nouveau au bureau.
-  operationsCouts: 560, postesCouts: 560, appelsCouts: 760, espacesConsole: 700, essaisConsole: 700, rentabiliteTour: 380,
+  // Retenu · le seuil plus un cran, jamais sous le plancher de 640 de la vague
+  // 3 (« Derniers appels » prend 760 comme les durées, pour un nom de modèle du
+  // fournisseur). Toutes tiennent dans la zone pleine largeur du bureau (866 px
+  // à 1280) · aucun défilement nouveau au bureau.
+  operationsCouts: 640, postesCouts: 640, appelsCouts: 760, espacesConsole: 700, essaisConsole: 700,
 } as const;
 
 /** Le style en ligne d'une table défilante (`.atable`) · ses lignes gardent leurs propres colonnes. */
