@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CIBLE_CONCEPT, EFFET_GESTE_PROJET, demandeProposition, gesteIterationProjet, gestesEssaiTexteJarvis, texteTourJarvis, verrouAction, visibleWhileStreaming, sansTiretCadratin,
@@ -41,7 +41,8 @@ import type { ActionConceptSpatiale, PropsJarvisProjet } from './types';
 
 type Confirmation = ActionConceptSpatiale | null;
 
-export function PanneauJarvis(p: PropsJarvisProjet & { ouvrirBrief: () => void }) {
+/** `style` · la place du panneau dans la rangée de la fiche (`Projet`, à côté ou sous le plateau). */
+export function PanneauJarvis(p: PropsJarvisProjet & { ouvrirBrief: () => void; style?: CSSProperties }) {
   const router = useRouter();
   const naviguer = useNaviguer();
   const { toast } = useSpatial();
@@ -153,7 +154,7 @@ export function PanneauJarvis(p: PropsJarvisProjet & { ouvrirBrief: () => void }
   const geste = derniere ? <GesteIterationProjet tour={derniere} projectId={p.projectId} candidats={p.iteration?.candidats ?? []} autres={p.iteration?.autres ?? []} essai={p.essai ?? []} /> : null;
 
   return (
-    <aside className="tile jpanel" aria-label="Jarvis dans ce projet">
+    <aside className="tile jpanel" aria-label="Jarvis dans ce projet" style={p.style}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         {/* L'orbe est un décor · le nom « Jarvis » est écrit juste à côté. */}
         <span className="orb" aria-hidden="true" style={{ width: 34, height: 34, fontSize: '12.5px' }}>J</span>

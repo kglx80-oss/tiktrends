@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { contenuVide, largeurMinFrise, type ContenuVersion, type CouloirSpatial, type DocumentStudio, type NoeudSpatial, type PlanStudio } from '@tiktrends/core';
-import { parite, squelette } from './spatial/parite';
+import { parite, squelette, type CorrectifParite } from './spatial/parite';
 
 /**
  * Spatial · rubrique D2 « projet, éditeur, vidéo » · gardes au RENDU.
@@ -184,10 +184,23 @@ function vueVideo(nbPlans: number): VueVideo {
 // d'exemple (blob) avec un filtre décoratif · ici, la vraie vignette de la
 // source, sans filtre. Seul l'intérieur de son `.ph` est retiré des deux côtés.
 const IGNORER_PROJET = ['.lane:first-child > div:nth-of-type(3) .ph'];
+/**
+ * Écarts DÉCLARÉS au CSS de la maquette (recette du propriétaire, point 11 · relevé `mise-en-page.ts`) · la frise de cinq
+ * couloirs de 200 px à côté du panneau demande 1488 px de `.ws`, aucun écran ne les a. Le plateau et le panneau deviennent une
+ * rangée souple (le panneau passe dessous s'il retirerait la frise), les couloirs se partagent la largeur sans descendre
+ * sous `COULOIR_MIN`. Au téléphone (pile), le couloir porte en plus ses colonnes, sa coupe et sa marge · mesuré, pas rendu serveur.
+ */
+const CORRECTIFS_PROJET: CorrectifParite[] = [
+  { selecteur: '.ws', style: ['display', 'flex-wrap', 'align-items', 'gap'], motif: 'R11 · « Mesure » coupée sous le panneau Jarvis à 1440' },
+  { selecteur: '.ws > .board', style: ['flex', 'min-width'], motif: 'R11 · « Itération » et « Ouvrir la copie » hors cadre à 1440' },
+  { selecteur: '.ws > aside.jpanel', style: ['flex', 'min-width'], motif: 'R11 · le panneau passe sous le plateau plutôt que de le rogner' },
+  { selecteur: '.lanes', style: ['grid-template-columns', 'min-width'], motif: 'R11 · cinq couloirs fluides au lieu de 5 × 200 px fixes' },
+  { selecteur: '.node > span.pill, .node > a.pill', style: ['white-space'], motif: 'R11 · « Ouvrir le projet source » (179 px, insécable) fixait la largeur minimale d’un couloir' },
+];
 
 describe('Spatial · D2 · parité de structure avec la maquette', () => {
   it('« projet » (onglet Canvas) reproduit la maquette · en-tête, couloirs, nœuds, panneau Jarvis', () => {
-    const p = parite(rendre(<Projet {...propsProjet()} />), 'projet', { ignorer: IGNORER_PROJET });
+    const p = parite(rendre(<Projet {...propsProjet()} />), 'projet', { ignorer: IGNORER_PROJET, correctifs: CORRECTIFS_PROJET });
     expect(p.rendu).toEqual(p.reference);
   });
 
@@ -259,13 +272,13 @@ describe('Lot 11 · cadres des groupes de lot · écart à la maquette déclaré
     const membres = (id: string) => [...t.content.querySelectorAll(`[data-groupe-lot="${id}"] > .node`)].map((e) => e.getAttribute('data-noeud'));
     expect(membres('lot:j1')).toEqual(['creation:a', 'creation:b', 'creation:c']);
     expect(membres('lot-test:b4')).toEqual(['resultat:b', 'apprentissage:b']);
-    const p = parite(sansCadresLot(html, 2), 'projet', { ignorer: IGNORER_PROJET });
+    const p = parite(sansCadresLot(html, 2), 'projet', { ignorer: IGNORER_PROJET, correctifs: CORRECTIFS_PROJET });
     expect(p.rendu).toEqual(p.reference);
   });
 
   it('la garde voit un ajout de plus dans un cadre · la parité tombe', () => {
     const html = rendre(<Projet {...propsProjet({ couloirs: AVEC_CADRES })} />).replace('data-groupe-lot="lot:j1"', 'data-groupe-lot="lot:j1"><i class="x"></i');
-    const p = parite(sansCadresLot(html, 2), 'projet', { ignorer: IGNORER_PROJET });
+    const p = parite(sansCadresLot(html, 2), 'projet', { ignorer: IGNORER_PROJET, correctifs: CORRECTIFS_PROJET });
     expect(p.rendu).not.toEqual(p.reference);
   });
 });
@@ -328,12 +341,12 @@ describe('Spatial · D2 · lot 5 ter · le geste du panneau Jarvis est le seul �
   it('avec le geste · la parité tient une fois LUI SEUL retiré', () => {
     const html = rendre(<Projet {...avecGesteProjet()} />);
     expect(html).toContain('data-gestes-projet');
-    const p = parite(sansGesteProjet(html), 'projet', { ignorer: IGNORER_PROJET });
+    const p = parite(sansGesteProjet(html), 'projet', { ignorer: IGNORER_PROJET, correctifs: CORRECTIFS_PROJET });
     expect(p.rendu).toEqual(p.reference);
   });
   it('l’écart déclaré ne couvre rien d’autre · deux gestes, ou un geste ailleurs, font tomber la parité', () => {
     const html = rendre(<Projet {...avecGesteProjet()} />);
-    const ref = parite(html, 'projet', { ignorer: IGNORER_PROJET }).reference;
+    const ref = parite(html, 'projet', { ignorer: IGNORER_PROJET, correctifs: CORRECTIFS_PROJET }).reference;
     const bloc = /<div data-gestes-projet[^]*?<\/small><\/div>/.exec(html)![0];
     expect(squelette(sansGesteProjet(html.replace(bloc, bloc + bloc)), { ignorer: IGNORER_PROJET }), 'deux gestes').not.toEqual(ref);
     expect(squelette(sansGesteProjet(html.replace(bloc, '').replace('<div class="kc">', `${bloc}<div class="kc">`)), { ignorer: IGNORER_PROJET }), 'un geste hors de sa place').not.toEqual(ref);
@@ -345,7 +358,7 @@ describe('Spatial · D2 · lot 5 ter · le geste du panneau Jarvis est le seul �
 describe('Spatial · D2 · la garde de parité tombe sur un écart', () => {
   it('une classe retirée (couloirs, calques, pistes) la fait tomber', () => {
     const projet = rendre(<Projet {...propsProjet()} />);
-    expect(squelette(projet.replace('class="lanes"', 'class="x"'), { ignorer: IGNORER_PROJET })).not.toEqual(parite(projet, 'projet', { ignorer: IGNORER_PROJET }).reference);
+    expect(squelette(projet.replace('class="lanes"', 'class="x"'), { ignorer: IGNORER_PROJET })).not.toEqual(parite(projet, 'projet', { ignorer: IGNORER_PROJET, correctifs: CORRECTIFS_PROJET }).reference);
     const ed = rendre(<Editeur {...propsEditeur()} />);
     expect(squelette(ed.replace('class="tile layers"', 'class="tile"'), { selecteur: '.studio', ignorer: ['#art'] })).not.toEqual(parite(ed, 'editeur', { selecteur: '.studio', ignorer: ['#art'] }).reference);
     const vi4 = rendre(<Video vue={vueVideo(4)} marque="M" variantesHref="/x" />);
@@ -363,7 +376,7 @@ describe('Spatial · D2 · la garde de parité tombe sur un écart', () => {
 
   it('un nœud de moins dans un couloir la fait tomber', () => {
     const moins = COULOIRS_MAQUETTE.map((c) => (c.cle === 'mesure' ? { ...c, noeuds: c.noeuds.slice(0, 1) } : c));
-    const p = parite(rendre(<Projet {...propsProjet({ couloirs: moins })} />), 'projet', { ignorer: IGNORER_PROJET });
+    const p = parite(rendre(<Projet {...propsProjet({ couloirs: moins })} />), 'projet', { ignorer: IGNORER_PROJET, correctifs: CORRECTIFS_PROJET });
     expect(p.rendu).not.toEqual(p.reference);
   });
 });
@@ -596,13 +609,13 @@ describe('Spatial · D2 · lot 10 · l’onglet « Activité » est le seul éca
   it('avec l’onglet · la parité tient une fois LUI SEUL retiré · sans activité lue, aucun onglet', () => {
     const html = rendre(<Projet {...propsProjet({ activite: ACTIVITE })} />);
     expect(html).toContain('data-ptab="activite"');
-    const p = parite(sansOngletActivite(html), 'projet', { ignorer: IGNORER_PROJET });
+    const p = parite(sansOngletActivite(html), 'projet', { ignorer: IGNORER_PROJET, correctifs: CORRECTIFS_PROJET });
     expect(p.rendu).toEqual(p.reference);
     expect(rendre(<Projet {...propsProjet()} />)).not.toContain('data-ptab="activite"');
   });
   it('l’écart déclaré ne couvre rien d’autre · deux onglets, ou un onglet hors du sélecteur, font tomber la parité', () => {
     const html = rendre(<Projet {...propsProjet({ activite: ACTIVITE })} />);
-    const ref = parite(html, 'projet', { ignorer: IGNORER_PROJET }).reference;
+    const ref = parite(html, 'projet', { ignorer: IGNORER_PROJET, correctifs: CORRECTIFS_PROJET }).reference;
     const bouton = /<button type="button" data-ptab="activite"[^>]*>Activité<\/button>/.exec(html)![0];
     expect(squelette(sansOngletActivite(html.replace(bouton, bouton + bouton)), { ignorer: IGNORER_PROJET }), 'deux onglets').not.toEqual(ref);
     expect(squelette(sansOngletActivite(html.replace(bouton, '').replace('<div class="btool">', `<div class="btool">${bouton}`)), { ignorer: IGNORER_PROJET }), 'un onglet hors de sa place').not.toEqual(ref);
