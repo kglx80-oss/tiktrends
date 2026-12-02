@@ -8,3 +8,4 @@ export * from './raccourcis';
 export * from './en-tete';
 export * from './couches-basses';
 export * from './lecture-jarvis';
+export * from './cibles-sous-zoom';
