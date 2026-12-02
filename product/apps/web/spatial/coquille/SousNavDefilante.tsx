@@ -21,8 +21,16 @@ import { SELECTEUR_ONGLET_ACTIF, SELECTEUR_RANGEE_ONGLETS, bordsMasques, defilem
 const MASQUES = ['mask-image', '-webkit-mask-image'] as const;
 
 /** Ce que la coquille a posé, par rangée · pour le retirer à l'identique. */
-type Pose = { props: string[]; onglets: Map<HTMLElement, string[]>; fondu: () => void; taille: ResizeObserver | null };
-type Poses = WeakMap<HTMLElement, Pose>;
+type Pose = {
+  props: string[];
+  onglets: Map<HTMLElement, string[]>;
+  fondu: () => void;
+  taille: ResizeObserver | null;
+  /** Faux quand l'écran pose lui-même un masque en ligne · la coquille n'y touche alors jamais. */
+  masque: boolean;
+};
+/** Les rangées posées · parcourues telles quelles au retrait (une rangée sortie de la page n'y est plus). */
+type Poses = Map<HTMLElement, Pose>;
 
 /** Pose ce qui manque en ligne · une valeur donnée par l'écran garde la sienne. Rend ce qui a été posé. */
 function appliquer(el: HTMLElement, style: Record<string, string>): string[] {
@@ -45,7 +53,13 @@ function fondre(nav: HTMLElement) {
   }
 }
 
-/** Ramène l'onglet actif au centre de la rangée (la rangée seule défile). */
+/**
+ * Ramène l'onglet actif au centre de la rangée (la rangée seule défile), à
+ * l'arrivée de la rangée seulement. Écart assumé · un onglet qui devient actif
+ * dans une rangée déjà là (onglet de la fiche projet touché, navigation qui
+ * garde la même rangée) n'est PAS recentré · il vient d'être touché, il est
+ * donc visible, et la rangée ne bouge pas sous le doigt.
+ */
 function centrer(nav: HTMLElement) {
   const actif = nav.querySelector<HTMLElement>(SELECTEUR_ONGLET_ACTIF);
   if (!actif) return;
@@ -55,10 +69,11 @@ function centrer(nav: HTMLElement) {
 
 function poser(nav: Element, poses: Poses) {
   if (!(nav instanceof HTMLElement) || poses.has(nav)) return;
-  const fondu = () => fondre(nav);
+  const masque = MASQUES.every((k) => nav.style.getPropertyValue(k) === '');
+  const fondu = masque ? () => fondre(nav) : () => {};
   // Une rotation, une fenêtre redimensionnée, une police chargée changent ce qui déborde.
   const taille = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fondu);
-  const p: Pose = { props: appliquer(nav, styleSousNavDefilante()), onglets: new Map(), fondu, taille };
+  const p: Pose = { props: appliquer(nav, styleSousNavDefilante()), onglets: new Map(), fondu, taille, masque };
   poses.set(nav, p);
   poserOnglets(nav, p);
   centrer(nav);
@@ -72,41 +87,43 @@ function parcourir(racine: ParentNode, poses: Poses) {
   racine.querySelectorAll(SELECTEUR_RANGEE_ONGLETS).forEach((n) => poser(n, poses));
 }
 
-/** Une rangée qui quitte la page (navigation client) cesse d'être suivie. */
-function oublier(racine: Element, poses: Poses) {
-  for (const nav of [racine, ...racine.querySelectorAll(SELECTEUR_RANGEE_ONGLETS)]) {
-    const p = nav instanceof HTMLElement && nav.matches(SELECTEUR_RANGEE_ONGLETS) ? poses.get(nav) : undefined;
-    p?.taille?.disconnect();
-  }
+/** Retire de la rangée exactement ce qui a été posé, et cesse de la suivre. */
+function restaurer(nav: HTMLElement, p: Pose, poses: Poses) {
+  nav.removeEventListener('scroll', p.fondu);
+  p.taille?.disconnect();
+  for (const k of [...p.props, ...(p.masque ? MASQUES : [])]) nav.style.removeProperty(k);
+  for (const [o, props] of p.onglets) for (const k of props) o.style.removeProperty(k);
+  poses.delete(nav);
 }
 
-function retirer(poses: Poses) {
-  document.querySelectorAll<HTMLElement>(SELECTEUR_RANGEE_ONGLETS).forEach((nav) => {
-    const p = poses.get(nav);
-    if (!p) return;
-    nav.removeEventListener('scroll', p.fondu);
-    p.taille?.disconnect();
-    for (const k of [...p.props, ...MASQUES]) nav.style.removeProperty(k);
-    for (const [o, props] of p.onglets) for (const k of props) o.style.removeProperty(k);
-  });
+/**
+ * Une rangée qui quitte la page (navigation client) est rendue telle quelle et
+ * oubliée · rien ne la retient en mémoire. Réinsérée (une rangée déplacée sort
+ * puis rentre), elle est reprise comme une rangée neuve · style, fondu, taille.
+ */
+function oublier(racine: Element, poses: Poses) {
+  for (const nav of [racine, ...racine.querySelectorAll(SELECTEUR_RANGEE_ONGLETS)]) {
+    const p = nav instanceof HTMLElement ? poses.get(nav) : undefined;
+    if (p) restaurer(nav as HTMLElement, p, poses);
+  }
 }
 
 export function useSousNavDefilante(actif: boolean) {
   useEffect(() => {
     if (!actif || typeof document === 'undefined') return;
-    const poses: Poses = new WeakMap();
+    const poses: Poses = new Map();
     parcourir(document.body, poses);
     // Les écrans se remplacent sans recharger la page · chaque rangée ajoutée
     // est reprise, et chaque onglet ajouté à une rangée déjà suivie.
     const obs = typeof MutationObserver === 'undefined' ? null : new MutationObserver((lots) => {
       for (const l of lots) {
-        l.removedNodes.forEach((n) => { if (n instanceof Element) oublier(n, poses); });
+        l.removedNodes.forEach((n) => { if (n instanceof Element && !n.isConnected) oublier(n, poses); });
         l.addedNodes.forEach((n) => { if (n instanceof Element) parcourir(n, poses); });
         const suivie = l.target instanceof HTMLElement ? poses.get(l.target) : undefined;
         if (suivie) poserOnglets(l.target as HTMLElement, suivie);
       }
     });
     obs?.observe(document.body, { childList: true, subtree: true });
-    return () => { obs?.disconnect(); retirer(poses); };
+    return () => { obs?.disconnect(); for (const [nav, p] of [...poses]) restaurer(nav, p, poses); };
   }, [actif]);
 }

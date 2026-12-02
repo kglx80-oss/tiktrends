@@ -59,9 +59,12 @@ window.matchMedia = ((q: string) => ({
 /**
  * jsdom ne met rien en page · la géométrie d'une rangée de 362 px (360 visibles
  * entre ses bordures) qui en contient 2 400 est simulée, chaque onglet faisant
- * 110 px (écart 4).
+ * 110 px (écart 4). La rangée n'est pas au bord de son parent (`offsetLeft` 20,
+ * comme sous le rembourrage d'une vue) · ses onglets se mesurent depuis le même
+ * parent, et le centrage doit retrancher la position de la rangée.
  * Le `scrollLeft` reste celui de jsdom (lu et écrit tel quel).
  */
+const DECALAGE = 20;
 const VISIBLE = 360, BOITE = VISIBLE + 2, TOTALE = 2400, ONGLET = 110, PAS = ONGLET + 4;
 const geometrie = (cls: typeof HTMLElement.prototype, prop: string, f: (e: HTMLElement) => number) =>
   Object.defineProperty(cls, prop, { configurable: true, get(this: HTMLElement) { return f(this); } });
@@ -70,17 +73,29 @@ const estNav = (e: HTMLElement) => e.matches(RANGEE);
 const rang = (e: HTMLElement) => [...(e.parentElement?.children ?? [])].indexOf(e);
 const proto = HTMLElement.prototype;
 const avant = Object.fromEntries(['clientWidth', 'scrollWidth', 'offsetLeft', 'offsetWidth'].map((p) => [p, Object.getOwnPropertyDescriptor(proto, p) ?? Object.getOwnPropertyDescriptor(Element.prototype, p)]));
+/** jsdom n'a pas de `ResizeObserver` · un faux qui note ce qu'il observe et quand on le débranche. */
+const observees = new Set<Element>();
+class FauxResizeObserver {
+  private cibles = new Set<Element>();
+  constructor(_f: () => void) {}
+  observe(e: Element) { this.cibles.add(e); observees.add(e); }
+  unobserve(e: Element) { this.cibles.delete(e); observees.delete(e); }
+  disconnect() { for (const e of this.cibles) observees.delete(e); this.cibles.clear(); }
+}
+
 let feuille: HTMLStyleElement;
 beforeAll(() => {
   geometrie(proto, 'clientWidth', (e) => (estNav(e) ? VISIBLE : 0));
   geometrie(proto, 'scrollWidth', (e) => (estNav(e) ? TOTALE : 0));
   geometrie(proto, 'offsetWidth', (e) => (estNav(e) ? BOITE : e.parentElement?.matches(RANGEE) ? ONGLET : 0));
-  geometrie(proto, 'offsetLeft', (e) => (e.parentElement?.matches(RANGEE) ? 5 + rang(e) * PAS : 0));
+  geometrie(proto, 'offsetLeft', (e) => (estNav(e) ? DECALAGE : e.parentElement?.matches(RANGEE) ? DECALAGE + 5 + rang(e) * PAS : 0));
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver = FauxResizeObserver;
   feuille = document.createElement('style');
   feuille.textContent = CSS;
   document.head.appendChild(feuille);
 });
 afterAll(() => {
+  delete (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
   for (const [p, d] of Object.entries(avant)) if (d) Object.defineProperty(proto, p, d); else delete (proto as unknown as Record<string, unknown>)[p];
   feuille.remove();
 });
@@ -92,7 +107,25 @@ const monter = (contenu: ReactNode = <Ecran />, rangee = 'nav.seg.subnav') => {
   act(() => { racine = createRoot(hote); racine.render(<Coquille donnees={DONNEES}>{contenu}</Coquille>); });
   return hote.querySelector<HTMLElement>(rangee)!;
 };
-afterEach(() => { act(() => racine?.unmount()); racine = null; hote?.remove(); telephone = true; });
+/** Une rangée rendue HORS de React · comme une navigation client qui l'apporte après le montage. */
+let ailleurs: HTMLElement | null = null;
+const rangeeNeuve = (actif = 10) => {
+  const nav = document.createElement('nav');
+  nav.className = 'seg subnav';
+  nav.setAttribute('aria-label', 'Sous-sections');
+  ONGLETS.forEach((o, i) => {
+    const a = document.createElement('a');
+    a.href = o.href; a.textContent = o.libelle;
+    if (i === actif) a.setAttribute('aria-current', 'page');
+    nav.appendChild(a);
+  });
+  return nav;
+};
+const ajouter = async (nav: HTMLElement) => {
+  ailleurs ??= document.body.appendChild(document.createElement('div'));
+  await act(async () => { ailleurs!.appendChild(nav); await Promise.resolve(); });
+};
+afterEach(() => { act(() => racine?.unmount()); racine = null; hote?.remove(); ailleurs?.remove(); ailleurs = null; telephone = true; observees.clear(); });
 
 describe('Spatial · sous-navigation · ce que la maquette dessine (la cause)', () => {
   it('la feuille fait passer `.seg` à la ligne et prévoit que `.subnav` défile · aucune règle `!important` ne viendrait contredire le style en ligne', () => {
@@ -158,6 +191,61 @@ describe('Spatial · sous-navigation · au téléphone, une rangée qui défile'
     expect(nav.getAttribute('style') ?? '', 'un style posé au téléphone reste au bureau').toBe('');
     for (const a of nav.querySelectorAll('a')) expect(a.getAttribute('style') ?? '', `onglet « ${a.textContent} » restylé au bureau`).toBe('');
     expect(getComputedStyle(nav).flexWrap).toBe('wrap');
+  });
+});
+
+describe('Spatial · sous-navigation · une rangée qui arrive, part, revient', () => {
+  const Vide = () => <div className="view" />;
+
+  it('une rangée apportée APRÈS le montage (navigation client) est reprise · une rangée, onglets non comprimés, onglet actif centré', async () => {
+    monter(<Vide />);
+    const nav = rangeeNeuve(10);
+    await ajouter(nav);
+    expect(getComputedStyle(nav).flexWrap, 'une rangée arrivée après le montage repasse à la ligne').toBe('nowrap');
+    for (const a of nav.querySelectorAll('a')) expect(getComputedStyle(a).flexShrink, `onglet « ${a.textContent} » comprimé`).toBe('0');
+    expect(nav.scrollLeft, 'l’onglet actif de la rangée arrivée reste hors de la vue').toBe(5 + 10 * PAS + ONGLET / 2 - VISIBLE / 2);
+  });
+
+  it('la taille de la rangée est suivie (`ResizeObserver`) · débranchée au retour au bureau', () => {
+    const nav = monter();
+    expect(observees.has(nav), 'la rangée n’est pas suivie · une rotation ne referait pas le fondu').toBe(true);
+    act(() => { telephone = false; ecouteurs.forEach((f) => f()); });
+    expect(observees.has(nav), 'la rangée reste suivie au bureau').toBe(false);
+  });
+
+  it('au bureau, un défilement ne repose plus le fondu · l’écouteur est retiré', () => {
+    const nav = monter();
+    act(() => { telephone = false; ecouteurs.forEach((f) => f()); });
+    act(() => { nav.scrollLeft = 300; nav.dispatchEvent(new Event('scroll')); });
+    expect(nav.getAttribute('style') ?? '', 'le fondu revient au bureau après un défilement').toBe('');
+  });
+
+  it('une rangée qui quitte la page est rendue et oubliée · réinsérée, elle est reprise (style, taille)', async () => {
+    monter(<Vide />);
+    const nav = rangeeNeuve(10);
+    await ajouter(nav);
+    expect(observees.has(nav)).toBe(true);
+    await act(async () => { nav.remove(); await Promise.resolve(); });
+    expect(observees.has(nav), 'une rangée sortie de la page reste suivie').toBe(false);
+    expect(nav.getAttribute('style') ?? '', 'une rangée sortie de la page garde le style du téléphone').toBe('');
+    await ajouter(nav);
+    expect(observees.has(nav), 'une rangée réinsérée n’est plus suivie').toBe(true);
+    expect(getComputedStyle(nav).flexWrap, 'une rangée réinsérée repasse à la ligne').toBe('nowrap');
+  });
+
+  it('un masque posé en ligne par l’écran est laissé tel quel · ni écrasé au téléphone, ni retiré au bureau', async () => {
+    monter(<Vide />);
+    const nav = rangeeNeuve(10);
+    const propre = 'linear-gradient(to left, transparent 0px, rgb(0, 0, 0) 8px)';
+    nav.style.setProperty('mask-image', propre);
+    await ajouter(nav);
+    expect(getComputedStyle(nav).flexWrap).toBe('nowrap');
+    expect(nav.style.getPropertyValue('mask-image'), 'le masque de l’écran a été écrasé par le fondu').toBe(propre);
+    act(() => { nav.scrollLeft = 0; nav.dispatchEvent(new Event('scroll')); });
+    expect(nav.style.getPropertyValue('mask-image')).toBe(propre);
+    act(() => { telephone = false; ecouteurs.forEach((f) => f()); });
+    expect(nav.style.getPropertyValue('mask-image'), 'le masque de l’écran a été retiré au bureau').toBe(propre);
+    expect(nav.style.getPropertyValue('flex-wrap')).toBe('');
   });
 });
 

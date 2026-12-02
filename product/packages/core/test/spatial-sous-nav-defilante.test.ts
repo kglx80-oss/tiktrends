@@ -3,7 +3,7 @@ import { FONDU_BORD_PX, RANGEES_ONGLETS, SELECTEUR_ONGLET_ACTIF, SELECTEUR_RANGE
 
 describe('Spatial · sous-navigation au téléphone (règles)', () => {
   it('une seule rangée qui défile, barre masquée, jamais plus large que son conteneur · un onglet atteint au clavier reste hors du fondu', () => {
-    expect(styleSousNavDefilante()).toEqual({ 'flex-wrap': 'nowrap', 'overflow-x': 'auto', 'scrollbar-width': 'none', 'max-width': '100%', 'scroll-padding-inline': `${FONDU_BORD_PX}px` });
+    expect(styleSousNavDefilante()).toEqual({ 'flex-wrap': 'nowrap', 'overflow-x': 'auto', 'scrollbar-width': 'none', 'max-width': '100%', 'scroll-padding-inline-start': `${FONDU_BORD_PX}px`, 'scroll-padding-inline-end': `${FONDU_BORD_PX}px` });
     expect(styleOngletDefilant(), 'un onglet comprimé à sa cible de 44 px laisse déborder son libellé').toEqual({ 'flex-shrink': '0' });
     expect(RANGEES_ONGLETS.map((r) => r.selecteur), 'sous-navigation de rubrique, onglets de la fiche projet').toEqual(['nav.seg.subnav', '.wshead > .seg']);
     expect(SELECTEUR_RANGEE_ONGLETS).toBe('nav.seg.subnav, .wshead > .seg');

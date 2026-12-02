@@ -46,11 +46,12 @@ export const FONDU_BORD_PX = 24;
  * Le style en ligne posé à la rangée au téléphone (propriétés CSS,
  * kebab-case). Une seule rangée qui défile, barre masquée, jamais plus large
  * que son conteneur · la sous-navigation tient déjà les trois derniers de la
- * feuille (`.subnav`), la fiche projet non. `scroll-padding-inline` garde un
- * onglet atteint au clavier (focus) hors du fondu.
+ * feuille (`.subnav`), la fiche projet non. `scroll-padding-inline-start` et
+ * `-end` gardent un onglet atteint au clavier (focus) hors du fondu.
  */
 export function styleSousNavDefilante(): Record<string, string> {
-  return { 'flex-wrap': 'nowrap', 'overflow-x': 'auto', 'scrollbar-width': 'none', 'max-width': '100%', 'scroll-padding-inline': `${FONDU_BORD_PX}px` };
+  // Les deux longues plutôt que le raccourci · une propriété longue se pose, se lit et se retire telle quelle.
+  return { 'flex-wrap': 'nowrap', 'overflow-x': 'auto', 'scrollbar-width': 'none', 'max-width': '100%', 'scroll-padding-inline-start': `${FONDU_BORD_PX}px`, 'scroll-padding-inline-end': `${FONDU_BORD_PX}px` };
 }
 
 /**
