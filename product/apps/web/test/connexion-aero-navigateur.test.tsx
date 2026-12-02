@@ -17,7 +17,8 @@ import { CIBLE_TACTILE_MIN } from '@tiktrends/core';
  *  · la carte formulaire et chacun de ses contrôles entièrement dans l'écran ;
  *  · la composition centrée (marges gauche et droite égales) ;
  *  · chaque champ et bouton haut d'au moins 44 px.
- * Ignorée sans Playwright · la CI n'a pas de navigateur. Lancer :
+ * Ignorée sans Playwright · la CI n'a pas de navigateur ; la CI tient la même
+ * règle sans navigateur (largeur incompressible, `connexion-aero-rendu`). Lancer :
  *   CONNEXION_PLAYWRIGHT=/opt/node-tools/node_modules/playwright npx vitest run test/connexion-aero-navigateur.test.tsx
  */
 const PW = process.env.CONNEXION_PLAYWRIGHT ?? '';
@@ -26,16 +27,19 @@ const ACTIF = !!PW && existsSync(PW);
 vi.mock('next/navigation', () => ({ redirect: (u: string) => { throw new Error('redirect ' + u); } }));
 vi.mock('../lib/auth', () => ({ getSession: async () => null, signupOpen: () => true }));
 vi.mock('../app/actions/auth', () => ({ loginAction: async () => {}, forgotPasswordAction: async () => {}, resetPasswordAction: async () => {}, signupAction: async () => {} }));
+vi.mock('../app/actions/invites', () => ({ acceptInviteAction: async () => {} }));
 vi.mock('drizzle-orm', () => ({ and: () => null, eq: () => null, gt: () => null, isNull: () => null }));
 vi.mock('@tiktrends/db', () => {
   const chaine: Record<string, unknown> = {};
   Object.assign(chaine, { select: () => chaine, from: () => chaine, where: () => chaine, limit: async () => [{ id: 'r' }] });
-  return { db: chaine, schema: { passwordResets: { id: 'id', token: 'token', usedAt: 'used_at', expiresAt: 'expires_at' } } };
+  return { db: chaine, schema: { passwordResets: { id: 'id', token: 'token', usedAt: 'used_at', expiresAt: 'expires_at' }, invites: { token: 't' }, workspaces: { id: 'id' } } };
 });
 
 import LoginPage from '../app/login/page';
 import SignupPage from '../app/signup/page';
+import ForgotPage from '../app/forgot/page';
 import ResetPage from '../app/reset/[token]/page';
+import InvitePage from '../app/invite/[token]/page';
 
 const WEB = process.cwd();
 const TAILLES: Array<[number, number]> = [[1610, 894], [1280, 800], [390, 844], [320, 640]];
@@ -61,7 +65,10 @@ describe.skipIf(!ACTIF)('Connexion Aero · navigateur réel (local)', () => {
     const pages: Array<[string, string]> = [
       ['/login', renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({ e: 'invalid' }) }))],
       ['/signup', renderToStaticMarkup(await SignupPage({ searchParams: Promise.resolve({}) }))],
+      ['/forgot', renderToStaticMarkup(await ForgotPage({ searchParams: Promise.resolve({}) }))],
       ['/reset/[token]', renderToStaticMarkup(await ResetPage({ params: Promise.resolve({ token: 'j' }), searchParams: Promise.resolve({}) }))],
+      // Jeton simulé sans statut · la page d'invitation invalide (la seule rendable sans base).
+      ['/invite/[token]', renderToStaticMarkup(await InvitePage({ params: Promise.resolve({ token: 'j' }), searchParams: Promise.resolve({}) }))],
     ];
     const navigateur = await chromium.launch();
     const fautes: string[] = [];

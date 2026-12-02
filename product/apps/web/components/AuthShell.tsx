@@ -40,12 +40,23 @@ const JETONS_AERO = {
   '--on-accent': AERO_FEUILLE.encre,
 } as Record<string, string> as CSSProperties;
 
+/**
+ * Champ des écrans d'authentification · RÉSERVÉ aux enfants d'`AuthShell`. Ses
+ * valeurs (bordure, fond, texte via `--ink`) sont celles du verre SOMBRE de la
+ * coquille, mesurées sur lui · hors d'elle, sur un fond clair, le champ serait
+ * illisible. Ne pas l'importer ailleurs.
+ */
 export const field: CSSProperties = {
   width: '100%', minHeight: CIBLE_TACTILE_MIN, padding: '11px 14px', borderRadius: 12,
   border: `1px solid ${AERO_CONNEXION.bordureChamp}`, background: AERO_CONNEXION.fondChamp, color: 'var(--ink)',
   // 16 px · sous 16, Safari iOS zoome la page au focus du champ, et elle déborde.
   fontSize: 16, fontFamily: 'inherit', outline: 'none',
 };
+/**
+ * Bouton principal des écrans d'authentification · RÉSERVÉ aux enfants
+ * d'`AuthShell` (fond sombre) · il lit `--grad-accent` et `--on-accent`
+ * rebranchés par la coquille. Ne pas l'importer ailleurs.
+ */
 export const primaryBtn: CSSProperties = {
   marginTop: 4, minHeight: CIBLE_TACTILE_MIN, padding: '12px 18px', borderRadius: 999, border: 'none',
   background: 'var(--grad-accent)', color: 'var(--on-accent)', fontWeight: 600, fontSize: 15, fontFamily: 'inherit', cursor: 'pointer',

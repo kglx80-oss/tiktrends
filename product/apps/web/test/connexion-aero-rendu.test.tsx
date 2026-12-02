@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AERO_CONNEXION, CIBLE_TACTILE_MIN } from '@tiktrends/core';
+import { AERO_CONNEXION, CIBLE_TACTILE_MIN, largeurMinimale, lireStyleEnLigne, type BoiteRendue } from '@tiktrends/core';
 
 /**
  * Écrans d'authentification · la coquille `AuthShell` en DA Aero, sans débordement.
@@ -22,7 +24,12 @@ import { AERO_CONNEXION, CIBLE_TACTILE_MIN } from '@tiktrends/core';
  *  · la carte formulaire a une largeur max et `min-width: 0` (elle rétrécit au
  *    lieu de pousser) ; le pitch aussi ;
  *  · le formulaire est premier dans le document (h1 avant le pitch, ordre du clavier) ;
- *  · chaque champ et chaque bouton offre une cible de 44 px, les champs en 16 px.
+ *  · chaque champ et chaque bouton offre une cible de 44 px, les champs en 16 px ;
+ *  · RÉSULTAT · la largeur incompressible de la composition, calculée au noyau
+ *    (`largeurMinimale`) depuis les styles rendus (rembourrage et `min-width` de
+ *    <main>, bases des panneaux qui ne rétrécissent pas, écarts sans retour à la
+ *    ligne), tient dans un écran de 320 px. C'est elle qui tourne en CI ·
+ *    une carte figée à 440 px ou un `min-width` sur <main> la font tomber.
  * La mesure au navigateur (1610, 1280, 390, 320) est `connexion-aero-navigateur.test.ts`.
  */
 vi.mock('next/navigation', () => ({ redirect: (u: string) => { throw new Error('redirect ' + u); } }));
@@ -69,7 +76,27 @@ function coquille(html: string) {
   return { doc, main, rangee, panneaux, carte: panneaux[0], pitch: panneaux[1] };
 }
 
+/** Le plus petit écran visé (WCAG 1.4.10 · 320 px CSS). */
+const ECRAN_MIN = 320;
+
+/** La composition décrite au noyau · <main>, ses enfants (le fond sort du flux), la rangée et ses deux panneaux. */
+function arbre(html: string): BoiteRendue {
+  const { main, rangee, panneaux } = coquille(html);
+  const boite = (nom: string, el: Element, enfants?: BoiteRendue[]): BoiteRendue => ({ nom, style: lireStyleEnLigne(style(el)), ...(enfants ? { enfants } : {}) });
+  return boite('main', main!, [...main!.children].map((e) => (e === rangee
+    ? boite('rangée', e, panneaux.map((p, i) => boite(i === 0 ? 'carte' : 'pitch', p)))
+    : boite(e.hasAttribute('aria-hidden') ? 'fond' : e.tagName.toLowerCase(), e))));
+}
+
 describe('Connexion Aero · la coquille ne peut pas déborder (rendu)', () => {
+  it(`RÉSULTAT · la composition tient dans un écran de ${ECRAN_MIN} px (largeur incompressible des styles rendus)`, async () => {
+    for (const [nom, html] of await ecrans()) {
+      const { largeur, detail } = largeurMinimale(arbre(html), ECRAN_MIN);
+      expect(largeur, `${nom} · la composition ne descend pas sous ${largeur} px · elle déborde d’un écran de ${ECRAN_MIN} px :\n${detail.join('\n')}`)
+        .toBeLessThanOrEqual(ECRAN_MIN);
+    }
+  });
+
   it('les cinq écrans passent par la coquille', async () => {
     for (const [nom, html] of await ecrans()) expect(coquille(html).main, `${nom} · pas de <main> de la coquille`).toBeTruthy();
   });
@@ -131,6 +158,17 @@ describe('Connexion Aero · la coquille ne peut pas déborder (rendu)', () => {
       expect(html, `${nom} · tiret cadratin`).not.toContain('—');
       expect(html.toLowerCase(), `${nom} · marque blanche`).not.toContain('trendtrack');
     }
+  });
+
+  it('`field` et `primaryBtn` (verre sombre) ne servent que sous la coquille · seuls les écrans d’authentification importent AuthShell', () => {
+    const WEB = process.cwd();
+    const fichiers: string[] = [];
+    const parcourir = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); statSync(p).isDirectory() ? parcourir(p) : /\.tsx?$/.test(n) && fichiers.push(p); } };
+    for (const r of ['app', 'components', 'spatial', 'lib']) parcourir(join(WEB, r));
+    const importeurs = fichiers.filter((f) => /from '[./]*\/components\/AuthShell'|from '\.\/AuthShell'/.test(readFileSync(f, 'utf8'))).map((f) => relative(WEB, f)).sort();
+    expect(importeurs, 'un écran hors authentification importe AuthShell · ses champs et son bouton sont faits pour le verre sombre').toEqual([
+      'app/forgot/page.tsx', 'app/invite/[token]/page.tsx', 'app/login/page.tsx', 'app/reset/[token]/page.tsx', 'app/signup/page.tsx',
+    ]);
   });
 
   it('le logo reste celui de l’outil · la pastille du favicon et le nom', () => {
