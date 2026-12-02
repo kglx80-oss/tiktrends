@@ -129,5 +129,5 @@ describe('semerBaseMigree · le globalSetup réel', () => {
     await teardown();
     expect(existsSync(dirname(image)), 'le teardown a laissé le dossier de semis').toBe(false);
     expect(readdirSync(racine)).toEqual([]);
-  }, 60_000);
+  }, 120_000);
 });

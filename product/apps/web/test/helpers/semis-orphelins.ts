@@ -28,9 +28,12 @@
  *   | portes-tmp-tests-2        | 2 873 s   |  ← maximum, 47,9 min
  *
  * 3 × le maximum = 2,4 h ; plancher demandé 2 h. On prend 3 h (3,8 × le
- * maximum). Même si une exécution dépassait ce seuil, la perte de son image
- * n'est pas une erreur : `pgMemoireBrut` retombe sur `initdb` + migrations
- * quand le fichier n'existe plus (plus lent, même base).
+ * maximum). Même si une exécution dépassait ce seuil, les bases de ses
+ * fichiers de test (`pgMemoire` / `pgMemoireBrut`) ne casseraient pas : sans
+ * image, elles retombent sur `initdb` + migrations (plus lent, même base · repli
+ * prouvé par `pg-memoire-repli.test.ts`). Seule la garde d'instantané
+ * (`pg-memoire-instantane.test.ts`, « image du semis introuvable ») échouerait,
+ * et c'est voulu : elle vérifie que l'image est servie.
  */
 
 export const PREFIXE_SEMIS = 'tt-pg-memoire-';
