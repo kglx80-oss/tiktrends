@@ -324,9 +324,13 @@ export function LogosCharte({ brandId, logos, defaut, apercus, libelles, couleur
               const e = Object.prototype.hasOwnProperty.call(etats, u) ? etats[u]! : null;
               const nom = Object.prototype.hasOwnProperty.call(libelles, u) ? libelles[u]! : 'Logo';
               return (
-              <div className="npr" key={u} data-logo-etat={e?.etat}>
+              <div className="npr" key={u} data-logo-etat={e?.etat} style={{ flexWrap: 'wrap' }}>
                 <span className="applogo" style={{ width: 42, height: 42, overflow: 'hidden' }}>{apercus[u] && !e ? <img src={apercus[u]} alt="" style={{ width: 34, height: 34, objectFit: 'contain' }} /> : <Ic n={e ? 'warn' : 'img'} />}</span>
-                <div><strong style={{ overflowWrap: 'anywhere' }}>{nom}</strong><small>{u === defaut ? 'Logo par défaut' : 'Variante'}{e ? ` · ${e.raison}` : ''}</small></div>
+                {/* Le nom d'un logo (une adresse peut être longue) · la feuille donne `.npr>div{flex:1}` sans `min-width:0`, dans une rangée
+                    qui ne passe pas à la ligne : à 360 de large, le nom tenait dans 35 px (191 px de haut) et la rangée élargissait
+                    la tuile au-delà de l'écran (« Logos de la charte » rogné de 16 px). Sous 140 px pour le nom, la pastille et
+                    « Retirer » passent sous lui ; en bureau, la rangée est celle de la maquette. */}
+                <div style={{ flex: '1 1 140px', minWidth: 0 }}><strong style={{ overflowWrap: 'anywhere' }}>{nom}</strong><small>{u === defaut ? 'Logo par défaut' : 'Variante'}{e ? ` · ${e.raison}` : ''}</small></div>
                 {e && <BadgeLogo e={e} />}
                 {e?.etat === 'a_reimporter'
                   ? <ImportLogo brandId={brandId} logos={logos} defaut={defaut} couleurs={couleurs} polices={polices} remplace={u}

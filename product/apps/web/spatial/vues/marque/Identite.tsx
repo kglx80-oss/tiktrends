@@ -71,7 +71,7 @@ function TuilesGestion({ brandId, g }: { brandId: string; g: GestionIdentite }) 
           <div className="sech" style={{ margin: 0 }}><h2>Style visuel</h2>{g.style.lignes.length > 0 && <span style={{ marginLeft: 'auto' }}><CorrigerStyle action={g.style.corriger} brandId={brandId} champs={g.style.champs} /></span>}</div>
           <p className="faint" style={{ fontSize: '12.5px', margin: 0 }}>Le style lu sur le site, appliqué à chaque créa générée · la scène reste variée, le style tient.</p>
           {g.style.lignes.length > 0
-            ? <dl className="kv2">{g.style.lignes.map((l) => <Fragment key={l.libelle}><dt>{l.libelle}</dt><dd>{l.valeur}</dd></Fragment>)}</dl>
+            ? <dl className="kv2">{g.style.lignes.map((l) => <Fragment key={l.libelle}><dt>{l.libelle}</dt><dd style={{ overflowWrap: 'anywhere' }}>{l.valeur}</dd></Fragment>)}</dl>
             : <p className="faint" style={{ fontSize: 13, margin: 0 }}>Aucun style déduit pour l’instant.</p>}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <BoutonServeur className="btn sm pri" action={g.style.analyser} champs={{ brandId }} raison={g.style.raison} attente="Analyse du site…">

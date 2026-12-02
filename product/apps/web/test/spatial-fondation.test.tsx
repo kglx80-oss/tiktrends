@@ -207,7 +207,12 @@ describe('Spatial · parité de structure avec la maquette', () => {
     const html = t.innerHTML;
     const p = parite(html, '_coquille', {
       selecteur: 'nav.rail', ignorer: ['.brandrow .logo'],
-      correctifs: [{ selecteur: '.brandrow', style: ['width'], motif: 'barre mobile · la rangée de marque vide (width:100%) écrasait les onglets à 20 px' }],
+      correctifs: [
+        { selecteur: '.brandrow', style: ['width'], motif: 'barre mobile · la rangée de marque vide (width:100%) écrasait les onglets à 20 px' },
+        // Rail ouvert, nom de marque long (banc · +296 px ; recette propriétaire #14) · coupé net par `.rail .lab{overflow:hidden}`, il finit par « … ».
+        ...['.brandrow .lab > strong', '.brandrow .lab > small', 'a[data-r]:not(.rup) > .lab > strong', 'a[data-r]:not(.rup) > .lab > small']
+          .map((selecteur) => ({ selecteur, style: ['overflow', 'text-overflow'], motif: 'rail ouvert · un libellé qui porte le nom de la marque finit par une ellipse au lieu d’être coupé net' })),
+      ],
     });
     expect(p.rendu).toEqual(p.reference);
   }
