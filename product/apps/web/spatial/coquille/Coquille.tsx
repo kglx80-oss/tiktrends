@@ -467,7 +467,7 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
         )}
         {/* Le téléphone n'a pas le sélecteur du rail (logo masqué par la feuille) ·
             « Plus de modules » ouvre la MÊME feuille des marques, au même endroit. */}
-        {panneau === 'modules' && <FeuilleModules modules={modulesMobiles({ ouverts, marque: d.marque })}
+        {panneau === 'modules' && <FeuilleModules modules={modulesMobiles({ ouverts, marque: d.marque, rail: [...d.entrees, ...d.espace], aImporter: d.aImporter })}
           marque={{ nom: d.marque?.nom ?? null, onOuvrir: () => setPanneau('marques') }} />}
       </div>
 
