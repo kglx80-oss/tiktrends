@@ -80,6 +80,21 @@ describe('L1 · catalogue unique des styles', () => {
     expect(empreintes.size).toBe(CATALOGUE_STYLES.length);
   });
 
+  it('le bloc ne dépend que du style et du mode · même entrée, même bloc, aucune donnée de plan (style figé au niveau du projet)', () => {
+    expect(blocStyle.length, 'blocStyle prend une entrée de plus que (style, mode)').toBe(2);
+    for (const s of CATALOGUE_STYLES) {
+      for (const m of s.modes) {
+        const copie: StyleCreatif = JSON.parse(JSON.stringify(s));
+        expect(blocStyle(copie, m), `style « ${s.id} » : bloc ${m} non déterministe`).toBe(blocStyle(s, m));
+      }
+    }
+  });
+
+  it('aucune marque déposée dans le catalogue · « briques », jamais « LEGO »', () => {
+    const texte = JSON.stringify(CATALOGUE_STYLES);
+    expect(/\blego\b/i.test(texte), 'marque déposée « LEGO » dans le catalogue des styles').toBe(false);
+  });
+
   it('la règle de validation rejette ce qu’elle doit rejeter', () => {
     const s = styleParId('studio')!;
     expect(violationsCatalogueStyles([s, s])).toContain('style « studio » : clé en double');
