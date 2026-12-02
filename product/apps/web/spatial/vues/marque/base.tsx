@@ -55,7 +55,8 @@ export function CarteFavicon(p: PropsFaviconMarque) {
   return (
     <section className="tile favc">
       <div className="favv">{p.image ? <img src={p.image} alt="" /> : <span className="blogo">{p.initiale}</span>}</div>
-      <div className="favt">
+      {/* `overflowWrap` · le titre porte le domaine du site (« Récupéré depuis … ») · un domaine long passe à la ligne. */}
+      <div className="favt" style={{ overflowWrap: 'anywhere' }}>
         <span className="lbl" style={{ margin: 0 }}>Favicon de la marque</span>
         {p.alerte && (p.identite
           ? <Lien href={p.identite} data-lien="identite-marque" style={{ justifySelf: 'start' }} title="Ouvrir l’Identité de la marque"><BadgeLogo e={p.alerte} /></Lien>
@@ -91,7 +92,7 @@ export function SyncSite(p: PropsSyncSite) {
   return (
     <section className="tile" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16, padding: '12px 16px' }}>
       <span className="ico" style={{ flex: 'none' }}><Ic n="loop" /></span>
-      <div style={{ flex: '1 1 320px', minWidth: 0, display: 'grid', gap: 2 }}>
+      <div style={{ flex: '1 1 320px', minWidth: 0, display: 'grid', gap: 2, overflowWrap: 'anywhere' }}>
         <strong style={{ fontSize: 13 }}>{p.site ? `${p.site} · lecture du site à la demande` : 'Aucun site renseigné dans la fiche'}</strong>
         <small className="faint" style={{ fontSize: 12 }}>Tu as modifié ton site ? Relance un scan : Jarvis relit le site et complète les champs vides de la fiche, sans écraser ce que tu as saisi.</small>
       </div>
@@ -105,6 +106,16 @@ export function SyncSite(p: PropsSyncSite) {
     </section>
   );
 }
+
+/**
+ * Une valeur SAISIE (promesse, ton, mot, tag) dans une pastille · la maquette
+ * pose `.pill{white-space:nowrap}` et la tuile `overflow:hidden` : une promesse
+ * plus large que sa tuile était rognée net, sans retour ni ellipse (« Peut
+ * affirmer », +105 px à 1440, +117 à 390). La pastille passe à la ligne et ne
+ * dépasse jamais sa rangée · l'idiome que la maquette donne déjà aux pastilles
+ * de texte libre (`.prop .pill{white-space:normal;max-width:100%}`).
+ */
+export const PASTILLE_VALEUR = { whiteSpace: 'normal', maxWidth: '100%', overflowWrap: 'anywhere' } as const;
 
 /** Une ligne de liste de définitions (`dl.kv2`) · un texte, des options (`opt2`) ou des pastilles. */
 export type ValeurKv =
@@ -121,11 +132,12 @@ export function ListeKv({ lignes }: { lignes: readonly LigneKv[] }) {
     <dl className="kv2">
       {lignes.map((l) => [
         <dt key={`t${l.dt}`}>{l.dt}</dt>,
-        <dd key={`d${l.dt}`}>
+        // `overflowWrap` · une valeur sans espace (une adresse, un domaine) passe à la ligne au lieu de déborder de la tuile.
+        <dd key={`d${l.dt}`} style={{ overflowWrap: 'anywhere' }}>
           {l.dd.type === 'texte' && l.dd.texte}
           {l.dd.type === 'vide' && <span className="faint">{l.dd.texte}</span>}
-          {l.dd.type === 'options' && l.dd.options.map((o) => <span key={o.texte} className={`opt2${o.on ? ' on' : ''}`}>{o.texte}</span>)}
-          {l.dd.type === 'pastilles' && l.dd.pastilles.map((x) => <span key={x} className={`pill ${l.dd.type === 'pastilles' ? l.dd.classe : ''}`.trim()}>{x}</span>)}
+          {l.dd.type === 'options' && l.dd.options.map((o) => <span key={o.texte} className={`opt2${o.on ? ' on' : ''}`} style={PASTILLE_VALEUR}>{o.texte}</span>)}
+          {l.dd.type === 'pastilles' && l.dd.pastilles.map((x) => <span key={x} className={`pill ${l.dd.type === 'pastilles' ? l.dd.classe : ''}`.trim()} style={PASTILLE_VALEUR}>{x}</span>)}
           {l.dd.type === 'logo' && (
             <>
               {l.dd.image

@@ -6,3 +6,4 @@ export * from './liste';
 export * from './logo';
 export * from './personas-edition';
 export * from './offres';
+export * from './valeurs-longues';

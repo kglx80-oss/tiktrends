@@ -116,12 +116,22 @@ function EntreeAImporter({ p }: { p: PastilleAImporter }) {
   );
 }
 
+/**
+ * Un libellé du rail ouvert qui porte une valeur (le nom de la marque · « Fiche
+ * marque <nom> ») · la feuille borne `.rail .lab` à 180 px, `nowrap` et
+ * `overflow:hidden` : un nom long était coupé net, sans ellipse (+296 px au
+ * banc). Chaque ligne se termine par « … » (`overflow` sur la ligne elle-même,
+ * qui la laisse rétrécir dans la grille), et le libellé entier reste dans le
+ * nom du lien et dans la bulle (`title`).
+ */
+const LIGNE_RAIL = { overflow: 'hidden', textOverflow: 'ellipsis' } as const;
+
 function EntreeLien({ e, actif, onNav }: { e: EntreeRail; actif: boolean; onNav?: () => void }) {
   const cls = [actif ? 'on' : '', e.plusSeulement ? 'more-only' : ''].filter(Boolean).join(' ');
   const contenu = (
     <>
       <Ic n={e.icone} s={false} />
-      <span className="lab"><strong>{e.titre}</strong><small>{e.sous}</small></span>
+      <span className="lab" title={`${e.titre} · ${e.sous}`}><strong style={LIGNE_RAIL}>{e.titre}</strong><small style={LIGNE_RAIL}>{e.sous}</small></span>
       {e.bientot && <Ic n="lock" s={false} c="lk" />}
       <span className="tip">{e.bientot ? `${e.titre} · bientôt` : e.titre}</span>
       <span className="sr">{e.bientot ? `${e.titre}, bientôt disponible` : e.titre}</span>
@@ -381,7 +391,7 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
               {montrerLogo ? <img ref={imgLogo} src={logoAffiche!} alt="" width={32} height={32} onError={logoEchoue} /> : (d.marque?.nom ?? '?').slice(0, 1).toUpperCase()}
               {signal && <span className="rbadge" aria-hidden="true">!</span>}
             </button>
-            <span className="lab"><strong>{d.marque?.nom ?? 'Aucune marque'}</strong><small>{signal ? signal.libelle : 'Changer de marque'}</small></span>
+            <span className="lab" title={d.marque?.nom}><strong style={LIGNE_RAIL}>{d.marque?.nom ?? 'Aucune marque'}</strong><small style={LIGNE_RAIL}>{signal ? signal.libelle : 'Changer de marque'}</small></span>
           </div>
           {d.entrees.map((e) => (
             <Fragment key={e.cle}>
