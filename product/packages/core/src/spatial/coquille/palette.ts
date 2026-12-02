@@ -1,4 +1,6 @@
 import { cheminPorte } from '../bascule';
+import type { EntreeRail } from '../rail';
+import type { PastilleAImporter } from '../resultats/import-lot';
 import type { PreferenceTheme } from '../../themes';
 
 /**
@@ -117,11 +119,31 @@ export function selectionVoisine(i: number, n: number, sens: 1 | -1): number {
   return ((i < 0 ? (sens === 1 ? -1 : 0) : i) + sens + n) % n;
 }
 
+/** Une entrée de « Tous les modules » · un module, et le compteur que le rail du bureau lui pose. */
+export interface EntreeModule extends EntreePalette {
+  /** Le compteur de l'entrée du rail (`rbadge`) · `valeur` dessinée, `libelle` dit en mots. */
+  pastille?: { valeur: string; libelle: string };
+}
+
+/** Le module de la feuille ⇔ l'entrée du rail qu'il remplace au téléphone (`plusSeulement`). */
+const ENTREE_RAIL_DU_MODULE: Record<string, EntreeRail['cle']> = { formats: 'veille', bibliotheque: 'bibliotheque', marque: 'marque', reglages: 'reglages' };
+
 /**
  * « Tous les modules » (mobile · bouton `#morebtn`) · la liste de la maquette
- * (Veille & formats, Bibliothèque, Marque, Réglages), chacune selon l'accès.
+ * (Veille & formats, Bibliothèque, Marque, Réglages), chacune selon l'accès ·
+ * ce sont les entrées du rail que la barre du téléphone retire (`plusSeulement`
+ * · MCP, « bientôt », n'a pas de destination).
+ *
+ * Ce que le rail du bureau SIGNALE sur ces entrées les suit · au téléphone, la
+ * pastille « à importer » (lots qui attendent leurs mesures, `more-only`) et le
+ * compteur de Marque (étapes à compléter) disparaissaient avec elles, sans
+ * autre trace à l'écran. `rail` · les entrées du rail telles que posées (avec
+ * leurs pastilles) ; `aImporter` · la pastille « à importer », `null` sans lot.
  */
-export function modulesMobiles(c: { ouverts: ReadonlySet<string>; marque: { id: string } | null }): EntreePalette[] {
+export function modulesMobiles(c: {
+  ouverts: ReadonlySet<string>; marque: { id: string } | null;
+  rail?: ReadonlyArray<Pick<EntreeRail, 'cle' | 'pastille'>>; aImporter?: PastilleAImporter | null;
+}): EntreeModule[] {
   const o = (h: string) => c.ouverts.has(h);
   const l: Array<EntreePalette | false> = [
     o('/veille') && { cle: 'formats', href: '/veille/formats', icone: 'eye', titre: 'Veille & formats' },
@@ -129,5 +151,12 @@ export function modulesMobiles(c: { ouverts: ReadonlySet<string>; marque: { id: 
     !!c.marque && o('/brands') && { cle: 'marque', href: `/brands/${c.marque.id}`, icone: 'tag', titre: 'Marque' },
     o('/settings') && { cle: 'reglages', href: '/settings', icone: 'gear', titre: 'Réglages' },
   ];
-  return l.filter((x): x is EntreePalette => !!x);
+  const pastille = (cle: string) => {
+    const p = c.rail?.find((e) => e.cle === ENTREE_RAIL_DU_MODULE[cle])?.pastille;
+    return p ? { pastille: { valeur: p.valeur, libelle: p.libelle } } : {};
+  };
+  const modules: EntreeModule[] = l.filter((x): x is EntreePalette => !!x).map((m) => ({ ...m, ...pastille(m.cle) }));
+  const i = c.aImporter;
+  // En tête · un lot attend ses mesures, l'action la plus utile de la feuille (sous Résultats au bureau).
+  return i ? [{ cle: 'importer', href: i.href, icone: 'down', titre: i.titre, pastille: { valeur: i.valeur, libelle: i.libelle } }, ...modules] : modules;
 }
