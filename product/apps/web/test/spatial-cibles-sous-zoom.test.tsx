@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, type ReactNode } from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createRoot, type Root } from 'react-dom/client';
 import { CIBLE_TACTILE_PX, ZOOM_VUE_SECTION, encartKpiJarvis, entreesRail, entreesRailEspace, plancherSousZoom, styleLienEnLigne } from '@tiktrends/core';
 
@@ -237,17 +239,61 @@ describe('Spatial · cibles sous le zoom · liens dans une phrase', () => {
     // 115 + 15 = 130 · 3 px de trop · la ligne s'ouvre de 3 px (marge -12 au lieu de -15), le voisin s'écarte d'autant.
     expect([a.style.paddingBottom, a.style.marginBottom]).toEqual(['15px', '-12px']);
     expect(a.style.marginTop, 'le haut ne mord rien · la ligne ne bouge pas').toBe('-15px');
+    basculer(false);
+    expect(a.getAttribute('style') ?? '', 'la marge reculée reste au bureau').toBe('');
+  });
+});
+
+describe('Spatial · cibles sous le zoom · ce que la coquille ne touche pas, ce qu’elle rend', () => {
+  it('un lien SANS texte voisin, ou dont l’écran a réglé la boîte, reste intact', async () => {
+    chemin = '/settings';
+    await monter(
+      <div className="view">
+        <p data-t="seul"><Lien href="/support">support</Lien></p>
+        <p data-t="regle">Un ticket au <Lien href="/support" style={{ paddingBottom: 2 }}>support</Lien> reste dans ton espace.</p>
+      </div>,
+    );
+    expect(el('[data-t="seul"] a').getAttribute('style'), 'un lien seul n’est pas dans une phrase').toBeNull();
+    expect(el('[data-t="regle"] a').getAttribute('style'), 'l’écran a réglé la boîte du lien').toBe('padding-bottom: 2px;');
+  });
+
+  it('un lien encore sans boîte (caché à l’insertion) n’est ni touché ni marqué · repris quand il revient', async () => {
+    chemin = '/settings';
+    await monter(<div className="view"><p data-t="cache">Écris au <Lien href="/support">guichet</Lien> pour la suite.</p></div>);
+    const a = el('[data-t="cache"] a');
+    expect(a.getAttribute('style'), 'rectangle vide · rien ne doit être posé').toBeNull();
+    largeurs.guichet = 52;
+    try {
+      const p = a.parentElement!;
+      await act(async () => { p.remove(); hote.querySelector('.view')!.appendChild(p); await Promise.resolve(); });
+      expect([a.style.display, a.style.paddingTop], 'le lien n’a pas été repris · marqué alors qu’il n’avait pas de boîte').toEqual(['inline-block', '15px']);
+    } finally { delete largeurs.guichet; }
+  });
+
+  it('au départ du téléphone · une valeur réécrite depuis par l’écran reste la sienne', async () => {
+    await monter(<Veille />);
+    const grille = [...hote.querySelectorAll<HTMLButtonElement>('button.chip')].find((b) => b.textContent === 'Grille')!;
+    expect(grille.style.minHeight).toBe('49px');
+    grille.style.minHeight = '60px'; // un nouveau rendu de l'écran
+    basculer(false);
+    expect(grille.style.minHeight, 'la coquille a écrasé la valeur de l’écran avec l’ancienne').toBe('60px');
   });
 });
 
 describe('Spatial · cibles sous le zoom · Jarvis', () => {
+  const T0 = '2026-10-20T10:00:00.000Z';
+  const ecranJarvis = () => (
+    <Jarvis marque={{ id: 'b1', nom: 'Neva' }} conversations={[{ id: 'c1', titre: 'Plan de novembre', extrait: 'Semaine 1', majLe: T0 }, { id: null, titre: 'Fil principal', extrait: 'Ancien', majLe: T0 }]}
+      iterations={null} measuredAds={0} kpi={encartKpiJarvis(null)} cout="Coût annoncé avant l’envoi." maintenant={T0} />
+  );
+  /** La géométrie du rond dans la feuille · `.jx{position:absolute;right:6px;…;width:24px}`. */
+  const CSS = readFileSync(join(__dirname, '..', 'spatial', 'spatial.css'), 'utf8');
+  const jxFeuille = CSS.match(/(?:^|\})\.jx\{([^}]*)\}/m)?.[1] ?? '';
+  const pxFeuille = (prop: string) => Number(jxFeuille.match(new RegExp(`(?:^|;)${prop}:(\\d+)px`))?.[1] ?? NaN);
+
   it('« Renommer » une conversation · le rond de 24 px garde son dessin, sa zone fait 44 px centrée sur lui', async () => {
     chemin = '/jarvis';
-    const T0 = '2026-10-20T10:00:00.000Z';
-    await monter(
-      <Jarvis marque={{ id: 'b1', nom: 'Neva' }} conversations={[{ id: 'c1', titre: 'Plan de novembre', extrait: 'Semaine 1', majLe: T0 }]}
-        iterations={null} measuredAds={0} kpi={encartKpiJarvis(null)} cout="Coût annoncé avant l’envoi." maintenant={T0} />,
-    );
+    await monter(ecranJarvis());
     const jx = el('button.jx');
     expect(jx, 'geste « Renommer » absent').not.toBeNull();
     expect(jx.style.minHeight, 'le rond dessiné ne grandit pas').toBe('');
@@ -255,6 +301,27 @@ describe('Spatial · cibles sous le zoom · Jarvis', () => {
     expect(zone, '« Renommer » sans zone tactile · 24 × 24 au téléphone').not.toBeNull();
     expect([zone!.style.width, zone!.style.height, zone!.style.position]).toEqual(['44px', '44px', 'absolute']);
     expect(zone!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('au téléphone, la zone de « Renommer » ne recoupe pas la conversation · colonne réservée, date visible, rond montré', async () => {
+    chemin = '/jarvis';
+    await monter(ecranJarvis());
+    expect([pxFeuille('right'), pxFeuille('width')], '`.jx` a changé dans la feuille · relire la réserve').toEqual([6, 24]);
+    const jx = el('button.jx');
+    const ligne = jx.closest('.jit')!;
+    const conversation = ligne.querySelector<HTMLElement>('button.jit-b')!;
+    const zone = Number.parseFloat(jx.querySelector<HTMLElement>(':scope > [data-zone-tactile]')!.style.width);
+    // Depuis le bord droit de la ligne · la zone s'étend jusqu'à right + width/2 + zone/2 ; la conversation s'arrête à sa marge droite.
+    const bordZone = pxFeuille('right') + pxFeuille('width') / 2 + zone / 2;
+    const finConversation = Number.parseFloat(conversation.style.marginRight) || 0;
+    expect(finConversation, `la zone (jusqu’à ${bordZone} px du bord) recouvre la conversation (jusqu’à ${finConversation} px) · toucher la date ouvre « Renommer »`).toBeGreaterThanOrEqual(bordZone);
+    expect(conversation.querySelector('.jw'), 'la date vit dans la conversation, hors de la zone').not.toBeNull();
+    expect(jx.style.opacity, 'aucun survol au doigt · le rond resterait invisible').toBe('1');
+    // Le fil principal n'a pas de « Renommer » · rien à réserver.
+    const principal = [...hote.querySelectorAll<HTMLElement>('button.jit-b')].find((b) => b.textContent?.includes('Fil principal'))!;
+    expect(principal.style.marginRight).toBe('');
+    basculer(false);
+    expect([conversation.style.marginRight, jx.style.opacity], 'au bureau, la maquette (révélé au survol)').toEqual(['', '']);
   });
 
   it('« Copier » sous une réponse (écran et tiroir) · 44 px de haut', async () => {

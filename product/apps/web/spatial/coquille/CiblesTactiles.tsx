@@ -46,8 +46,19 @@ function regles(zoom: number) {
 /** Le zoom de la maquette sur l'élément · seule la vue (`#win > .view`) est zoomée, pas les surcouches. */
 const zoomDe = (el: Element) => (el.closest('#win > .view') ? ZOOM_VUE_SECTION[document.body.dataset.sec ?? ''] ?? 1 : 1);
 
-/** Ce que la coquille a posé, par élément · propriété et valeur d'avant (vide · rien), pour le rendre à l'identique. */
-type Poses = WeakMap<Element, Array<readonly [string, string]>>;
+/**
+ * Ce que la coquille a posé, par élément · la propriété, la valeur d'AVANT
+ * (vide · rien) et la valeur POSÉE. Au retrait, `avant` ne revient que si la
+ * valeur courante est encore celle posée · une valeur réécrite depuis par
+ * l'écran (nouveau rendu) reste la sienne.
+ */
+type Pose = { k: string; avant: string; pose: string };
+type Poses = WeakMap<Element, Pose[]>;
+
+/** Retient une propriété posée sur `cible` (la valeur posée est relue, longue, telle que le navigateur la garde). */
+function retenir(cible: HTMLElement, k: string, avant: string, poses: Poses) {
+  poses.set(cible, [...(poses.get(cible) ?? []), { k, avant, pose: cible.style.getPropertyValue(k) }]);
+}
 
 /** Pose ce qui manque en ligne sur `cible` et retient ce qui a été posé. */
 function appliquer(cible: HTMLElement, style: Style, poses: Poses) {
@@ -55,7 +66,7 @@ function appliquer(cible: HTMLElement, style: Style, poses: Poses) {
   // déplie en propriétés longues, ce sont elles qu'on retirera.
   const avant = new Set(Array.from(cible.style));
   for (const [k, v] of style) if (cible.style.getPropertyValue(k) === '') cible.style.setProperty(k, v);
-  poses.set(cible, [...(poses.get(cible) ?? []), ...Array.from(cible.style).filter((k) => !avant.has(k)).map((k) => [k, ''] as const)]);
+  for (const k of Array.from(cible.style)) if (!avant.has(k)) retenir(cible, k, '', poses);
 }
 
 /** Le plancher que l'écran a posé lui-même (`minHeight: 44`) · porté à la cible sous le zoom, l'ancienne valeur retenue. */
@@ -65,12 +76,20 @@ function porterPlanchers(el: HTMLElement, zoom: number, poses: Poses) {
     const v = plancherSousZoom(avant, zoom);
     if (!v) continue;
     el.style.setProperty(k, v);
-    poses.set(el, [...(poses.get(el) ?? []), [k, avant] as const]);
+    retenir(el, k, avant, poses);
   }
 }
 
-/** Un lien DANS une phrase · en ligne, à côté d'un texte de son parent (le critère du banc, WCAG 2.5.8). */
+/** Un rembourrage ou une marge déjà en ligne · l'écran a réglé la boîte de ce lien, la coquille n'y touche pas. */
+const BOITE_REGLEE = /(^|;)\s*(padding|margin)(-[a-z]+)?\s*:/;
+
+/**
+ * Un lien DANS une phrase · en ligne, à côté d'un texte de son parent (le
+ * critère du banc, WCAG 2.5.8), et dont l'écran n'a réglé ni rembourrage ni
+ * marge.
+ */
 const lienEnLigne = (el: HTMLElement) => el instanceof HTMLAnchorElement && !!el.closest('#win > .view') && getComputedStyle(el).display === 'inline'
+  && !BOITE_REGLEE.test(el.getAttribute('style') ?? '')
   && [...(el.parentElement?.childNodes ?? [])].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '');
 
 const COTES = [['haut', 'margin-top'], ['bas', 'margin-bottom'], ['gauche', 'margin-left'], ['droite', 'margin-right']] as const;
@@ -79,6 +98,11 @@ const COTES = [['haut', 'margin-top'], ['bas', 'margin-bottom'], ['gauche', 'mar
  * Étend la zone d'un lien dans une phrase · mesuré une fois passé en bloc en
  * ligne, zoom de la vue retiré. Puis aucun contrôle voisin n'est recouvert · de
  * chaque côté mordu, la marge négative recule d'autant (la zone garde sa taille).
+ * Seules les marges que la coquille vient de poser (rien avant) sont reprises.
+ *
+ * Effet voulu et connu · en `inline-block`, le lien devient insécable au
+ * téléphone · un lien long qui se coupait sur deux lignes passe entier à la
+ * ligne suivante (« voir toutes les marques », Studios).
  */
 function etendreLien(el: HTMLElement, zoom: number, poses: Poses) {
   appliquer(el, [['display', 'inline-block']], poses);
@@ -89,9 +113,11 @@ function etendreLien(el: HTMLElement, zoom: number, poses: Poses) {
     .filter((v) => v !== el && !v.contains(el) && !el.contains(v)).map((v) => v.getBoundingClientRect()).filter((b) => b.width && b.height);
   const mord = chevauchementsLien(el.getBoundingClientRect(), texte, voisins);
   for (const [cote, k] of COTES) {
-    if (!mord[cote]) continue;
+    const pose = poses.get(el)?.find((x) => x.k === k && x.avant === '');
+    if (!mord[cote] || !pose) continue;
     const marge = Math.abs(Number.parseFloat(el.style.getPropertyValue(k)) || 0);
     el.style.setProperty(k, `-${Math.max(0, marge - Math.ceil(mord[cote] / zoom))}px`);
+    pose.pose = el.style.getPropertyValue(k);
   }
 }
 
@@ -100,11 +126,15 @@ function poser(el: Element, poses: Poses) {
   const interactif = el.matches(SELECTEUR_INTERACTIF);
   // Un `<label>` porte la cible d'une case à cocher · son plancher compte aussi.
   if (!interactif && el.tagName !== 'LABEL') return;
+  const primitive = interactif && el.matches(TOUTES);
+  const lien = interactif && !primitive && lienEnLigne(el);
+  // Un lien pas encore mis en page (caché à l'insertion) · rien posé, rien marqué · il sera repris au prochain passage.
+  if (lien) { const r = el.getBoundingClientRect(); if (!r.width || !r.height) return; }
   poses.set(el, []);
   const zoom = zoomDe(el);
   porterPlanchers(el, zoom, poses);
-  if (!interactif) return;
-  if (!el.matches(TOUTES)) { if (lienEnLigne(el)) etendreLien(el, zoom, poses); return; }
+  if (lien) etendreLien(el, zoom, poses);
+  if (!primitive) return;
   const zone = el.querySelector(ZONE);
   for (const r of regles(zoom)) {
     if (!el.matches(r.selecteur)) continue;
@@ -124,8 +154,12 @@ function retirer(poses: Poses) {
   document.querySelectorAll(CANDIDATS).forEach((el) => {
     for (const c of [el, el.querySelector(ZONE)]) {
       const props = c && poses.get(c);
-      // À rebours · une valeur reprise à l'écran retrouve la sienne.
-      if (props && c instanceof HTMLElement) for (const [k, avant] of [...props].reverse()) { if (avant) c.style.setProperty(k, avant); else c.style.removeProperty(k); }
+      // À rebours · une valeur reprise à l'écran retrouve la sienne ; une valeur réécrite depuis n'est plus la nôtre.
+      if (!props || !(c instanceof HTMLElement)) continue;
+      for (const { k, avant, pose } of [...props].reverse()) {
+        if (c.style.getPropertyValue(k) !== pose) continue;
+        if (avant) c.style.setProperty(k, avant); else c.style.removeProperty(k);
+      }
     }
   });
 }
