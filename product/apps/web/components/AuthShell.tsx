@@ -1,14 +1,53 @@
 import type { ReactNode, CSSProperties } from 'react';
-import { CIBLE_TACTILE_MIN, teinte } from '@tiktrends/core';
+import { AERO_CONNEXION, AERO_FEUILLE, CIBLE_TACTILE_MIN, teinte } from '@tiktrends/core';
+
+/*
+ * Coquille des écrans d'authentification (connexion, inscription, mot de passe
+ * oublié, réinitialisation, invitation) · la DA Aero de l'outil, du verre
+ * sombre dépoli posé sur le fond flouté de la coquille Spatial sans créa.
+ *
+ * Ces écrans chargent `globals.css`, jamais `spatial.css` (garde
+ * `spatial-fondation`) · le décor est posé en style en ligne avec les valeurs
+ * de la feuille, recopiées et mesurées au noyau (`AERO_FEUILLE`,
+ * `AERO_CONNEXION`, garde `spatial-connexion-aero`).
+ *
+ * Mise en page · une rangée flexible de DEUX panneaux seulement (carte puis
+ * pitch), bornée à `LARGEUR_MAX` et centrée. Elle ne peut pas créer de pistes
+ * fantômes comme la grille `auto-fit` qu'elle remplace (3 pistes à 1610 px, 4
+ * à 1920 px, qui poussaient le formulaire au bord droit · 1250 à 1630 px à
+ * 1920). `row-reverse` + `wrap` · pitch à gauche et formulaire à droite tant
+ * que les deux tiennent, formulaire EN HAUT quand ils s'empilent (téléphone),
+ * et le formulaire reste le premier dans l'ordre du document (titre h1, focus).
+ */
+
+/** Largeur max de la carte formulaire · le formulaire d'origine (380) plus son rembourrage. */
+export const LARGEUR_CARTE = 440;
+/** Largeur max de la composition · deux panneaux et leur écart, jamais une page étirée. */
+export const LARGEUR_MAX = 1080;
+
+/** Les jetons de l'ancienne charte que lisent les pages, rebranchés sur le verre Aero (sombre quel que soit le thème). */
+const JETONS_AERO = {
+  '--ink': AERO_FEUILLE.texte,
+  '--ink-2': AERO_FEUILLE.texte2,
+  '--muted': AERO_CONNEXION.texte3,
+  '--accent-strong': AERO_CONNEXION.accentTexte,
+  '--ok': AERO_FEUILLE.bon,
+  '--err': AERO_FEUILLE.mauvais,
+  '--err-text': AERO_FEUILLE.mauvais,
+  '--grad-accent': `linear-gradient(135deg, ${AERO_FEUILLE.accent}, ${AERO_FEUILLE.accent2})`,
+  '--on-accent': AERO_FEUILLE.encre,
+} as Record<string, string> as CSSProperties;
 
 export const field: CSSProperties = {
-  width: '100%', padding: '11px 13px', borderRadius: 12,
-  border: '1px solid var(--line-2)', background: 'var(--surface)', color: 'var(--ink)',
-  fontSize: 14, outline: 'none',
+  width: '100%', minHeight: CIBLE_TACTILE_MIN, padding: '11px 14px', borderRadius: 12,
+  border: `1px solid ${AERO_CONNEXION.bordureChamp}`, background: AERO_CONNEXION.fondChamp, color: 'var(--ink)',
+  // 16 px · sous 16, Safari iOS zoome la page au focus du champ, et elle déborde.
+  fontSize: 16, fontFamily: 'inherit', outline: 'none',
 };
 export const primaryBtn: CSSProperties = {
-  marginTop: 4, padding: '12px 18px', borderRadius: 999, border: 'none',
-  background: 'var(--grad-accent)', color: 'var(--on-accent)', fontWeight: 700, fontSize: 14, cursor: 'pointer',
+  marginTop: 4, minHeight: CIBLE_TACTILE_MIN, padding: '12px 18px', borderRadius: 999, border: 'none',
+  background: 'var(--grad-accent)', color: 'var(--on-accent)', fontWeight: 600, fontSize: 15, fontFamily: 'inherit', cursor: 'pointer',
+  boxShadow: `0 12px 26px -12px color-mix(in srgb, ${AERO_FEUILLE.accent} 90%, transparent)`,
 };
 /**
  * Un lien SEUL sur sa ligne (« Oublié ? », « ← Retour à la connexion ») · c'est
@@ -28,41 +67,70 @@ export function errorBox(msg: string) {
   );
 }
 
+const racine: CSSProperties = {
+  ...JETONS_AERO,
+  position: 'relative', isolation: 'isolate', minHeight: '100vh', display: 'flex',
+  padding: 'clamp(16px, 4vw, 48px)', background: AERO_FEUILLE.encre, color: AERO_FEUILLE.texte,
+  colorScheme: 'dark', fontFamily: AERO_FEUILLE.police, fontSize: 14, lineHeight: 1.45,
+  WebkitFontSmoothing: 'antialiased',
+};
+/** Le fond de la coquille Spatial sans créa · halos d'accent et voile (`.bg2`), fixé derrière tout. */
+const fond: CSSProperties = { position: 'fixed', inset: 0, zIndex: -1, background: AERO_FEUILLE.halos, pointerEvents: 'none' };
+/** `margin: auto` centre sans rogner · une colonne plus haute que l'écran déborde vers le bas, jamais au-dessus. */
+const colonne: CSSProperties = { margin: 'auto', width: '100%', maxWidth: LARGEUR_MAX, minWidth: 0, display: 'grid', gap: 'clamp(18px, 3vw, 28px)' };
+const rangee: CSSProperties = {
+  display: 'flex', flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'stretch', justifyContent: 'center',
+  gap: 'clamp(18px, 4vw, 48px)', minWidth: 0,
+};
+const carte: CSSProperties = {
+  flex: '1 1 340px', maxWidth: LARGEUR_CARTE, minWidth: 0,
+  padding: 'clamp(22px, 5vw, 34px)', borderRadius: 30,
+  background: AERO_CONNEXION.verreCarte, border: `1px solid ${AERO_FEUILLE.arete}`, boxShadow: AERO_FEUILLE.ombre,
+  backdropFilter: AERO_FEUILLE.flou, WebkitBackdropFilter: AERO_FEUILLE.flou,
+};
+const pitch: CSSProperties = {
+  flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18,
+  padding: 'clamp(22px, 4vw, 36px)', borderRadius: 26,
+  background: `linear-gradient(155deg, color-mix(in srgb, ${AERO_FEUILLE.accent} 16%, transparent), transparent 48%), ${AERO_CONNEXION.verrePitch}`,
+  border: `1px solid ${AERO_FEUILLE.arete2}`,
+};
+
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
-    <main style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(440px, 100%), 1fr))' }}>
-      {/* Panneau de marque */}
-      <section style={{
-        position: 'relative', overflow: 'hidden', padding: '48px 44px',
-        display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-        borderRight: '1px solid var(--line)',
-      }}>
+    <main style={racine}>
+      <div aria-hidden="true" style={fond} />
+      <div style={colonne}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--grad-accent)' }} />
-          <span style={{ fontWeight: 800, fontSize: 18, letterSpacing: '-.01em' }}>TikTrends</span>
+          {/* Le logo de l'outil · la pastille d'accent du favicon (`app/icon.svg`), le nom à côté. */}
+          <img src="/icon.svg" alt="" width={34} height={34} style={{ display: 'block', borderRadius: 10 }} />
+          <span style={{ fontFamily: AERO_FEUILLE.policeTitre, fontWeight: 700, fontSize: 18, letterSpacing: '-.01em' }}>TikTrends</span>
         </div>
-        <div>
-          <h2 style={{ fontSize: 'clamp(28px, 4vw, 32px)', fontWeight: 500, lineHeight: 1.15, letterSpacing: '-.02em', maxWidth: 420 }}>
-            Creative Intelligence, <span style={{ color: 'var(--accent-strong)' }}>TikTok-first</span>, pour agences.
-          </h2>
-          <p style={{ marginTop: 14, color: 'var(--ink-2)', fontSize: 14, maxWidth: 420, lineHeight: 1.6 }}>
-            Radar prescriptif, tagging IA, Veille concurrentielle et gestion multi-marques,
-            avec des droits par équipe et par client.
-          </p>
-        </div>
-        <div style={{ fontSize: 12, color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
-          Hébergé en Europe · RGPD · souverain
-        </div>
-      </section>
 
-      {/* Panneau formulaire */}
-      <section style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <div style={{ width: '100%', maxWidth: 380 }}>
-          <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-.01em' }}>{title}</h1>
-          <p style={{ marginTop: 6, marginBottom: 22, color: 'var(--muted)', fontSize: 14 }}>{subtitle}</p>
-          {children}
+        <div style={rangee}>
+          {/* Panneau formulaire · premier dans le document (h1, ordre du clavier), à droite sur grand écran. */}
+          <section style={carte}>
+            <h1 style={{ margin: 0, fontFamily: AERO_FEUILLE.policeTitre, fontSize: 28, fontWeight: 600, lineHeight: 1.1, letterSpacing: '-.02em', overflowWrap: 'anywhere' }}>{title}</h1>
+            <p style={{ marginTop: 8, marginBottom: 22, color: 'var(--muted)', fontSize: 14, overflowWrap: 'anywhere' }}>{subtitle}</p>
+            {children}
+          </section>
+
+          {/* Panneau de pitch · une tuile de verre de l'outil, à la hauteur de la carte quand ils sont côte à côte. */}
+          <section style={pitch}>
+            <div style={{ marginBlock: 'auto', display: 'grid', gap: 14 }}>
+              <h2 style={{ margin: 0, fontFamily: AERO_FEUILLE.policeTitre, fontSize: 'clamp(26px, 3.4vw, 32px)', fontWeight: 600, lineHeight: 1.12, letterSpacing: '-.02em', maxWidth: 420 }}>
+                Creative Intelligence, <span style={{ color: 'var(--accent-strong)' }}>TikTok-first</span>, pour agences.
+              </h2>
+              <p style={{ color: 'var(--ink-2)', fontSize: 14, maxWidth: 420, lineHeight: 1.6 }}>
+                Radar prescriptif, tagging IA, veille concurrentielle et gestion multi-marques,
+                avec des droits par équipe et par client.
+              </p>
+            </div>
+            <p style={{ fontSize: 12, color: 'var(--muted)' }}>
+              Hébergé en Europe · RGPD · souverain
+            </p>
+          </section>
         </div>
-      </section>
+      </div>
     </main>
   );
 }
