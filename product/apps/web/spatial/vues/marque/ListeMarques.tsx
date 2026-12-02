@@ -1,6 +1,7 @@
 import { EnTete, Ic, Lien, Vue } from '../../communs';
 import { AnnonceRetour, SupprimerConfirme } from './interactifs';
-import { RendreActive } from './liste-client';
+import { STYLE_TEXTE_CARTE_MARQUE } from '@tiktrends/core';
+import { GrilleMarques, RendreActive } from './liste-client';
 
 /**
  * « Marques » · la liste des marques de l'espace (écran sans fragment de
@@ -50,16 +51,16 @@ export function ListeMarques(p: PropsListeMarques) {
             <Lien className="btn pri sm" href="/brands/new"><Ic n="plus" />Créer la première marque</Lien>
           </div></div>
         ) : (
-          <div className="brands">
+          <GrilleMarques carte="liste">
             {p.marques.map((m) => (
               <div className="bcard" key={m.id} data-marque={m.id} aria-current={m.active ? 'true' : undefined}>
                 <span className="blogo">{m.initiale}</span>
-                <strong>{m.nom}</strong>
+                <strong style={STYLE_TEXTE_CARTE_MARQUE}>{m.nom}</strong>
                 {m.active && <span className="pill g" style={{ marginLeft: 0 }}>Active</span>}
-                <small className="faint">
+                <small className="faint" style={STYLE_TEXTE_CARTE_MARQUE}>
                   {m.domaine ? <a href={`https://${m.domaine}`} target="_blank" rel="noopener noreferrer nofollow">{m.ligne}</a> : m.ligne}
                 </small>
-                <small className="muted">
+                <small className="muted" style={STYLE_TEXTE_CARTE_MARQUE}>
                   {[pluriel(m.comptes.pub, 'compte pub', 'comptes pub'), pluriel(m.comptes.scenarios, 'scénario', 'scénarios'), pluriel(m.comptes.personas, 'persona', 'personas'), pluriel(m.comptes.concurrents, 'concurrent', 'concurrents')].join(' · ')}
                 </small>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -70,7 +71,7 @@ export function ListeMarques(p: PropsListeMarques) {
                 </div>
               </div>
             ))}
-          </div>
+          </GrilleMarques>
         )}
       </section>
     </Vue>
