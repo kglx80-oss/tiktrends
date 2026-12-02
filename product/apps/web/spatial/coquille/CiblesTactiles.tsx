@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { ATTRIBUT_ZONE_TACTILE, PRIMITIVES_TACTILES, SELECTEUR_INTERACTIF, ZOOM_VUE_SECTION, styleCibleTactile, styleHoteZone, styleZoneTactile } from '@tiktrends/core';
+import { ATTRIBUT_ZONE_TACTILE, PRIMITIVES_TACTILES, PROPRIETES_PLANCHER, SELECTEUR_INTERACTIF, SELECTEUR_PLANCHER, ZOOM_VUE_SECTION, plancherSousZoom, styleCibleTactile, styleHoteZone, styleLienEnLigne, styleZoneTactile } from '@tiktrends/core';
 
 /**
  * Les cibles tactiles au téléphone (règles · `cibles-tactiles`, noyau).
@@ -16,12 +16,19 @@ import { ATTRIBUT_ZONE_TACTILE, PRIMITIVES_TACTILES, SELECTEUR_INTERACTIF, ZOOM_
  * Une case dessinée (mode `zone`) ne change pas · c'est son enfant vide
  * `[data-zone-tactile]` qui reçoit la taille de la cible, centré sur elle.
  *
+ * Deux reprises en plus (règles · `cibles-sous-zoom`, noyau) · le plancher
+ * qu'un écran pose lui-même (`minHeight: 44`) est porté à la cible sous le
+ * zoom de la vue, et un lien dans une phrase étend sa zone sans épaissir sa
+ * ligne.
+ *
  * Le rendu serveur et le bureau n'en voient rien (`actif` faux) · la parité
  * avec la maquette tient. Quitter le format téléphone (rotation, fenêtre
  * élargie) retire exactement ce qui a été posé.
  */
 
 const TOUTES = PRIMITIVES_TACTILES.map((p) => p.selecteur).join(',');
+/** Tout ce que la coquille peut toucher · primitives, planchers posés par un écran, liens. */
+const CANDIDATS = `${TOUTES},${SELECTEUR_PLANCHER},a[href]`;
 const ZONE = `:scope > [${ATTRIBUT_ZONE_TACTILE}]`;
 type Style = Array<readonly [string, string]>;
 const kebab = (k: string) => k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
@@ -39,8 +46,8 @@ function regles(zoom: number) {
 /** Le zoom de la maquette sur l'élément · seule la vue (`#win > .view`) est zoomée, pas les surcouches. */
 const zoomDe = (el: Element) => (el.closest('#win > .view') ? ZOOM_VUE_SECTION[document.body.dataset.sec ?? ''] ?? 1 : 1);
 
-/** Ce que la coquille a posé, par élément · pour le retirer à l'identique. */
-type Poses = WeakMap<Element, string[]>;
+/** Ce que la coquille a posé, par élément · propriété et valeur d'avant (vide · rien), pour le rendre à l'identique. */
+type Poses = WeakMap<Element, Array<readonly [string, string]>>;
 
 /** Pose ce qui manque en ligne sur `cible` et retient ce qui a été posé. */
 function appliquer(cible: HTMLElement, style: Style, poses: Poses) {
@@ -48,14 +55,43 @@ function appliquer(cible: HTMLElement, style: Style, poses: Poses) {
   // déplie en propriétés longues, ce sont elles qu'on retirera.
   const avant = new Set(Array.from(cible.style));
   for (const [k, v] of style) if (cible.style.getPropertyValue(k) === '') cible.style.setProperty(k, v);
-  poses.set(cible, [...(poses.get(cible) ?? []), ...Array.from(cible.style).filter((k) => !avant.has(k))]);
+  poses.set(cible, [...(poses.get(cible) ?? []), ...Array.from(cible.style).filter((k) => !avant.has(k)).map((k) => [k, ''] as const)]);
+}
+
+/** Le plancher que l'écran a posé lui-même (`minHeight: 44`) · porté à la cible sous le zoom, l'ancienne valeur retenue. */
+function porterPlanchers(el: HTMLElement, zoom: number, poses: Poses) {
+  for (const k of PROPRIETES_PLANCHER) {
+    const avant = el.style.getPropertyValue(k);
+    const v = plancherSousZoom(avant, zoom);
+    if (!v) continue;
+    el.style.setProperty(k, v);
+    poses.set(el, [...(poses.get(el) ?? []), [k, avant] as const]);
+  }
+}
+
+/** Un lien DANS une phrase · en ligne, à côté d'un texte de son parent (le critère du banc, WCAG 2.5.8). */
+const lienEnLigne = (el: HTMLElement) => el instanceof HTMLAnchorElement && !!el.closest('#win > .view') && getComputedStyle(el).display === 'inline'
+  && [...(el.parentElement?.childNodes ?? [])].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '');
+
+/** Étend la zone d'un lien dans une phrase · mesuré une fois passé en bloc en ligne, zoom de la vue retiré. */
+function etendreLien(el: HTMLElement, zoom: number, poses: Poses) {
+  appliquer(el, [['display', 'inline-block']], poses);
+  const r = el.getBoundingClientRect();
+  if (r.width && r.height) appliquer(el, declarations(styleLienEnLigne(r.height / zoom, r.width / zoom, zoom)), poses);
 }
 
 function poser(el: Element, poses: Poses) {
-  if (poses.has(el) || !(el instanceof HTMLElement) || !el.matches(SELECTEUR_INTERACTIF)) return;
+  if (poses.has(el) || !(el instanceof HTMLElement)) return;
+  const interactif = el.matches(SELECTEUR_INTERACTIF);
+  // Un `<label>` porte la cible d'une case à cocher · son plancher compte aussi.
+  if (!interactif && el.tagName !== 'LABEL') return;
   poses.set(el, []);
+  const zoom = zoomDe(el);
+  porterPlanchers(el, zoom, poses);
+  if (!interactif) return;
+  if (!el.matches(TOUTES)) { if (lienEnLigne(el)) etendreLien(el, zoom, poses); return; }
   const zone = el.querySelector(ZONE);
-  for (const r of regles(zoomDe(el))) {
+  for (const r of regles(zoom)) {
     if (!el.matches(r.selecteur)) continue;
     appliquer(el, r.style, poses);
     if (!r.zone || !(zone instanceof HTMLElement)) continue;
@@ -65,15 +101,16 @@ function poser(el: Element, poses: Poses) {
 }
 
 function parcourir(racine: ParentNode, poses: Poses) {
-  if (racine instanceof Element && racine.matches(TOUTES)) poser(racine, poses);
-  racine.querySelectorAll(TOUTES).forEach((el) => poser(el, poses));
+  if (racine instanceof Element && racine.matches(CANDIDATS)) poser(racine, poses);
+  racine.querySelectorAll(CANDIDATS).forEach((el) => poser(el, poses));
 }
 
 function retirer(poses: Poses) {
-  document.querySelectorAll(TOUTES).forEach((el) => {
+  document.querySelectorAll(CANDIDATS).forEach((el) => {
     for (const c of [el, el.querySelector(ZONE)]) {
       const props = c && poses.get(c);
-      if (props && c instanceof HTMLElement) for (const k of props) c.style.removeProperty(k);
+      // À rebours · une valeur reprise à l'écran retrouve la sienne.
+      if (props && c instanceof HTMLElement) for (const [k, avant] of [...props].reverse()) { if (avant) c.style.setProperty(k, avant); else c.style.removeProperty(k); }
     }
   });
 }

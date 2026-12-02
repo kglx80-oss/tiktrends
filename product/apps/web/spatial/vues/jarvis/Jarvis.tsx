@@ -7,7 +7,7 @@ import {
   conceptPropose, citationsReponse, titreValide, ACTION_PREMIERE_MARQUE, TITRE_ONBOARDING_JARVIS, SOUS_TITRE_ONBOARDING_JARVIS, ENTREES_ONBOARDING_JARVIS,
   lienGesteJarvis, suiteReponseJarvis, EFFET_GESTES_JARVIS, EFFET_POURQUOI, LIBELLE_AUTRE_VARIABLE, LIBELLE_POURQUOI,
   type CategorieJarvis, type EncartKpiJarvis, type IterationRecente, type ConceptPropose, type TypeContexteJarvis, type GesteJarvis, type CandidatIteration,
-  type VarianteEssaiJarvis, hauteurFilTelephone,
+  type VarianteEssaiJarvis, hauteurFilTelephone, ATTRIBUT_ZONE_TACTILE,
 } from '@tiktrends/core';
 import { GestesEssaiTexte } from './GestesEssaiTexte';
 import { chatThreadAction, clearChatAction, onboardingThreadAction, clearOnboardingAction, type ChatTurn } from '../../../app/actions/jarvis-chat';
@@ -18,6 +18,9 @@ import { EnTete, Ic, Lien, Vue, useTelephone } from '../../communs';
 import { QuestionJarvis, TexteJarvis } from '../../communs/message-jarvis';
 import { useSpatial } from '../../coquille/contexte';
 import { boutonAction, FERME } from '../projet/action-serveur';
+
+/** La zone tactile du geste « Renommer » (rond dessiné de 24 px) · inerte au bureau, la coquille la pose au téléphone. */
+const ZONE_TACTILE = <span {...{ [ATTRIBUT_ZONE_TACTILE]: '' }} aria-hidden="true" />;
 
 /**
  * « Jarvis » · `docs/spatial/reference/jarvis.html`, balisage à l'identique.
@@ -381,7 +384,7 @@ export function Jarvis(p: PropsJarvis) {
                   <div className="jit-t"><strong>{c.titre}</strong><small>{c.extrait}</small></div>
                   <span className="jw">{quandConversation(c.majLe, maintenant)}</span>
                 </button>
-                {c.id && <button type="button" className="jx" aria-label={`Renommer « ${c.titre} »`} title="Renommer la conversation" onClick={() => void renommer(c.id!, c.titre)} disabled={enCours}><Ic n="text" /></button>}
+                {c.id && <button type="button" className="jx" aria-label={`Renommer « ${c.titre} »`} title="Renommer la conversation" onClick={() => void renommer(c.id!, c.titre)} disabled={enCours}><Ic n="text" />{ZONE_TACTILE}</button>}
               </div>
             )) : (
               <p className="faint" style={{ fontSize: '12.5px', padding: '6px 8px', margin: 0 }}>{recherche.trim() ? 'Aucune conversation trouvée.' : 'Aucune conversation archivée pour l’instant.'}</p>

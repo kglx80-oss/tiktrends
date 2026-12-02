@@ -7,3 +7,4 @@ export * from './sous-nav-defilante';
 export * from './raccourcis';
 export * from './couches-basses';
 export * from './lecture-jarvis';
+export * from './cibles-sous-zoom';
