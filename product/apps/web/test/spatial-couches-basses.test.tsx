@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { COUCHES_BASSES, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, basOrbe, encartKpiJarvis, entreesRail, entreesRailEspace, margeDroiteApplication, panneauTelephone } from '@tiktrends/core';
+import { COUCHES_BASSES, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, basOrbe, encartKpiJarvis, entreesRail, entreesRailEspace, margeDroiteApplication, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '@tiktrends/core';
 
 /**
  * Spatial · les couches basses de la coquille · rail, orbe Jarvis, barre `#orn`,
@@ -223,9 +223,11 @@ describe('Spatial · couches basses · la cloche et le profil au téléphone (re
     const regle = /\.notif\{position:fixed;top:calc\((\d+)px \+ env\(safe-area-inset-top,0px\)\);right:max\(20px,[^;]*\);width:min\(430px,calc\(100vw - (\d+)px\)\);max-height:calc\(100vh - 110px\)/.exec(CSS);
     expect(regle, 'la règle `.notif` de la feuille a changé · relire `panneauTelephone`').not.toBeNull();
     expect([Number(regle![1]), Number(regle![2])], 'le haut ou la largeur des panneaux a changé · relire `COUCHES_BASSES.panneauHaut` / `panneauRetraitLargeur`').toEqual([COUCHES_BASSES.panneauHaut, COUCHES_BASSES.panneauRetraitLargeur]);
+    expect(CSS.includes(`.memenu{width:min(${COUCHES_BASSES.profilLargeurMax}px,calc(100vw - ${COUCHES_BASSES.panneauRetraitLargeur}px))}`), 'la largeur du profil a changé · relire `COUCHES_BASSES.profilLargeurMax`').toBe(true);
+    expect(CSS.includes(`max-height:calc(100vh - ${COUCHES_BASSES.panneauRetraitMaquette}px)`), 'la borne de la maquette a changé · relire `COUCHES_BASSES.panneauRetraitMaquette`').toBe(true);
   });
 
-  it('au téléphone, la cloche ouverte est centrée et bornée au-dessus du rail · le profil aussi', async () => {
+  it('au téléphone, la cloche ouverte prend la marge de l’application et s’arrête au-dessus du rail (plancher compris) · le profil aussi', async () => {
     telephone = true;
     const { EnTete } = await import('../spatial/communs');
     await monter(<Coquille donnees={DONNEES}><EnTete titre="T" /></Coquille>);
@@ -236,6 +238,7 @@ describe('Spatial · couches basses · la cloche et le profil au téléphone (re
       expect(el.style.right, `${quoi} garde la marge droite de la maquette · 4 px à gauche, 20 à droite`).toBe(panneauTelephone().right);
       expect(el.style.maxHeight, `${quoi} descend sous le rail · la barre de navigation est couverte`).toContain(`100svh - ${COUCHES_BASSES.panneauHaut + DEGAGEMENT_RAIL_TELEPHONE}px`);
       for (const zone of ['safe-area-inset-top', 'safe-area-inset-bottom']) expect(el.style.maxHeight, `${quoi} ignore la zone sûre (${zone})`).toContain(zone);
+      expect(el.style.maxHeight, `${quoi} n’a plus de plancher · en paysage, la liste tombe à 0 px`).toContain(`${PLANCHER_PANNEAU_TELEPHONE}px`);
     };
     borne($('#notif')!, 'la cloche');
     await cliquer($('#me'), 'l’avatar');
