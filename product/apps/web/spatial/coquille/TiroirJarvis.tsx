@@ -7,6 +7,7 @@ import { contexteJarvisAction } from '../../app/actions/jarvis-contexte';
 import { annonceConversationJarvis, type RegimeTarifaire } from '@tiktrends/core';
 import { useRegime } from './contexte';
 import { Ic, Lien } from '../communs/base';
+import { QuestionJarvis, TexteJarvis } from '../communs/message-jarvis';
 
 /**
  * Le tiroir Jarvis de la maquette (`#jdraw` · script « Jarvis contextuel »,
@@ -87,12 +88,12 @@ export function VueTiroirJarvis(p: VueTiroirJarvisProps) {
         )}
         {p.statut && <p className="faint" role="status" style={{ margin: 0, fontSize: 12.5 }}>{p.statut}</p>}
         {p.tours.map((t) => t.moi
-          ? <div key={t.id} className="jm me"><div className="jb">{t.texte}</div></div>
+          ? <QuestionJarvis key={t.id} contenu={t.texte} />
           : (
-            <div key={t.id} className="jm"><span className="orb">J</span><div className="jm-c"><div className="jb">{t.texte}</div><div className="jm-a"><button type="button" className="jact" data-jdcopy="" onClick={() => p.onCopier(t.texte)}><Ic n="copy" />Copier</button></div></div></div>
+            <div key={t.id} className="jm"><span className="orb">J</span><div className="jm-c"><div className="jb"><TexteJarvis texte={t.texte} /></div><div className="jm-a"><button type="button" className="jact" data-jdcopy="" onClick={() => p.onCopier(t.texte)}><Ic n="copy" />Copier</button></div></div></div>
           ))}
         {p.partiel !== null && (
-          <div className="jm"><span className="orb">J</span><div className="jm-c">{p.partiel ? <div className="jb">{p.partiel}</div> : <div className="jb jtyping"><i /><i /><i /></div>}</div></div>
+          <div className="jm"><span className="orb">J</span><div className="jm-c">{p.partiel ? <div className="jb"><TexteJarvis texte={p.partiel} /></div> : <div className="jb jtyping"><i /><i /><i /></div>}</div></div>
         )}
         {p.erreur && <p className="faint" role="alert" style={{ margin: 0, fontSize: 12.5 }}>{p.erreur}</p>}
         {p.suggestions.length > 0 && (

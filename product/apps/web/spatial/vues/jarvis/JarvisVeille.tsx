@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { reponseLisible, sansTiretCadratin, visibleWhileStreaming } from '@tiktrends/core';
 import { chatThreadAction, type ChatTurn } from '../../../app/actions/jarvis-chat';
@@ -9,6 +9,7 @@ import { preparerCreation } from '../../../app/actions/studios/sources';
 import { creerStudioDepuisJarvis } from '../../../app/actions/jarvis-veille-studio';
 import { lireEntreeJarvisVeille } from '../../../lib/veille-jarvis';
 import { EnTete, Ic, Lien, Vue } from '../../communs';
+import { QuestionJarvis, TexteJarvis } from '../../communs/message-jarvis';
 
 /**
  * « Jarvis · depuis la Veille » (vague 3) · écran sans fragment de maquette,
@@ -32,7 +33,6 @@ export interface PropsJarvisVeille {
   cout: string;
 }
 
-const lignes = (t: string) => t.split('\n').map((l, i) => <Fragment key={i}>{i > 0 && <br />}{l}</Fragment>);
 const PISTES_CLONER = ['Garder la composition', 'Adapter les textes', 'Choisir mon produit'];
 const PISTES = ['Choisir le style visuel', 'Écrire le scénario', 'Proposer trois variantes'];
 
@@ -115,9 +115,9 @@ export function JarvisVeille(p: PropsJarvisVeille) {
               </div></div></div>
             )}
             {tours.map((t) => t.role === 'user'
-              ? <div className="jm me" key={t.id}><div className="jb">{lignes(t.content)}</div></div>
-              : <div className="jm" key={t.id}><span className="orb">J</span><div className="jm-c"><div className="jb">{lignes(reponseLisible(t.content).texte)}</div></div></div>)}
-            {partiel && <div className="jm"><span className="orb">J</span><div className="jm-c"><div className="jb">{lignes(sansTiretCadratin(visibleWhileStreaming(partiel)))}</div></div></div>}
+              ? <QuestionJarvis key={t.id} contenu={t.content} />
+              : <div className="jm" key={t.id}><span className="orb">J</span><div className="jm-c"><div className="jb"><TexteJarvis texte={reponseLisible(t.content).texte} /></div></div></div>)}
+            {partiel && <div className="jm"><span className="orb">J</span><div className="jm-c"><div className="jb"><TexteJarvis texte={sansTiretCadratin(visibleWhileStreaming(partiel))} /></div></div></div>}
             {enCours && !partiel && <div className="jm"><span className="orb">J</span><div className="jm-c"><div className="jb jtyping"><i /><i /><i /></div></div></div>}
           </div>
           {p.action === 'cloner' && proposition && !enCours && !erreur && <VersStudio key={derniere!.id} params={p.params} brandId={p.marque.id} proposition={proposition} />}
