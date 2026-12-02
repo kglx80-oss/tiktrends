@@ -75,7 +75,7 @@ describe('Spatial · cibles tactiles (règles)', () => {
 
   it('une case dessinée (`zone`) ne reçoit ni taille, ni bordure, ni fond · seule une ligne trop serrée lui donne une marge verticale', () => {
     const zones = PRIMITIVES_TACTILES.filter((p) => p.mode === 'zone');
-    expect(zones.map((p) => p.selecteur)).toEqual(['.dchk', '.dtr .dchk']);
+    expect(zones.map((p) => p.selecteur)).toEqual(['.jx', '.dchk', '.dtr .dchk']);
     for (const z of [1, ...Object.values(ZOOM_VUE_SECTION)]) {
       for (const p of zones) expect(Object.keys(styleCibleTactile(p, z)).filter((k) => !/^margin(Top|Bottom)$/.test(k)), `${p.selecteur} · le dessin changerait`).toEqual([]);
     }

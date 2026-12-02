@@ -124,6 +124,8 @@ export const PRIMITIVES_TACTILES: readonly PrimitiveTactile[] = [
   { selecteur: '.pacts a', mode: 'agrandir', motif: 'geste « Itérer » d’une carte projet (Studios) · 30 × 30' },
   { selecteur: '.pacts button', mode: 'agrandir', motif: 'geste « Archiver » / « Restaurer » d’une carte projet (Studios) · 30 × 30' },
   { selecteur: '.pill', mode: 'agrandir', motif: 'pastille cliquable « Ouvrir la fiche », « Cibler Jarvis » (fiche projet) · 27 px' },
+  { selecteur: '.jx', mode: 'zone', hauteur: 24, motif: 'geste « Renommer » d’une conversation (Jarvis) · rond de 24 × 24 posé en absolu sur la ligne, dessin gardé' },
+  { selecteur: '.jact', mode: 'agrandir', motif: 'geste « Copier » sous une réponse de Jarvis (écran et tiroir) · 78 × 25' },
   { selecteur: '.xtabs button', mode: 'agrandir', motif: 'onglets « Toutes les pubs / Tendance / Suivies » (Pubs du moment) · 26 px' },
   { selecteur: '.xfc', mode: 'agrandir', motif: 'tri et filtres (Pubs du moment) · 29 à 31 px' },
   { selecteur: '.xi', mode: 'agrandir', motif: 'icône « Sauvegarder » d’une carte (Pubs du moment) · 32 × 32' },

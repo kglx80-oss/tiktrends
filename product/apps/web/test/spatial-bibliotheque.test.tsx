@@ -330,9 +330,17 @@ const propsJarvis = () => ({
   maintenant: T0,
 });
 
+/**
+ * La zone tactile de « Renommer » (`[data-zone-tactile]`, mode `zone` des cibles
+ * tactiles) · un enfant vide, sans style au bureau, que la coquille ne pose qu'au
+ * téléphone · le rond dessiné de la maquette ne change pas.
+ */
+const sansZoneTactile = (html: string) => html.replace(/<span data-zone-tactile="" aria-hidden="true"><\/span>/g, '');
+
 describe('Spatial · Jarvis reproduit la maquette', () => {
   it('structure identique au fragment (`button.jx` · RENOMMER, aucune action ne supprime une conversation)', () => {
-    const html = rendre(<Jarvis {...propsJarvis()} />);
+    const html = sansZoneTactile(rendre(<Jarvis {...propsJarvis()} />));
+    expect(rendre(<Jarvis {...propsJarvis()} />), 'la zone tactile de « Renommer » a disparu · 24 × 24 au téléphone').toContain('<span data-zone-tactile="" aria-hidden="true"></span></button>');
     // Vague 3 · le bouton `.jx` de la maquette porte le renommage réel (`renommerConversationAction`) ·
     // la suppression n'a pas d'action (seul le fil s'efface, dans la conversation ouverte).
     expect(html).toContain('aria-label="Renommer « Titre 0 »"');
@@ -342,7 +350,7 @@ describe('Spatial · Jarvis reproduit la maquette', () => {
   });
 
   it('la garde voit un écart · retirer une classe la fait tomber', () => {
-    const html = rendre(<Jarvis {...propsJarvis()} />).replace('class="jsearch"', 'class=""');
+    const html = sansZoneTactile(rendre(<Jarvis {...propsJarvis()} />)).replace('class="jsearch"', 'class=""');
     const reference = fragmentReference('jarvis').replace(/(<button type="button" class="jx"[^>]*><svg class="i s"><use href=")#i-x"/g, '$1#i-text"');
     expect(squelette(html)).not.toEqual(squelette(reference));
   });
