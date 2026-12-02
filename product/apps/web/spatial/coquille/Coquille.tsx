@@ -9,6 +9,7 @@ import { listerProjets } from '../../app/actions/studios/projets';
 import { SPRITE_SYMBOLES } from '../sprite';
 import { Ic, Lien, Touche, useTelephone } from '../communs';
 import { useCiblesTactiles } from './CiblesTactiles';
+import { useSousNavDefilante } from './SousNavDefilante';
 import { FournisseurSpatial, type CtxSpatial, type PanneauSpatial } from './contexte';
 import { BandeauNotification, VueNotifications, useNotifications } from './Notifications';
 import { FeuilleMarques, FeuilleModules, MenuProfil, Palette } from './Surcouches';
@@ -215,6 +216,9 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
   // section, dont dépend le zoom de la vue.
   const telephone = useTelephone();
   useCiblesTactiles(telephone);
+  // Au téléphone, la sous-navigation tient sur une rangée qui défile (la
+  // feuille la ferait passer à la ligne · `.seg{flex-wrap:wrap}`).
+  useSousNavDefilante(telephone);
   useEffect(() => { document.body.classList.toggle('rail-open', railOuvert); }, [railOuvert]);
   useEffect(() => { document.body.classList.toggle('jd-open', panneau === 'jarvis'); }, [panneau]);
   // Le fond flou de la maquette · l'image de la marque active, sinon rien.
