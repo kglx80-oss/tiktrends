@@ -228,10 +228,30 @@ export function FeuilleMarques({ marques, active, ajouter, onChoisir, signalLogo
   );
 }
 
-export function FeuilleModules({ modules }: { modules: EntreePalette[] }) {
+/** Le fond d'une entrée de la feuille et son survol (`.sheet a`, `.sheet a:hover` de la maquette). */
+const FOND_FEUILLE = 'var(--glass2)';
+const FOND_SURVOL_FEUILLE = '#ffffff26';
+
+/**
+ * « Tous les modules » (téléphone, bouton « Plus de modules » du rail). En tête,
+ * l'entrée de la feuille des marques · au téléphone, la feuille masque le
+ * sélecteur du rail (`.rail .logo{display:none}`) et c'était le SEUL chemin pour
+ * changer de marque ou en ajouter une. Un bouton (il ouvre une feuille, il ne
+ * navigue pas), dessiné comme les liens de la feuille (`.sheet a`, survol compris).
+ */
+export function FeuilleModules({ modules, marque }: { modules: EntreePalette[]; marque?: { nom: string | null; onOuvrir: () => void } }) {
   return (
     <>
       <strong>Tous les modules</strong>
+      {marque && (
+        <button type="button" data-ouvre-marques="" aria-haspopup="dialog" aria-controls="sheet" onClick={marque.onOuvrir}
+          onMouseEnter={(e) => { e.currentTarget.style.background = FOND_SURVOL_FEUILLE; }} onMouseLeave={(e) => { e.currentTarget.style.background = FOND_FEUILLE; }}
+          style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 18, background: FOND_FEUILLE, border: '1px solid var(--edge2)', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', width: '100%' }}>
+          {/* L'initiale de la marque active, comme le sélecteur du rail · distincte de l'icône de « Marque » (la fiche). */}
+          <span aria-hidden="true" data-initiale-marque="" style={{ width: 22, height: 22, flexShrink: 0, borderRadius: '50%', display: 'grid', placeContent: 'center', font: '700 11.5px/1 var(--sfd)', background: 'linear-gradient(135deg,#f43f73,#ff8a3d)', color: '#fff' }}>{(marque.nom ?? '?').slice(0, 1).toUpperCase()}</span>
+          <span style={{ display: 'grid', minWidth: 0 }}><span>Changer de marque</span>{marque.nom && <small className="faint" style={{ overflowWrap: 'anywhere' }}>{marque.nom}</small>}</span>
+        </button>
+      )}
       {modules.map((m) => <Lien key={m.cle} href={m.href}><Ic n={m.icone} />{m.titre}</Lien>)}
     </>
   );
