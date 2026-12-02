@@ -29,6 +29,8 @@ describe('Spatial · en-tête au téléphone (règles pures)', () => {
     expect([st.h1.gridRow, st.outils.gridRow], 'titre et outils sur la même ligne').toEqual(['1', '1']);
     expect(st.sous.gridColumn, 'le sous-titre prend toute la largeur').toBe('1 / -1');
     expect(st.titre.display).toBe('contents');
+    expect([st.h1.hyphens, st.h1.WebkitHyphens], 'un titre d’un seul long mot se coupe sans trait d’union').toEqual(['auto', 'auto']);
+    expect(st.h1.overflowWrap, 'filet · un mot hors dictionnaire déborderait sur les outils').toBe('break-word');
     expect(Object.keys(STYLE_EN_TETE_TELEPHONE.recherche), 'une taille fixe ignore le zoom de la vue · la cible vient de la coquille').not.toEqual(expect.arrayContaining(['width']));
     expect(STYLE_EN_TETE_TELEPHONE.recherche.display, 'la recherche reste masquée par la feuille').not.toBe('none');
   });

@@ -36,7 +36,7 @@ vi.mock('../app/actions/studios/projets', () => ({ listerProjets: vi.fn(async ()
 vi.mock('../app/actions/jarvis-chat', () => ({ chatThreadAction: vi.fn() }));
 
 const { Coquille } = await import('../spatial/coquille/Coquille');
-const { EnTete } = await import('../spatial/communs');
+const { EnTete, formatNombre } = await import('../spatial/communs');
 type Donnees = Parameters<typeof Coquille>[0]['donnees'];
 
 const CSS = readFileSync(join(__dirname, '..', 'spatial', 'spatial.css'), 'utf8');
@@ -69,10 +69,13 @@ const DONNEES: Donnees = {
 };
 
 let telephone = true;
+const ecouteurs = new Set<() => void>();
 window.matchMedia = ((q: string) => ({
   get matches() { return q === '(max-width: 760px)' && telephone; }, media: q,
-  addEventListener: () => {}, removeEventListener: () => {},
+  addEventListener: (_: string, f: () => void) => ecouteurs.add(f), removeEventListener: (_: string, f: () => void) => ecouteurs.delete(f),
 })) as unknown as typeof window.matchMedia;
+/** Rotation, fenêtre élargie · le format change sans recharger la page. */
+const basculer = (t: boolean) => act(() => { telephone = t; ecouteurs.forEach((f) => f()); });
 
 let racine: Root | null = null;
 let hote: HTMLElement;
@@ -118,6 +121,7 @@ describe('Spatial · en-tête au téléphone · le rendu', () => {
     expect([h1.style.gridColumn, outils.style.gridColumn]).toEqual(['1', '2']);
     expect([sous.style.gridRow, sous.style.gridColumn], 'le sous-titre ne passe pas dessous, sur toute la largeur').toEqual(['2', '1 / -1']);
     expect(h1.style.fontSize, 'le titre garde 32,5 px · il ne laisse pas de place aux outils').toBe(`${TITRE_EN_TETE_TELEPHONE_PX}px`);
+    expect(h1.getAttribute('style'), 'un titre d’un seul long mot (« Apprentissages ») se coupe au milieu sans trait d’union').toMatch(/(^|;)\s*hyphens:\s*auto/);
   });
 
   it('« Rechercher » est visible, nommé, rond de 44 px, et ouvre la palette', async () => {
@@ -154,7 +158,7 @@ describe('Spatial · en-tête au téléphone · le rendu', () => {
     const credit = q<HTMLAnchorElement>('#memenu #credit');
     expect(credit, 'les crédits ne sont plus atteignables au téléphone · ni en-tête, ni menu profil').not.toBeNull();
     expect(credit!.getAttribute('href')).toBe('/billing');
-    expect(credit!.textContent, 'la pastille du menu n’affiche pas le solde').toContain('2');
+    expect(credit!.textContent, 'la pastille du menu n’affiche pas le solde').toContain(formatNombre(2400));
     expect(credit!.style.minHeight, 'la pastille du menu n’est pas une cible de 44 px').toBe('44px');
   });
 
@@ -176,6 +180,21 @@ describe('Spatial · en-tête au téléphone · le rendu', () => {
     const entrees = [...document.querySelectorAll<HTMLElement>('#palres a')];
     expect(entrees.length, 'la palette n’a aucune entrée').toBeGreaterThan(0);
     for (const a of entrees) expect(a.style.minHeight, `entrée « ${a.textContent} » sous 44 px`).toBe('44px');
+  });
+});
+
+describe('Spatial · en-tête · passer du téléphone au bureau (rotation, fenêtre élargie)', () => {
+  it('« Rechercher » retrouve son libellé, sa touche et la largeur de la maquette · plus aucun style posé', async () => {
+    monter();
+    expect(q('#srch')!.style.minWidth, 'téléphone · la coquille pose la cible').toBe('44px');
+    await basculer(false);
+    const srch = q('#srch')!;
+    expect(srch.textContent, 'au bureau, « Rechercher » reste une icône seule').toContain('Rechercher');
+    expect(srch.querySelector('kbd'), 'au bureau, la touche ⌘K / Ctrl K n’est plus promise').not.toBeNull();
+    expect(srch.getAttribute('aria-label'), 'le nom posé au téléphone reste au bureau').toBeNull();
+    expect(srch.getAttribute('style') ?? '', 'un style du téléphone (rond, cible) reste au bureau · le `min-width:210px` de la maquette est masqué').toBe('');
+    for (const s of ['header.top', 'header.top > .ttl', 'header.top h1', 'header.top > .tools']) expect(q(s)!.getAttribute('style') ?? '', `${s} garde un style du téléphone`).toBe('');
+    expect([...document.querySelectorAll('header.top > .tools > [id]')].map((e) => e.id), 'les crédits ne reviennent pas dans l’en-tête').toEqual(['srch', 'bell', 'credit', 'me']);
   });
 });
 

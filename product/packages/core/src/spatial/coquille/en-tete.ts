@@ -33,6 +33,16 @@
  * | Jarvis (variante courte)      | 142 px | 91 px |
  * | tout écran · 1440             | 63 px  | 63 px |
  *
+ * Compromis assumé · un SAUT à l'hydratation. Le rendu serveur ne connaît pas
+ * l'écran · il sert l'en-tête du bureau (la parité avec la maquette), et le
+ * format téléphone n'est lu qu'au montage (`useTelephone`, `matchMedia`).
+ * Au premier affichage d'une page chargée à froid, l'en-tête passe donc de
+ * 121 à 70 px et le contenu remonte d'environ 51 px, une fois. C'est le même
+ * mécanisme, et le même compromis, que les cibles tactiles (`cibles-tactiles`,
+ * posées par la coquille au montage). Une navigation dans l'application ne
+ * saute pas (la coquille est déjà montée). L'éviter demanderait de connaître
+ * l'écran côté serveur (Client Hints) · hors de ce lot.
+ *
  * Le titre reprend la taille que la maquette lui donne au téléphone
  * (`@media (max-width:760px){… .top h1{font-size:25px} …}`) · une règle posée
  * PLUS LOIN dans la feuille (`.top h1{font-size:32.5px}`, sans media) la
@@ -76,7 +86,14 @@ export const TITRE_EN_TETE_TELEPHONE_PX = 25;
  *    restait dans la colonne étroite du titre (mesuré au banc à 390 · « Tour de
  *    contrôle · vue d'ensemble » sur deux lignes, 20 px de gagnés seulement) ;
  *  · `h1` · ligne 1, colonne 1, centré sur les outils, à la taille mobile de la
- *    maquette ; `sous` · ligne 2, toute la largeur ;
+ *    maquette. Un titre d'un seul long mot ne tient pas dans la colonne (≈ 146 px
+ *    à 360, ≈ 106 à 320 · « Apprentissages » fait 183 px à 25 px, « Hypothèses »
+ *    141, « Concurrents » 145, mesuré) · il se COUPE AVEC UN TRAIT D'UNION
+ *    (`hyphens:auto`, dictionnaire de la langue du document, `lang="fr"` ;
+ *    `-webkit-hyphens` pour Safari avant 17). `overflow-wrap:break-word` reste
+ *    en filet · un mot hors dictionnaire (nom de projet saisi) se coupe sans
+ *    trait plutôt que de déborder sur les outils ; `sous` · ligne 2, toute la
+ *    largeur ;
  *  · `outils` · ligne 1, colonne 2, écart serré ;
  *  · `recherche` · le bouton de la maquette (`.search`, couleurs des deux
  *    thèmes comprises) réduit à son icône, un rond · l'icône prend l'encre
@@ -89,7 +106,7 @@ export const TITRE_EN_TETE_TELEPHONE_PX = 25;
 export const STYLE_EN_TETE_TELEPHONE = {
   entete: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: '10px', rowGap: '6px', alignItems: 'center' },
   titre: { display: 'contents' },
-  h1: { gridColumn: '1', gridRow: '1', fontSize: `${TITRE_EN_TETE_TELEPHONE_PX}px`, overflowWrap: 'break-word' },
+  h1: { gridColumn: '1', gridRow: '1', fontSize: `${TITRE_EN_TETE_TELEPHONE_PX}px`, hyphens: 'auto', WebkitHyphens: 'auto', overflowWrap: 'break-word' },
   sous: { gridColumn: '1 / -1', gridRow: '2' },
   outils: { gridColumn: '2', gridRow: '1', gap: '6px' },
   recherche: {
