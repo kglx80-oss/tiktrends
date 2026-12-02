@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   presentationNotif, FILTRES_NOTIF, TYPES_NOTIF_CONNUS, notifDansFiltre, nonLuesParFiltre, grouperNotifs, quandNotif, libelleNonLues,
-  groupesPalette, entreesTheme, filtrerPalette, selectionVoisine, modulesMobiles, destinationExiste, typeEntreePalette,
+  groupesPalette, entreesTheme, filtrerPalette, selectionVoisine, modulesMobiles, destinationExiste, typeEntreePalette, entreesRail, entreesRailEspace, pastilleAImporter,
   sousTitreTiroirJarvis, suggestionsTiroirJarvis, brouillonAvecSuggestion, texteTourJarvis,
   etapesParcours, progressionParcours, libelleEtapeParcours, reponsesParcours, basculerObjectif, texteBienvenueParcours,
   boutonPrincipalParcours, marqueSaisieValide, lignesOffreParcours, PROFILS_PARCOURS, OBJECTIFS_PARCOURS,
@@ -134,6 +134,25 @@ describe('Spatial · coquille · palette ⌘K', () => {
   it('« Tous les modules » reprend la liste de la maquette, selon l’accès', () => {
     expect(modulesMobiles({ ouverts: TOUT, marque: { id: 'b1' } }).map((e) => e.titre)).toEqual(['Veille & formats', 'Bibliothèque', 'Marque', 'Réglages']);
     expect(modulesMobiles({ ouverts: new Set(['/assets']), marque: { id: 'b1' } }).map((e) => e.cle)).toEqual(['bibliotheque']);
+  });
+
+  it('« Tous les modules » porte chaque entrée que la barre du téléphone retire · et le compteur que le rail lui pose', () => {
+    const marque = { id: 'b1', nom: 'Neva' };
+    const compteur = { classe: 'rbadge' as const, valeur: '4', libelle: '4 étapes à compléter' };
+    const rail = [...entreesRail({ ouverts: TOUT, marque }), ...entreesRailEspace({ ouverts: TOUT, marque })]
+      .map((e) => (e.cle === 'marque' ? { ...e, pastille: compteur } : e));
+    const aImporter = pastilleAImporter({ n: 2, lots: [{ id: 'l1', numero: 3 }, { id: 'l2', numero: 4 }] })!;
+    const feuille = modulesMobiles({ ouverts: TOUT, marque, rail, aImporter });
+    // Chaque entrée `plusSeulement` À DESTINATION (MCP est « bientôt », sans lien) a son module · rien ne disparaît au téléphone.
+    const retirees = rail.filter((e) => e.plusSeulement && e.href);
+    expect(retirees.map((e) => e.cle)).toEqual(['veille', 'bibliotheque', 'marque', 'reglages']);
+    expect(feuille.map((m) => m.titre), 'une entrée retirée de la barre du téléphone n’est plus nulle part').toEqual(['À importer', 'Veille & formats', 'Bibliothèque', 'Marque', 'Réglages']);
+    // Ce que le rail SIGNALE suit l'entrée.
+    expect(feuille.find((m) => m.cle === 'marque')?.pastille, 'le compteur de Marque disparaît au téléphone').toEqual({ valeur: '4', libelle: '4 étapes à compléter' });
+    expect(feuille[0], 'les lots à importer disparaissent au téléphone').toEqual({ cle: 'importer', href: aImporter.href, icone: 'down', titre: 'À importer', pastille: { valeur: '2', libelle: '2 lots attendent leurs mesures' } });
+    expect(feuille.filter((m) => m.pastille).map((m) => m.cle), 'un compteur posé sur une entrée sans signal').toEqual(['importer', 'marque']);
+    // Sans signal · la liste de la maquette, telle quelle.
+    expect(modulesMobiles({ ouverts: TOUT, marque, rail: entreesRail({ ouverts: TOUT, marque }), aImporter: null }).every((m) => !m.pastille)).toBe(true);
   });
 });
 
