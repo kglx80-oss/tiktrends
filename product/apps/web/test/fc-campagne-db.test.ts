@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { mkdtempSync, readdirSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { dossiersTemporaires } from './helpers/dossiers-temporaires';
 
 /**
  * Lot F-C · campagne SIMULÉE de bout en bout sur une VRAIE base (pglite +
@@ -29,7 +29,8 @@ const VISION = ['F01', 'F02', 'F07', 'F12', 'F13', 'F15'];
 // Lot F-D : la vision est routée (pièces natives) · les 24 cas s'exécutent.
 const EXECUTABLES = IDS_CAS;
 const AVEC_REVUE = ['F01', 'F02', 'F05', 'F14', 'F15', 'F18', 'F20', 'F23'];
-const racine = mkdtempSync(join(tmpdir(), 'fc-campagne-'));
+// Supprimé en fin de fichier (`dossiers-temporaires.ts`) · il restait dans /tmp à chaque exécution.
+const racine = dossiersTemporaires('fc-campagne-')();
 let r: Awaited<ReturnType<typeof lancerCampagneSimulee>>;
 let evaluationAvant: unknown;
 
