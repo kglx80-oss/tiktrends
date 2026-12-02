@@ -36,10 +36,14 @@
  * Les recettes du pack n'ont ni typographie ni disposition, et leur invariant
  * dit « Texte sur calques séparés » : elles ne partent qu'en calques et en
  * image clé. Leur copie ici est gardée égale au pack embarqué par un test du
- * serveur (`apps/web/test/styles-catalogue-pack.test.ts`).
+ * serveur (`apps/web/test/styles-catalogue-pack.test.ts`). NB : la matière
+ * (`material`, le cœur de ces recettes) devient la ligne `Finish:` · elle est
+ * sous-pondérée dans le bloc, à revoir avec le gabarit (sans changer ici le
+ * texte des prompts).
  *
  * Le texte d'un style est une consigne INTERNE · il reste côté serveur, jamais
- * montré au client (même règle que `VIDE_PROMPTS_SPATIAL`).
+ * montré au client (même règle que `VIDE_PROMPTS_SPATIAL`). Ce module n'est
+ * donc PAS exporté par le baril `@tiktrends/core` (voir `styles/index.ts`).
  */
 
 import { AD_DIRECTIONS } from '../../ad-directions';
@@ -69,8 +73,20 @@ export interface StyleCreatif {
   modes: readonly ModeStyle[];
 }
 
-/** Version des directions artistiques · elles n'en portaient pas, la première est posée ici. */
-export const VERSION_DIRECTIONS = '1.0.0';
+/**
+ * Version de chaque direction artistique · elles n'en portaient pas, la
+ * première est posée ici. Toute retouche d'un texte d'`AD_DIRECTIONS` doit
+ * monter la version de SA direction : la table des empreintes consignées
+ * (`test/styles-catalogue.test.ts`) refuse un texte changé à version égale.
+ */
+export const VERSIONS_DIRECTIONS: Readonly<Record<string, string>> = Object.fromEntries(AD_DIRECTIONS.map((d) => [d.key, '1.0.0']));
+
+/**
+ * Le gabarit du bloc (libellés, ordre, séparateur) · versionné, et couvert par
+ * l'empreinte (qui porte les blocs rendus) : retoucher le gabarit change
+ * l'empreinte de tous les styles.
+ */
+export const FORMAT_BLOC_STYLE = 'bloc_style/1' as const;
 
 const MODES_DIRECTION: readonly ModeStyle[] = ['entiere', 'calques', 'image_cle'];
 const MODES_RECETTE: readonly ModeStyle[] = ['calques', 'image_cle'];
@@ -79,21 +95,29 @@ const MODES_RECETTE: readonly ModeStyle[] = ['calques', 'image_cle'];
  * Les 8 recettes du pack (`docs/studios-v2/02-PROMPTS.json`, `styleRecipes`) ·
  * id, version, titre et les trois descriptions, recopiés tels quels.
  */
-export const RECETTES_STYLE_PACK: ReadonlyArray<{ id: string; version: string; title: string; material: string; lighting: string; composition: string }> = [
-  { id: 'photo_clean', version: '1.0.0', title: 'Photographie produit épurée', material: 'Photographie réaliste', lighting: 'lumière studio diffuse', composition: 'fond sobre, ombre de contact douce' },
-  { id: 'clay_playful', version: '1.0.0', title: 'Décor modelé ludique', material: 'pâte modelée mate, volumes légèrement irréguliers', lighting: 'lumière douce et ombres courtes', composition: 'décor simple aux formes arrondies' },
-  { id: 'paper_layers', version: '1.0.0', title: 'Papier découpé', material: 'papier mat, superpositions et bords découpés', lighting: 'ombres légères entre couches', composition: 'plans graphiques séparés, peu de textures' },
-  { id: 'three_d_soft', version: '1.0.0', title: 'Animation 3D douce', material: 'volumes 3D stylisés et matériaux lisibles', lighting: 'éclairage doux avec profondeur', composition: 'silhouettes claires et arrière-plan non chargé' },
-  { id: 'editorial_flat', version: '1.0.0', title: 'Illustration éditoriale', material: 'aplats et traits réguliers', lighting: 'contrastes maîtrisés', composition: 'composition hiérarchisée et espace négatif' },
-  { id: 'retro_cartoon', version: '1.0.0', title: 'Dessin animé rétro', material: 'traits affirmés et couleurs limitées', lighting: 'ombres simplifiées', composition: 'formes expressives sans reprendre personnage connu' },
-  { id: 'ugc_natural', version: '1.0.0', title: 'Mise en scène naturelle', material: 'photographie quotidienne crédible', lighting: 'lumière ambiante plausible', composition: 'cadrage simple, pas de faux témoignage' },
-  { id: 'technical_demo', version: '1.0.0', title: 'Démonstration produit', material: 'réalisme lisible et repères graphiques', lighting: 'éclairage révélant détails réels', composition: 'un usage validé, composants visibles' },
+export interface RecetteStylePack {
+  id: string; version: string; title: string; material: string; lighting: string; composition: string;
+  scope: string; invariants: readonly string[]; forbiddenTransfers: readonly string[];
+}
+const INVARIANTS_PACK = ['Produit original et composants conservés', 'Logo non réinterprété', 'Texte sur calques séparés'] as const;
+const INTERDITS_PACK = ['personnage de référence', 'produit concurrent', 'marque tierce', 'allégation non sourcée'] as const;
+const PACK = { scope: 'background', invariants: INVARIANTS_PACK, forbiddenTransfers: INTERDITS_PACK } as const;
+
+export const RECETTES_STYLE_PACK: readonly RecetteStylePack[] = [
+  { id: 'photo_clean', version: '1.0.0', title: 'Photographie produit épurée', material: 'Photographie réaliste', lighting: 'lumière studio diffuse', composition: 'fond sobre, ombre de contact douce', ...PACK },
+  { id: 'clay_playful', version: '1.0.0', title: 'Décor modelé ludique', material: 'pâte modelée mate, volumes légèrement irréguliers', lighting: 'lumière douce et ombres courtes', composition: 'décor simple aux formes arrondies', ...PACK },
+  { id: 'paper_layers', version: '1.0.0', title: 'Papier découpé', material: 'papier mat, superpositions et bords découpés', lighting: 'ombres légères entre couches', composition: 'plans graphiques séparés, peu de textures', ...PACK },
+  { id: 'three_d_soft', version: '1.0.0', title: 'Animation 3D douce', material: 'volumes 3D stylisés et matériaux lisibles', lighting: 'éclairage doux avec profondeur', composition: 'silhouettes claires et arrière-plan non chargé', ...PACK },
+  { id: 'editorial_flat', version: '1.0.0', title: 'Illustration éditoriale', material: 'aplats et traits réguliers', lighting: 'contrastes maîtrisés', composition: 'composition hiérarchisée et espace négatif', ...PACK },
+  { id: 'retro_cartoon', version: '1.0.0', title: 'Dessin animé rétro', material: 'traits affirmés et couleurs limitées', lighting: 'ombres simplifiées', composition: 'formes expressives sans reprendre personnage connu', ...PACK },
+  { id: 'ugc_natural', version: '1.0.0', title: 'Mise en scène naturelle', material: 'photographie quotidienne crédible', lighting: 'lumière ambiante plausible', composition: 'cadrage simple, pas de faux témoignage', ...PACK },
+  { id: 'technical_demo', version: '1.0.0', title: 'Démonstration produit', material: 'réalisme lisible et repères graphiques', lighting: 'éclairage révélant détails réels', composition: 'un usage validé, composants visibles', ...PACK },
 ];
 
 /** Le catalogue · les 14 directions (clés conservées), puis les 8 recettes du pack. */
 export const CATALOGUE_STYLES: readonly StyleCreatif[] = [
   ...AD_DIRECTIONS.map((d): StyleCreatif => ({
-    id: d.key, version: VERSION_DIRECTIONS, libelle: d.label, origine: 'direction',
+    id: d.key, version: VERSIONS_DIRECTIONS[d.key]!, libelle: d.label, origine: 'direction',
     fragments: { scene: d.scene, lumiere: d.lumiere, finition: d.finition, typo: d.typo, disposition: d.disposition },
     modes: MODES_DIRECTION,
   })),
@@ -110,12 +134,20 @@ export function styleParId(id: string | null | undefined): StyleCreatif | null {
   return typeof id === 'string' ? PAR_ID.get(id) ?? null : null;
 }
 
-/** Empreinte DÉTERMINISTE de ce qu'un style envoie · id, version, fragments, modes (le libellé n'entre pas dans le prompt). */
+/**
+ * Empreinte DÉTERMINISTE de ce qu'un style envoie · id, version, modes,
+ * fragments, et le TEXTE RÉELLEMENT ENVOYÉ dans chaque mode admis (`blocStyle`,
+ * gabarit `FORMAT_BLOC_STYLE` compris). Retoucher un fragment, le gabarit
+ * (libellés, ordre, séparateur) ou les modes change l'empreinte · le worker ne
+ * peut pas valider un prompt différent du devis sous la même empreinte. Le
+ * libellé n'entre pas dans le prompt, il n'y entre pas.
+ */
 export function empreinteStyle(s: StyleCreatif): string {
   const f = s.fragments;
   return empreinteContenu({
-    id: s.id, version: s.version, modes: [...s.modes],
+    format: FORMAT_BLOC_STYLE, id: s.id, version: s.version, modes: [...s.modes],
     fragments: { scene: f.scene, lumiere: f.lumiere, finition: f.finition, typo: f.typo ?? null, disposition: f.disposition ?? null },
+    blocs: s.modes.map((m) => [m, blocStyle(s, m)]),
   });
 }
 
