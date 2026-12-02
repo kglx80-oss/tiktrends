@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin } from '../src';
+import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin, panneauTelephone } from '../src';
 
 /**
  * Évalue une valeur CSS de `couches-basses` à une largeur d'écran donnée · le
@@ -95,6 +95,28 @@ describe('Spatial · couches basses de la coquille (rail, orbe, barre d’action
     for (const vh of [548, 664, 740]) {
       const haut = vh - C.sheetBas - Math.min(10_000, vh - Number(m![1]));
       expect(haut, `à ${vh} px de haut, la feuille déborde par le haut`).toBeGreaterThanOrEqual(C.sheetMargeHaut);
+    }
+  });
+
+  it('au téléphone, la cloche et le profil sont centrés · même marge à gauche et à droite, de 320 à 454 px', () => {
+    const p = panneauTelephone();
+    for (const vw of [320, 360, 390, 430, 454]) {
+      const droite = resoudre(p.right, vw);
+      // `.notif{width:min(430px,calc(100vw - 24px))}` · la largeur de la feuille, inchangée.
+      const gauche = vw - droite - Math.min(430, vw - C.panneauRetraitLargeur);
+      expect([vw, gauche], `à ${vw} px, le panneau est décalé · ${gauche} px à gauche, ${droite} à droite`).toEqual([vw, droite]);
+    }
+    expect(resoudre(p.right, 390), 'la marge du panneau n’est plus celle de l’application au téléphone').toBe(C.appMargeTelephone);
+  });
+
+  it('au téléphone, la cloche et le profil s’arrêtent au-dessus du rail, d’un écart · même sur un iPhone SE', () => {
+    const m = /^calc\(100svh - (\d+)px - env\(safe-area-inset-top, 0px\) - env\(safe-area-inset-bottom, 0px\)\)$/.exec(panneauTelephone().maxHeight);
+    expect(m, `hauteur maximale inattendue · ${panneauTelephone().maxHeight}`).not.toBeNull();
+    for (const vh of [548, 664, 740]) {
+      const bas = C.panneauHaut + (vh - Number(m![1]));
+      const hautRail = vh - C.railBas - C.railHauteur;
+      expect(bas, `à ${vh} px de haut, le panneau descend sous le rail (bas ${bas}, rail ${hautRail})`).toBeLessThanOrEqual(hautRail - C.ecart);
+      expect(bas - C.panneauHaut, `à ${vh} px de haut, le panneau n’a plus la place d’une notification`).toBeGreaterThanOrEqual(300);
     }
   });
 

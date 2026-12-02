@@ -66,6 +66,10 @@ export const COUCHES_BASSES = {
   sheetBas: 206,
   /** La marge laissée au-dessus de la feuille, sous le haut de l'écran. */
   sheetMargeHaut: 16,
+  /** `.notif{top:calc(86px + safe)}` · les panneaux de l'en-tête (cloche, profil) partent de là. */
+  panneauHaut: 86,
+  /** `.notif{width:min(430px,calc(100vw - 24px))}` · ce que la largeur retire à l'écran, deux marges égales supposées. */
+  panneauRetraitLargeur: 24,
   /** L'écart entre deux couches empilées, et entre le contenu et la couche la plus haute. */
   ecart: 10,
 } as const;
@@ -135,6 +139,30 @@ export function hauteurFilTelephone(haut: number, plancher = 300): { height: str
  */
 export function feuilleTelephone(): { maxHeight: string; overflowY: 'auto' } {
   return { maxHeight: `calc(100svh - ${C.sheetBas + C.sheetMargeHaut}px - ${SURE_BAS})`, overflowY: 'auto' };
+}
+
+/**
+ * Les panneaux de l'en-tête au téléphone (`.notif` · la cloche `#notif`, le
+ * profil `#memenu`) · la maquette les pose à 86 px du haut avec
+ * `right:max(20px,…)`, `width:min(430px,calc(100vw - 24px))` et
+ * `max-height:calc(100vh - 110px)`. Mesuré au banc (main a6e8372b, Playwright) ·
+ *
+ *  | écran     | cloche · gauche / droite | bas du panneau / haut du rail |
+ *  | --------- | ------------------------ | ----------------------------- |
+ *  | 390 × 664 | 4 / 20 px                | 640 / 584 · 56 px dessous     |
+ *  | 360 × 740 | 4 / 20 px                | 716 / 660 · 56 px dessous     |
+ *
+ * Le panneau (z-index 36) couvrait la barre de navigation (z-index 5). Mêmes
+ * bornes que la feuille (`feuilleTelephone` · `100svh`, zone sûre) · le bas
+ * s'arrête au-dessus du rail d'un écart (`DEGAGEMENT_RAIL_TELEPHONE`), et la
+ * marge droite est celle que la largeur suppose (24 px retirés · 12 de chaque
+ * côté, la marge de l'application au téléphone) · le panneau est centré.
+ */
+export function panneauTelephone(): { right: string; maxHeight: string } {
+  return {
+    right: `max(${C.panneauRetraitLargeur / 2}px, ${SURE_DROITE})`,
+    maxHeight: `calc(100svh - ${C.panneauHaut + DEGAGEMENT_RAIL_TELEPHONE}px - env(safe-area-inset-top, 0px) - ${SURE_BAS})`,
+  };
 }
 
 /**
