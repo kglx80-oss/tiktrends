@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import type { LigneExploitation, PreferenceTheme } from '@tiktrends/core';
+import { STYLE_TEXTE_CARTE_MARQUE, type LigneExploitation, type PreferenceTheme } from '@tiktrends/core';
 import { SectionApparence } from './Apparence';
+import { GrilleMarques } from '../marque/liste-client';
 import { EnTete, Ic, Lien, SousNav, Vue } from '../../communs';
 import { CarteNavigable, RenommerEspace, StockageEspace, type ActionsStockage } from './interactifs';
 
@@ -132,14 +133,14 @@ export function Espace(p: PropsEspace) {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} />
           </div>
           <div style={{ height: 8, borderRadius: 8, background: '#ffffff14', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: '20%', background: 'linear-gradient(90deg,var(--acc),var(--acc2))', borderRadius: 8 }} /></div>
-          <div className="brands">
+          <GrilleMarques carte="espace">
             {p.marques.map((b) => (
-              <CarteNavigable key={b.id} href={`/brands/${b.id}`}><span className="blogo" style={b.fond ? { background: b.fond } : undefined}>{b.initiale}</span><strong>{b.nom}</strong><span className="faint">{b.detail}</span></CarteNavigable>
+              <CarteNavigable key={b.id} href={`/brands/${b.id}`}><span className="blogo" style={b.fond ? { background: b.fond } : undefined}>{b.initiale}</span><strong style={STYLE_TEXTE_CARTE_MARQUE}>{b.nom}</strong><span className="faint" style={STYLE_TEXTE_CARTE_MARQUE}>{b.detail}</span></CarteNavigable>
             ))}
             {p.ajouter && (
               <CarteNavigable href={p.ajouter} role="button" style={{ borderStyle: 'dashed', cursor: 'pointer' }}><span className="blogo" style={{ background: '#ffffff1f', color: '#fff' }}><Ic n="plus" s={false} /></span><strong>Ajouter</strong><span className="faint">Nouvelle fiche marque</span></CarteNavigable>
             )}
-          </div>
+          </GrilleMarques>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,120px),1fr))', gap: 8 }}>{p.formules.map(boiteFormule)}</div>
         </section>
         <section className="tile">
