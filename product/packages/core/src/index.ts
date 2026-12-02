@@ -168,6 +168,7 @@ export * from './studios/image';
 export * from './studios/identites';
 export * from './studios/video';
 export * from './studios/export';
+export * from './studios/styles';
 export * from './depense-prudente';
 export * from './studios/ux/projet-etats';
 export * from './studios/ux/projet-focus';
