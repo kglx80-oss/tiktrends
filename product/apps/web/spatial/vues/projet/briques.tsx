@@ -38,10 +38,12 @@ export function Noeud({ n, geste }: { n: NoeudSpatial; geste?: ReactNode }) {
         <div key={b.libelle} className={`rbar ${b.gagnant ? 'w' : ''}`}><span>{b.libelle}</span><i><b style={{ width: `${b.part}%` }} /></i><span>{b.valeur}</span></div>
       ))}
       {n.pied && <span>{n.pied}</span>}
-      {n.pastille && <span className={`pill ${n.pastille.classe}`} style={{ justifySelf: 'start' }}>{n.pastille.libelle}</span>}
+      {/* Une pastille du nœud passe à la ligne (`white-space:normal`, comme la maquette le fait déjà dans `.itc`) · sinon la
+          plus longue (« Ouvrir le projet source », 179 px) fixe à elle seule la largeur minimale d'un couloir (`mise-en-page.ts`). */}
+      {n.pastille && <span className={`pill ${n.pastille.classe}`} style={{ justifySelf: 'start', whiteSpace: 'normal' }}>{n.pastille.libelle}</span>}
       {n.lien && (n.lien.forme === 'bouton'
         ? <Lien className="btn pri sm" href={n.lien.href}>{n.lien.libelle}</Lien>
-        : <Lien className="pill c" style={{ justifySelf: 'start' }} href={n.lien.href}>{n.lien.libelle}</Lien>)}
+        : <Lien className="pill c" style={{ justifySelf: 'start', whiteSpace: 'normal' }} href={n.lien.href}>{n.lien.libelle}</Lien>)}
       {geste}
     </div>
   );

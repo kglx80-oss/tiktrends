@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
-import { VIDE_COULOIR, elementsCouloir, rechercheDisposition, repliPossible, replierPerdants, type CibleJarvisNoeud, type ModeDispositionProjet, type NoeudSpatial } from '@tiktrends/core';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { COULOIR_MIN, NOEUD_MIN_PILE, VIDE_COULOIR, dispositionCouloirs, elementsCouloir, largeurFrise, placementPanneauJarvis, rechercheDisposition, repliPossible, replierPerdants, type CibleJarvisNoeud, type ModeDispositionProjet, type NoeudSpatial, type PlacementPanneau } from '@tiktrends/core';
 import { EnTete, Ic, Lien, Vue } from '../../communs';
 import { Noeud } from './briques';
 import { useNaviguer } from './naviguer';
@@ -49,6 +49,56 @@ const ANCRES: Record<string, OngletProjet> = { '#brief': 'brief', '#propositions
 /** Lot 10 · quatrième onglet, HORS maquette · offert seulement quand la page a lu l'activité (`p.activite`). */
 const ONGLET_ACTIVITE = { cle: 'activite' as const, libelle: 'Activité' };
 
+/** La largeur de la boîte de contenu (sans les marges intérieures), lue tout de suite · 0 si l'élément n'est pas mis en page. */
+function largeurContenu(el: HTMLElement): number {
+  const cs = getComputedStyle(el);
+  return Math.round(el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+}
+
+/**
+ * La largeur de contenu d'un élément VIVANT, suivie aux redimensionnements ·
+ * `null` tant qu'elle n'est pas mesurée (rendu serveur). L'élément n'existe
+ * que sur l'onglet Canvas · la ref de rappel le suit quand il naît, meurt
+ * (Brief, Activité) et renaît · l'observateur est rebranché sur l'élément du
+ * moment, jamais laissé sur un élément détaché. Lue au montage avant que le
+ * navigateur ne peigne (`useLayoutEffect`) · pas de saut en navigation
+ * client ; `relire` la fait relire quand la mise en page autour change.
+ * Une largeur nulle (élément détaché ou caché) n'est jamais retenue.
+ */
+function useLargeurContenu(relire?: unknown) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [largeur, setLargeur] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const lue = largeurContenu(el);
+    if (lue > 0) setLargeur(lue);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entrees) => { const w = entrees[0]?.contentRect.width; if (typeof w === 'number' && w > 0) setLargeur(Math.round(w)); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el, relire]);
+  return [setEl, largeur] as const;
+}
+
+/**
+ * La mise en page des couloirs (`mise-en-page.ts`, noyau) · en FRISE, les
+ * couloirs se partagent la largeur sans descendre sous `COULOIR_MIN` ; en
+ * PILE, un couloir par rangée, ses nœuds en grille. En pile, la flèche de la
+ * maquette (`.lane::after`, posée à droite du couloir) est rognée par le
+ * couloir lui-même · elle sortirait du plateau et le ferait défiler de côté.
+ */
+function stylesCouloirs(disposition: 'frise' | 'pile', n: number) {
+  const grille = `repeat(auto-fill, minmax(min(100%, ${NOEUD_MIN_PILE}px), 1fr))`;
+  return disposition === 'frise'
+    ? { lanes: { gridTemplateColumns: `repeat(${n}, minmax(${COULOIR_MIN}px, 1fr))`, minWidth: largeurFrise(n) } satisfies CSSProperties, lane: undefined, pleine: undefined, groupe: undefined }
+    : {
+      lanes: { gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, gap: 24 } satisfies CSSProperties,
+      lane: { gridTemplateColumns: grille, overflowX: 'clip', paddingInline: 6 } satisfies CSSProperties,
+      pleine: { gridColumn: '1 / -1' } satisfies CSSProperties,
+      groupe: { gridColumn: '1 / -1', gridTemplateColumns: grille } satisfies CSSProperties,
+    };
+}
+
 export function Projet(p: PropsProjet) {
   const [onglet, setOnglet] = useState<OngletProjet>(p.ongletInitial ?? 'canvas');
   const [replie, setReplie] = useState(false);
@@ -78,6 +128,17 @@ export function Projet(p: PropsProjet) {
   const id = useId();
   const raisons = { generer: `${id}-generer`, replier: `${id}-replier`, libre: `${id}-libre` };
   const couloirs = useMemo(() => replierPerdants(p.couloirs, replie && repli.possible), [p.couloirs, replie, repli.possible]);
+  const nCouloirs = couloirs.length;
+  // `.ws` mesurée décide du panneau (dessous seulement s'il rend la frise possible) ; le plateau mesuré, de la frise ou de la pile.
+  // Disposition libre · aucun couloir à rendre possible, le panneau reste à côté. Sinon, le placement affiché tient lieu
+  // d'hystérésis (`MARGE_DEFILEMENT`) · la barre de défilement que le panneau fait paraître ne le fait pas remonter.
+  const [refWs, largeurWs] = useLargeurContenu();
+  const panneauAffiche = useRef<PlacementPanneau>('cote');
+  const panneau: PlacementPanneau = disposition === 'libre' && libreOk ? 'cote' : placementPanneauJarvis(largeurWs, nCouloirs, panneauAffiche.current);
+  useLayoutEffect(() => { panneauAffiche.current = panneau; }, [panneau]);
+  const [refPlateau, interieur] = useLargeurContenu(panneau);
+  const dispositionLue = dispositionCouloirs(interieur, nCouloirs);
+  const mise = stylesCouloirs(dispositionLue, nCouloirs);
   const noeud = (n: NoeudSpatial) => (
     <Noeud key={n.id} n={n} geste={n.cible && (
       // Un « Cibler Jarvis » par nœud · le nom dit LEQUEL (il commence par le mot affiché).
@@ -102,8 +163,10 @@ export function Projet(p: PropsProjet) {
       </div>
 
       {onglet === 'canvas' && (
-        <div className="ws">
-          <div className="board">
+        // Le panneau Jarvis passe sous le plateau seulement quand cela rend la frise possible (`placementPanneauJarvis`, noyau) ·
+        // à côté sinon, la feuille de la maquette décide (`.ws` en grille, panneau dessous sous 1100 px de fenêtre).
+        <div className="ws" ref={refWs} data-panneau-jarvis={panneau} style={panneau === 'dessous' ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
+          <div className="board" ref={refPlateau} data-disposition-couloirs={dispositionLue}>
             <div className="btool">
               {/* Une puce fermée reste FOCALISABLE (`aria-disabled`, atténuée par la feuille, clic ignoré) et dit pourquoi
                   en toutes lettres sous la barre (`aria-describedby`) · le `title` ne se lit ni au doigt ni au clavier. */}
@@ -128,16 +191,16 @@ export function Projet(p: PropsProjet) {
             {disposition === 'couloirs' && !repli.possible && repli.raison && <p className="faint" id={raisons.replier} data-raison-ferme="replier" style={{ fontSize: '11.5px', margin: '0 0 10px' }}>{repli.raison}</p>}
             {p.libre && !p.libre.ok && <p className="faint" id={raisons.libre} data-libre-raison="" style={{ fontSize: '11.5px', margin: '0 0 10px' }}>{p.libre.raison}</p>}
             {disposition === 'libre' && libreOk ? <CanvasLibre c={libreOk} cibler={cibler} /> : (
-            <div className="lanes">
+            <div className="lanes" style={mise.lanes}>
               {couloirs.map((c) => (
-                <div className="lane" key={c.cle}>
-                  <span className="lh">{c.titre}</span>
+                <div className="lane" key={c.cle} style={mise.lane}>
+                  <span className="lh" style={mise.pleine}>{c.titre}</span>
                   {/* Lot 11 · un groupe de lot (calculé, jamais saisi) est un CADRE autour de ses membres · hors maquette, seul écart du couloir. */}
                   {elementsCouloir(c).map((e) => (e.type === 'noeud' ? noeud(e.noeud) : (
                     <div key={e.groupe.id} data-groupe-lot={e.groupe.id} data-nature={e.groupe.nature} role="group" aria-label={`${e.groupe.titre} · ${e.noeuds.length} nœud${e.noeuds.length > 1 ? 's' : ''}`}
-                      style={{ display: 'grid', gap: '10px', padding: '8px', borderRadius: '22px', border: '1px dashed var(--edge)', background: 'var(--glass2)' }}>
+                      style={{ display: 'grid', gap: '10px', padding: '8px', borderRadius: '22px', border: '1px dashed var(--edge)', background: 'var(--glass2)', ...mise.groupe }}>
                       {e.groupe.nature === 'test' && (
-                        <div data-groupe-entete="" style={{ display: 'grid', gap: '4px', padding: '2px 4px', fontSize: '11.5px', color: 'var(--fg2)' }}>
+                        <div data-groupe-entete="" style={{ display: 'grid', gap: '4px', padding: '2px 4px', fontSize: '11.5px', color: 'var(--fg2)', ...mise.pleine }}>
                           <span style={{ font: '700 10px/1 var(--sf)', letterSpacing: '.1em', color: 'var(--fg3)' }}>{e.groupe.etiquette}</span>
                           <strong style={{ font: '600 13px/1.25 var(--sfd)', color: 'var(--fg)' }}>{e.groupe.titre}</strong>
                           {e.groupe.texte}
@@ -147,7 +210,7 @@ export function Projet(p: PropsProjet) {
                       {e.noeuds.map(noeud)}
                     </div>
                   )))}
-                  {c.noeuds.length === 0 && <span className="faint" style={{ fontSize: '11.5px' }} data-vide-couloir={c.cle}>{c.cle === 'iteration' && p.iterationVide ? p.iterationVide : VIDE_COULOIR[c.cle]}</span>}
+                  {c.noeuds.length === 0 && <span className="faint" style={{ fontSize: '11.5px', ...mise.pleine }} data-vide-couloir={c.cle}>{c.cle === 'iteration' && p.iterationVide ? p.iterationVide : VIDE_COULOIR[c.cle]}</span>}
                 </div>
               ))}
             </div>
