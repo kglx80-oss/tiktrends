@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { ATTRIBUT_PREFERENCE_THEME, COULEUR_BARRE_SPATIALE, PREFERENCES_THEME, filtrerPalette, selectionVoisine, typeEntreePalette, type EntreePalette, type GroupePalette, type PreferenceTheme, type SignalLogoAReimporter } from '@tiktrends/core';
+import { ATTRIBUT_PREFERENCE_THEME, COULEUR_BARRE_SPATIALE, PREFERENCES_THEME, creditsDansMenuProfil, filtrerPalette, indicationPalette, selectionVoisine, typeEntreePalette, type EntreePalette, type GroupePalette, type PreferenceTheme, type SignalLogoAReimporter } from '@tiktrends/core';
 import { appliquerTheme, preferenceCourante } from '../../lib/theme-preference';
 import { Ic, Lien } from '../communs/base';
+import { PastilleCredits, useTelephone } from '../communs/client';
 
 /**
  * Les surcouches simples de la coquille, au DOM de la maquette :
@@ -32,9 +33,12 @@ export interface MenuProfilProps {
  * simulation · absent. « Mon profil » (page réelle `/profile`) et « Support »
  * (les tickets de l'espace, `/support`, ouverts à toute session) s'ajoutent aux
  * boutons de la maquette. À la place de l'aperçu, le choix du THÈME (`ChoixTheme`).
+ * Au téléphone, l'en-tête ne porte plus les crédits (`en-tete`, noyau) · leur
+ * pastille, la même, vient ici sous le nom.
  */
 export function MenuProfil({ utilisateur, equipe, forfaits, demarrage, deconnexion }: MenuProfilProps) {
   const [enCours, demarrer] = useTransition();
+  const credits = creditsDansMenuProfil(useTelephone());
   return (
     <>
       <header className="nhd">
@@ -44,6 +48,12 @@ export function MenuProfil({ utilisateur, equipe, forfaits, demarrage, deconnexi
           <small className="faint">{utilisateur.email} · {utilisateur.role}</small>
         </div>
       </header>
+      {credits && (
+        <div data-credits-profil="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <span className="faint" style={{ fontSize: '12.5px' }}>Crédits</span>
+          <PastilleCredits />
+        </div>
+      )}
       <ChoixTheme />
       <div className="nact" style={{ marginTop: 2 }}>
         {equipe && <Lien className="btn sm" href={equipe}><Ic n="users" />Équipe</Lien>}
@@ -139,6 +149,8 @@ export function Palette({ groupes, onNaviguer, onFermer, requeteInitiale = '', o
   const [requete, setRequete] = useState(requeteInitiale);
   const [sel, setSel] = useState(0);
   const champ = useRef<HTMLInputElement>(null);
+  // L'indication de la maquette est coupée au téléphone · une courte (`en-tete`, noyau), le nom du champ reste.
+  const indication = indicationPalette(useTelephone());
   const filtres = useMemo(() => filtrerPalette(groupes, requete), [groupes, requete]);
   const plats: EntreePalette[] = useMemo(() => filtres.flatMap((g) => g.entrees), [filtres]);
   useEffect(() => { champ.current?.focus(); }, []);
@@ -155,7 +167,7 @@ export function Palette({ groupes, onNaviguer, onFermer, requeteInitiale = '', o
   return (
     <div className="pal" id="pal" onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
       <div className="box glass" role="dialog" aria-label="Rechercher">
-        <input id="palin" ref={champ} placeholder="Rechercher une page, un projet, une action…" autoComplete="off" aria-label="Rechercher"
+        <input id="palin" ref={champ} placeholder={indication} autoComplete="off" aria-label="Rechercher"
           value={requete} onChange={(e) => setRequete(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setSel((i) => selectionVoisine(i, plats.length, e.key === 'ArrowDown' ? 1 : -1)); }

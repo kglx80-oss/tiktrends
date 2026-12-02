@@ -157,11 +157,13 @@ describe('Spatial · cibles tactiles · la coquille montée au téléphone', () 
     expect(el('chip-lien').style.display).toBe('');
   });
 
-  it('l’en-tête · cloche, avatar et pastille de crédits à 44 px', () => {
+  it('l’en-tête · cloche, avatar et pastille de crédits à 44 px', async () => {
     monter();
+    // Au téléphone, la pastille de crédits vit dans le menu profil (`en-tete`, noyau · garde `spatial-entete-mobile`).
+    await act(async () => { hote.querySelector<HTMLElement>('#me')!.click(); });
     for (const id of ['bell', 'me', 'credit']) {
-      const e = hote.querySelector<HTMLElement>(`#${id}`)!;
-      expect(e, `#${id} absent de l’en-tête`).not.toBeNull();
+      const e = document.querySelector<HTMLElement>(`#${id}`)!;
+      expect(e, `#${id} absent (en-tête ou menu profil)`).not.toBeNull();
       expect(e.style.minHeight, `#${id} sous 44 px`).toBe('44px');
       expect(e.style.minWidth).toBe('44px');
     }

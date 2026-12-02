@@ -1,0 +1,121 @@
+/**
+ * Spatial · l'EN-TÊTE d'une vue au téléphone (`header.top`) et le champ de la
+ * palette ⌘K. Pur.
+ *
+ * Ce que la maquette fait à 390 px (banc, 114 routes, groupe G2) · le titre et
+ * son sous-titre, puis les outils (recherche, cloche, crédits, avatar) passent
+ * à la ligne SOUS le titre, alignés à droite, sur une rangée à eux (~60 px de
+ * haut). La recherche, elle, est masquée (`.search{display:none}` sous 760 px)
+ * · la palette n'est plus atteignable qu'au clavier, c'est-à-dire jamais au
+ * téléphone.
+ *
+ * Les outils ne tiennent pas tous sur la ligne du titre · mesuré à 300 px de
+ * vue (360 d'écran) et 330 (390) ·
+ *
+ * | outils sur la ligne du titre          | largeur | reste au titre (360 · 390) |
+ * | ------------------------------------- | ------- | -------------------------- |
+ * | recherche, cloche, crédits, avatar    | 242 px  | 48 · 78 px                 |
+ * | recherche, cloche, avatar             | 144 px  | 146 · 176 px               |
+ *
+ * Avec les crédits, un titre de 25 px tient 3 à 6 lettres par ligne · sans, une
+ * ligne pour « Bonjour Alex », deux au plus pour les titres longs. Les crédits
+ * se REGROUPENT donc dans le menu profil, au téléphone seulement (même
+ * pastille, même lien vers les forfaits, un geste de plus) · le bureau ne
+ * change pas.
+ *
+ * Hauteur de l'en-tête mesurée au banc (application construite, Chromium) ·
+ *
+ * | écran                         | avant  | après |
+ * | ----------------------------- | ------ | ----- |
+ * | Accueil, Studios · 390        | 121 px | 70 px |
+ * | Tour de contrôle · 390 et 360 | 121 px | 82 px |
+ * | Studios · 360                 | 142 px | 91 px |
+ * | Jarvis (variante courte)      | 142 px | 91 px |
+ * | tout écran · 1440             | 63 px  | 63 px |
+ *
+ * Le titre reprend la taille que la maquette lui donne au téléphone
+ * (`@media (max-width:760px){… .top h1{font-size:25px} …}`) · une règle posée
+ * PLUS LOIN dans la feuille (`.top h1{font-size:32.5px}`, sans media) la
+ * masque, par l'ordre de la cascade. La garde web relit les deux règles.
+ */
+
+export type VarianteOutilsEnTete = 'complets' | 'credits';
+export type OutilEnTete = 'recherche' | 'cloche' | 'credits' | 'profil';
+
+/**
+ * Les outils de l'en-tête, dans l'ordre · `credits` · la variante courte de la
+ * maquette (Jarvis) · crédits et avatar affiché, partout (deux pastilles
+ * tiennent sur la ligne du titre).
+ */
+export function outilsEnTete(variante: VarianteOutilsEnTete, telephone: boolean): readonly OutilEnTete[] {
+  if (variante === 'credits') return ['credits', 'profil'];
+  return telephone ? ['recherche', 'cloche', 'profil'] : ['recherche', 'cloche', 'credits', 'profil'];
+}
+
+/** Les crédits vivent dans le menu profil quand l'en-tête complet ne les porte pas (téléphone). */
+export function creditsDansMenuProfil(telephone: boolean): boolean {
+  return !outilsEnTete('complets', telephone).includes('credits');
+}
+
+/** La taille du titre au téléphone · la règle mobile de la maquette (px). */
+export const TITRE_EN_TETE_TELEPHONE_PX = 25;
+
+/**
+ * Les styles en ligne de l'en-tête au téléphone (propriétés React). Le bureau
+ * et le rendu serveur n'en reçoivent aucun · la parité avec la maquette tient.
+ * L'en-tête devient une grille de deux colonnes ·
+ *
+ *   [ titre ················ | outils ]
+ *   [ sous-titre, toute la largeur    ]
+ *
+ *  · `entete` · la grille · la colonne du titre prend la place qui reste et
+ *    peut rétrécir (`minmax(0, 1fr)`, sans quoi un titre long pousse les
+ *    outils hors de la vue) ; les outils gardent leur largeur ;
+ *  · `titre` · la boîte `.ttl` s'efface (`display:contents`) · titre et
+ *    sous-titre deviennent deux cases de la grille. Sans cela, le sous-titre
+ *    restait dans la colonne étroite du titre (mesuré au banc à 390 · « Tour de
+ *    contrôle · vue d'ensemble » sur deux lignes, 20 px de gagnés seulement) ;
+ *  · `h1` · ligne 1, colonne 1, centré sur les outils, à la taille mobile de la
+ *    maquette ; `sous` · ligne 2, toute la largeur ;
+ *  · `outils` · ligne 1, colonne 2, écart serré ;
+ *  · `recherche` · le bouton de la maquette (`.search`, couleurs des deux
+ *    thèmes comprises) réduit à son icône, un rond · l'icône prend l'encre
+ *    principale (`--fg`), celle de la cloche. Sa TAILLE n'est pas posée ici ·
+ *    `.search` est une primitive tactile (`cibles-tactiles`), la coquille lui
+ *    donne sa cible (`min-width` et `min-height`, qui remplacent aussi le
+ *    `min-width:210px` de la feuille) sous le zoom de la vue · 44 px à l'écran,
+ *    Veille comprise (une taille fixe de 44 n'y faisait que 39,6, mesuré).
+ */
+export const STYLE_EN_TETE_TELEPHONE = {
+  entete: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: '10px', rowGap: '6px', alignItems: 'center' },
+  titre: { display: 'contents' },
+  h1: { gridColumn: '1', gridRow: '1', fontSize: `${TITRE_EN_TETE_TELEPHONE_PX}px`, overflowWrap: 'break-word' },
+  sous: { gridColumn: '1 / -1', gridRow: '2' },
+  outils: { gridColumn: '2', gridRow: '1', gap: '6px' },
+  recherche: {
+    display: 'grid', placeContent: 'center', padding: '0', borderRadius: '50%', color: 'var(--fg)',
+  },
+} as const satisfies Record<string, Readonly<Record<string, string>>>;
+
+/**
+ * Le champ de la palette · l'indication de la maquette ne tient pas au
+ * téléphone. Mesuré au banc (Chromium, `500 16.5px` de la feuille, police de
+ * repli) · place offerte au texte du champ ·
+ *
+ * | écran  | place  | « Rechercher une page, un projet, une action… » (355 px) | « Page, projet ou action… » (187 px) |
+ * | ------ | ------ | -------------------------------------------------------- | ------------------------------------ |
+ * | 320 px | 238 px | coupée                                                   | 79 %                                 |
+ * | 360 px | 278 px | coupée                                                   | 67 %                                 |
+ * | 390 px | 308 px | coupée                                                   | 61 %                                 |
+ *
+ * Le nom du champ (`aria-label`) reste « Rechercher » · seule l'indication
+ * visible change, au téléphone seulement.
+ */
+export const INDICATION_PALETTE = 'Rechercher une page, un projet, une action…';
+export const INDICATION_PALETTE_TELEPHONE = 'Page, projet ou action…';
+/** La plus longue indication qui tient à 320 px avec 20 % de marge · 238 × 0,8 ÷ 8,1 px par signe (moyenne mesurée sur les cinq candidates). */
+export const INDICATION_PALETTE_TELEPHONE_MAX_SIGNES = 23;
+
+export function indicationPalette(telephone: boolean): string {
+  return telephone ? INDICATION_PALETTE_TELEPHONE : INDICATION_PALETTE;
+}
