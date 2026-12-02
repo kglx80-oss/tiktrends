@@ -7,3 +7,4 @@ export * from './logo';
 export * from './personas-edition';
 export * from './offres';
 export * from './valeurs-longues';
+export * from './grille-marques';

@@ -56,7 +56,12 @@ describe('Spatial · Réglages · parité de structure avec la maquette', () => 
     // · boutons « Marque en plus » · aucune option payante n'existe dans l'offre (la maquette les retire aussi sans option) ;
     // · dernière carte · la maquette montre « Limite atteinte », état qui n'existe pas (aucune limite de marques appliquée) · ici, la création réelle ;
     // · `.soon .ad` · une créa fictive décorative, sans source.
-    const p = parite(html, 'reglages', { ignorer: ['.grid2 > section:first-child > div:first-child > div:last-child', '.brands > .bcard:last-child', '.soon .ad'] });
+    // Écarts DÉCLARÉS · grille de marques au téléphone (banc 2026-12-01, G4) · à 390, des cartes de 91 px · le nom long
+    // débordait de +37 px sur « Vélo Urbain ». Le nom et sa ligne passent à la ligne (la grille, elle, ne reçoit un style
+    // qu'au téléphone, après la mesure · rien au rendu serveur, donc rien ici).
+    const correctifs = ['.brands > .bcard > strong', '.brands > .bcard > span.faint']
+      .map((selecteur) => ({ selecteur, style: ['overflow-wrap'], motif: 'grille de marques · un nom ou une ligne longue passe à la ligne dans sa carte au lieu de déborder sur la voisine' }));
+    const p = parite(html, 'reglages', { ignorer: ['.grid2 > section:first-child > div:first-child > div:last-child', '.brands > .bcard:last-child', '.soon .ad'], correctifs });
     expect(p.rendu).toEqual(p.reference);
   });
 
