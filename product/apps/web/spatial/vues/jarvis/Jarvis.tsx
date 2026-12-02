@@ -15,6 +15,7 @@ import { creerConversationAction, renommerConversationAction } from '../../../ap
 import { draftConceptAction, type DraftView } from '../../../app/actions/adsmap-draft';
 import { Brouillon } from '../resultats/Brouillon';
 import { EnTete, Ic, Lien, Vue } from '../../communs';
+import { QuestionJarvis, TexteJarvis } from '../../communs/message-jarvis';
 import { useSpatial } from '../../coquille/contexte';
 import { boutonAction, FERME } from '../projet/action-serveur';
 
@@ -119,7 +120,6 @@ export interface PropsJarvis {
 }
 
 const heure = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
-const lignes = (t: string) => t.split('\n').map((l, i) => <Fragment key={i}>{i > 0 && <br />}{l}</Fragment>);
 
 export function Jarvis(p: PropsJarvis) {
   const { toast } = useSpatial();
@@ -318,7 +318,7 @@ export function Jarvis(p: PropsJarvis) {
     const sep = jour !== jourPrec ? <div className="jday" key={`j-${t.id}`}><span>{jour}</span></div> : null;
     jourPrec = jour;
     if (t.role === 'user') {
-      return <Fragment key={t.id}>{sep}<div className="jm me"><div className="jb">{lignes(t.content)}</div><small>{heure(t.at)}</small></div></Fragment>;
+      return <Fragment key={t.id}>{sep}<QuestionJarvis contenu={t.content}><small>{heure(t.at)}</small></QuestionJarvis></Fragment>;
     }
     const r = reponseLisible(t.content);
     const question = tours[i - 1]?.role === 'user' ? tours[i - 1]!.content : null;
@@ -328,7 +328,7 @@ export function Jarvis(p: PropsJarvis) {
       <Fragment key={t.id}>{sep}
         <div className="jm"><span className="orb">J</span><div className="jm-c">
           <div className="jm-h"><strong>Jarvis</strong><small>{heure(t.at)} · {p.marque ? 'fiche marque, résultats' : 'accueil'}</small></div>
-          <div className="jb">{lignes(r.texte)}</div>
+          <div className="jb"><TexteJarvis texte={r.texte} /></div>
           {cites.length > 0 && <small className="faint" style={{ display: 'block', marginTop: 6, fontSize: 11 }}>Cité · {cites.join(' · ')}</small>}
           <div className="jm-a">
             <button type="button" className="jact" onClick={() => void copier(r.texte)}><Ic n="copy" />Copier</button>
@@ -397,7 +397,7 @@ export function Jarvis(p: PropsJarvis) {
             {actif ? (
               <>
                 {messages}
-                {partiel && <div className="jm"><span className="orb">J</span><div className="jm-c"><div className="jb">{lignes(sansTiretCadratin(visibleWhileStreaming(partiel)))}</div></div></div>}
+                {partiel && <div className="jm"><span className="orb">J</span><div className="jm-c"><div className="jb"><TexteJarvis texte={sansTiretCadratin(visibleWhileStreaming(partiel))} /></div></div></div>}
                 {enCours && !partiel && <div className="jm"><span className="orb">J</span><div className="jm-c"><div className="jb jtyping"><i /><i /><i /></div></div></div>}
               </>
             ) : p.marque ? (
