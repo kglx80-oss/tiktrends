@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { donneesDrive, encartKpiJarvis, connexionDrive, cheminPorte, type DossierSource, type MediaSource } from '@tiktrends/core';
-import { squelette, fragmentReference, parite } from './spatial/parite';
+import { squelette, fragmentReference, parite, corriger, type CorrectifParite } from './spatial/parite';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/assets', useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 vi.mock('../app/actions/assets', () => ({ uploadImageAssetsAction: vi.fn(), presignAssetUploadAction: vi.fn(), registerUploadedAssetAction: vi.fn(), deleteAssetAction: vi.fn() }));
@@ -337,6 +337,16 @@ const propsJarvis = () => ({
  */
 const sansZoneTactile = (html: string) => html.replace(/<span data-zone-tactile="" aria-hidden="true"><\/span>/g, '');
 
+/**
+ * Écarts DÉCLARÉS à la maquette de Jarvis · styles en ligne, la feuille étant figée.
+ * Recette du propriétaire #15 (1440) · la colonne des archives rognait chaque liste
+ * (`.jarch{overflow:hidden}` + `.jarch .jlist{min-height:0}`) · 8 lignes entières sur 15.
+ */
+const CORRECTIFS_JARVIS: readonly CorrectifParite[] = [
+  { selecteur: 'aside.jarch', style: ['overflow-y'], motif: 'recette #15 · la colonne des archives défile d’un seul tenant' },
+  { selecteur: 'aside.jarch > .jlist', style: ['flex', 'max-height'], motif: 'recette #15 · aucune liste ne rétrécit sous son contenu ni n’est plafonnée' },
+];
+
 describe('Spatial · Jarvis reproduit la maquette', () => {
   it('structure identique au fragment (`button.jx` · RENOMMER, aucune action ne supprime une conversation)', () => {
     const html = sansZoneTactile(rendre(<Jarvis {...propsJarvis()} />));
@@ -346,7 +356,7 @@ describe('Spatial · Jarvis reproduit la maquette', () => {
     expect(html).toContain('aria-label="Renommer « Titre 0 »"');
     // Seule l'icône change, et c'est voulu · une croix promettrait une suppression qui n'existe pas.
     const reference = fragmentReference('jarvis').replace(/(<button type="button" class="jx"[^>]*><svg class="i s"><use href=")#i-x"/g, '$1#i-text"');
-    expect(squelette(html)).toEqual(squelette(reference));
+    expect(squelette(html)).toEqual(squelette(corriger(reference, CORRECTIFS_JARVIS)));
   });
 
   it('la garde voit un écart · retirer une classe la fait tomber', () => {
