@@ -42,6 +42,7 @@
 
 import { empreinteObjet, etatEmpreinte } from './depot-relu';
 import { initialeNom } from './spatial/marque/fiche';
+import { estDataUrl, libelleDataUrl } from './spatial/marque/valeurs-longues';
 
 /** Adresse → empreinte (contenu de l'ETag fort, sans guillemets). */
 export type EmpreintesLogos = Readonly<Record<string, string>>;
@@ -555,6 +556,8 @@ export function vignetteMarqueAffichee(o: {
  * avant · elle est publique et c'est elle qu'on a saisie.
  */
 export function libelleLogoCharte(url: string, cle: string | null | undefined): string {
+  // Une image intégrée (`data:…`) se nomme par son format et son poids, jamais par son base64 (`libelleDataUrl`).
+  if (estDataUrl(url)) return libelleDataUrl(url, 'Logo intégré');
   if (!cle) return url.replace(/^https?:\/\//i, '');
   const fichier = (cle.split('/').pop() ?? '').replace(/^\d{10,}-[0-9a-f]{8}-/i, '');
   return fichier ? `Logo importé · ${fichier}` : 'Logo importé';
