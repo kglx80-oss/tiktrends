@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from 'react';
 import {
-  LECTURE_MAX_JOURNAL, LONGUEUR_MAX_COMMENTAIRE, RAISON_LECTEUR_COMMENTAIRE, TEXTES_HORS_LIGNE, ancreCommentaire, departEditionCommentaire, etatPublicationCommentaire, filtrerCommentaires, resumeJournal,
+  LECTURE_MAX_JOURNAL, LONGUEUR_MAX_COMMENTAIRE, RAISON_LECTEUR_COMMENTAIRE, TEXTES_HORS_LIGNE, TEXTE_JOURNAL_MIN, ancreCommentaire, departEditionCommentaire, etatPublicationCommentaire, filtrerCommentaires, resumeJournal,
   type FiltreCommentaires, type JournalProjet, type MembreMentionnable, type TypeJournal,
 } from '@tiktrends/core';
 import { commenterProjet, lireActiviteProjet, modifierCommentaire, resoudreCommentaire } from '../../../app/actions/studios/activite';
@@ -108,15 +108,17 @@ function Journal({ projectId, initial }: { projectId: string; initial: PropsActi
       {erreur && <Message ton={erreur.ton} horsLigne={erreur.horsLigne}>{erreur.texte}</Message>}
       {j && j.entrees.length > 0 && (
         <div className="tl" data-entrees-journal="">
+          {/* Une ligne souple · la phrase garde au moins `TEXTE_JOURNAL_MIN` (noyau), le lien passe dessous plutôt que de
+              l'écraser (relevé à 390 · « Dupliqué en « … » » dans 90 px, quatre lignes, à côté de « Ouvrir la copie »). */}
           {j.entrees.map((e) => (
-            <div className="ev" key={e.id} data-evenement={e.type}>
-              <span className="ico"><Ic n={ICONE[e.type]} /></span>
-              <span>
+            <div className="ev" key={e.id} data-evenement={e.type} style={{ display: 'flex', flexWrap: 'wrap' }}>
+              <span className="ico" style={{ flex: 'none' }}><Ic n={ICONE[e.type]} /></span>
+              <span style={{ flex: `1 1 ${TEXTE_JOURNAL_MIN}px`, minWidth: 0 }}>
                 <span data-phrase="">{e.phrase}</span>
                 {e.detail && <small className="faint" data-detail="" style={{ display: 'block', fontSize: '11.5px' }}>{e.detail}</small>}
                 <small className="faint" data-qui="" style={{ display: 'block', fontSize: '11.5px' }}>{e.quand} · {e.acteur}{e.versionN !== null ? ` · version ${e.versionN}` : ''}</small>
               </span>
-              {e.lien ? <Lien className="btn sm" href={e.lien.href} style={CIBLE} aria-label={`${e.lien.libelle} · ${e.phrase}`}>{e.lien.libelle}</Lien> : <span />}
+              {e.lien && <Lien className="btn sm" href={e.lien.href} style={{ ...CIBLE, marginLeft: 'auto' }} aria-label={`${e.lien.libelle} · ${e.phrase}`}>{e.lien.libelle}</Lien>}
             </div>
           ))}
         </div>

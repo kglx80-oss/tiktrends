@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useId, useState } from 'react';
-import { PORTEES_AIDE_PROJET, messageHorsLigneStudio } from '@tiktrends/core';
+import { BRIEF_BASE, COTE_BRIEF_BASE, PORTEES_AIDE_PROJET, messageHorsLigneStudio } from '@tiktrends/core';
 import { exporterBrief } from '../../../app/actions/studios/sources';
 import { Anneau, Ic, Lien } from '../../communs';
 import { useSpatial } from '../../coquille/contexte';
@@ -13,7 +13,8 @@ import type { PropsBriefProjet } from './types';
 
 /**
  * Onglet « Brief & références » · la rangée de la maquette (Brief,
- * Références, Fiche marque, `div.grid3`), puis tout ce que la fiche V5 portait
+ * Références, Fiche marque · le brief en colonne large, les deux autres en
+ * colonne étroite, `mise-en-page.ts`), puis tout ce que la fiche V5 portait
  * et que la maquette ne dessine pas, dans les mêmes tuiles Spatial : ce qui
  * manque, propositions, historique des versions, ateliers du projet (produit,
  * textes, identités et voix, image, vidéo, export), export du brief.
@@ -25,8 +26,11 @@ export function OngletBrief(p: PropsBriefProjet & { cibleJarvis?: { cible: strin
   const t = (cle: string) => `${id}-${cle}`;
   return (
     <>
-      <div className="grid3">
-        <section className="tile" aria-labelledby={t('brief')}>
+      {/* Le brief prend la colonne large, références et fiche marque l'étroite (`mise-en-page.ts`, noyau) · la grille à trois
+          tiers de la maquette serrait le brief dans 344 px à 1440 (valeurs dans 140 px, 1 700 px de haut) et étirait les deux
+          autres tuiles à sa hauteur. Sous les deux bases, la rangée passe à la ligne · tout s'empile, comme au téléphone. */}
+      <div data-rangee-brief="" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 16 }}>
+        <section className="tile" aria-labelledby={t('brief')} style={{ flex: `2 1 ${BRIEF_BASE}px`, minWidth: 0 }}>
           <div className="lbl" id={t('brief')}>{p.titreBrief}</div>
           {p.etatBrief === 'ok' ? (
             <dl className="kv2">
@@ -44,49 +48,51 @@ export function OngletBrief(p: PropsBriefProjet & { cibleJarvis?: { cible: strin
           )}
         </section>
 
-        <section className="tile" aria-labelledby={t('references')}>
-          <div className="lbl" id={t('references')}>Références</div>
-          <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-            {p.references.map((r) => (
-              <div className="prow" key={r.id} data-source={r.id} data-statut={r.provenance?.statut}>
-                {r.apercu && <img src={r.apercu} alt="" />}
-                <div className="t">
-                  <strong style={{ fontSize: '12.5px' }}>{r.titre}</strong><small className="faint" style={{ display: 'block', fontSize: '11.5px' }}>{r.detail}</small>
-                  {r.provenance && (
-                    <details style={{ fontSize: '11.5px' }} open={r.provenance.statut !== 'active'}>
-                      <summary className="faint">{r.provenance.etat}</summary>
-                      {r.provenance.lignes.map((l) => <small key={l} className="faint" style={{ display: 'block', fontSize: '11.5px' }}>{l}</small>)}
-                    </details>
-                  )}
+        <div data-cote-brief="" style={{ flex: `1 1 ${COTE_BRIEF_BASE}px`, minWidth: 0, display: 'grid', gap: 16 }}>
+          <section className="tile" aria-labelledby={t('references')}>
+            <div className="lbl" id={t('references')}>Références</div>
+            <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+              {p.references.map((r) => (
+                <div className="prow" key={r.id} data-source={r.id} data-statut={r.provenance?.statut}>
+                  {r.apercu && <img src={r.apercu} alt="" />}
+                  <div className="t">
+                    <strong style={{ fontSize: '12.5px' }}>{r.titre}</strong><small className="faint" style={{ display: 'block', fontSize: '11.5px' }}>{r.detail}</small>
+                    {r.provenance && (
+                      <details style={{ fontSize: '11.5px' }} open={r.provenance.statut !== 'active'}>
+                        <summary className="faint">{r.provenance.etat}</summary>
+                        {r.provenance.lignes.map((l) => <small key={l} className="faint" style={{ display: 'block', fontSize: '11.5px' }}>{l}</small>)}
+                      </details>
+                    )}
+                  </div>
+                  {r.href && <Lien className="btn sm" href={r.href} aria-label={`${r.libelleLien} · ${r.titre}`}>{r.libelleLien}</Lien>}
                 </div>
-                {r.href && <Lien className="btn sm" href={r.href} aria-label={`${r.libelleLien} · ${r.titre}`}>{r.libelleLien}</Lien>}
-              </div>
-            ))}
-            {p.produit && (
-              <div className="prow">
-                {p.produit.photo && <img src={p.produit.photo} alt="" />}
-                <div className="t"><strong style={{ fontSize: '12.5px' }}>{p.produit.nom}</strong><small className="faint" style={{ display: 'block', fontSize: '11.5px' }}>Produit · {p.produit.instantane}</small></div>
-                {p.produit.href && <Lien className="btn sm" href={p.produit.href}>Photos</Lien>}
-              </div>
-            )}
-            {p.references.length === 0 && !p.produit && <p className="faint" style={{ fontSize: '12.5px' }}>Aucune référence liée à ce projet.</p>}
-            {p.sourcesIllisibles && <p className="faint" style={{ fontSize: '11.5px' }} data-sources-illisibles="">{p.sourcesIllisibles}</p>}
-            {p.veilleHref && <Lien className="btn sm" href={p.veilleHref}><Ic n="plus" />Ajouter depuis la Veille</Lien>}
-          </div>
-        </section>
+              ))}
+              {p.produit && (
+                <div className="prow">
+                  {p.produit.photo && <img src={p.produit.photo} alt="" />}
+                  <div className="t"><strong style={{ fontSize: '12.5px' }}>{p.produit.nom}</strong><small className="faint" style={{ display: 'block', fontSize: '11.5px' }}>Produit · {p.produit.instantane}</small></div>
+                  {p.produit.href && <Lien className="btn sm" href={p.produit.href}>Photos</Lien>}
+                </div>
+              )}
+              {p.references.length === 0 && !p.produit && <p className="faint" style={{ fontSize: '12.5px' }}>Aucune référence liée à ce projet.</p>}
+              {p.sourcesIllisibles && <p className="faint" style={{ fontSize: '11.5px' }} data-sources-illisibles="">{p.sourcesIllisibles}</p>}
+              {p.veilleHref && <Lien className="btn sm" href={p.veilleHref}><Ic n="plus" />Ajouter depuis la Veille</Lien>}
+            </div>
+          </section>
 
-        <section className="tile" aria-labelledby={t('fiche')}>
-          <div className="lbl" id={t('fiche')}>Fiche marque</div>
-          {p.fiche ? (
-            <>
-              <div className="bhead" style={{ marginTop: 10 }}>
-                <Anneau part={p.fiche.score} taille={56} libelle={`${p.fiche.score} %`} classe="g" />
-                <p className="muted" style={{ fontSize: '12.5px' }}>{p.fiche.texte}</p>
-              </div>
-              {p.fiche.href && <Lien className="btn sm" href={p.fiche.href} style={{ marginTop: 12 }}>Ouvrir la fiche</Lien>}
-            </>
-          ) : <p className="muted" style={{ fontSize: '12.5px', marginTop: 10 }}>La fiche de la marque n’a pas pu être lue pour ce projet.</p>}
-        </section>
+          <section className="tile" aria-labelledby={t('fiche')}>
+            <div className="lbl" id={t('fiche')}>Fiche marque</div>
+            {p.fiche ? (
+              <>
+                <div className="bhead" style={{ marginTop: 10 }}>
+                  <Anneau part={p.fiche.score} taille={56} libelle={`${p.fiche.score} %`} classe="g" />
+                  <p className="muted" style={{ fontSize: '12.5px' }}>{p.fiche.texte}</p>
+                </div>
+                {p.fiche.href && <Lien className="btn sm" href={p.fiche.href} style={{ marginTop: 12 }}>Ouvrir la fiche</Lien>}
+              </>
+            ) : <p className="muted" style={{ fontSize: '12.5px', marginTop: 10 }}>La fiche de la marque n’a pas pu être lue pour ce projet.</p>}
+          </section>
+        </div>
       </div>
 
       {p.produit && (p.produit.faits.length > 0 || p.produit.manques.length > 0) && (
