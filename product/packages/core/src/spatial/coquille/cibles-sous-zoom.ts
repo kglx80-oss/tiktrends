@@ -59,3 +59,28 @@ export function styleLienEnLigne(hauteur: number, largeur: number, zoom = 1): Re
     ...(h ? { paddingLeft: `${h}px`, paddingRight: `${h}px`, marginLeft: `-${h}px`, marginRight: `-${h}px` } : {}),
   };
 }
+
+/** Une boîte à l'écran (`getBoundingClientRect`). */
+export interface BoiteEcran { top: number; bottom: number; left: number; right: number }
+
+/**
+ * La zone étendue d'un lien ne doit recouvrir AUCUN autre contrôle · pour
+ * chaque côté, ce que la zone (`zone`) mord sur un contrôle voisin situé de ce
+ * côté du texte (`texte`), en px à l'écran. La coquille rend autant de marge
+ * négative de ce côté · la ligne s'ouvre de ce peu, le voisin s'écarte, la zone
+ * garde sa taille (mesuré au banc · « voir toutes les marques » mordait d'1 px
+ * sur la première carte projet).
+ */
+export function chevauchementsLien(zone: BoiteEcran, texte: BoiteEcran, voisins: readonly BoiteEcran[]): { haut: number; bas: number; gauche: number; droite: number } {
+  const r = { haut: 0, bas: 0, gauche: 0, droite: 0 };
+  for (const v of voisins) {
+    const ix = Math.min(zone.right, v.right) - Math.max(zone.left, v.left);
+    const iy = Math.min(zone.bottom, v.bottom) - Math.max(zone.top, v.top);
+    if (ix <= 0 || iy <= 0) continue;
+    if (v.top >= texte.bottom) r.bas = Math.max(r.bas, zone.bottom - v.top);
+    else if (v.bottom <= texte.top) r.haut = Math.max(r.haut, v.bottom - zone.top);
+    else if (v.left >= texte.right) r.droite = Math.max(r.droite, zone.right - v.left);
+    else if (v.right <= texte.left) r.gauche = Math.max(r.gauche, v.right - zone.left);
+  }
+  return r;
+}

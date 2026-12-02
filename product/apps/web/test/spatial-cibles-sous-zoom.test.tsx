@@ -75,9 +75,20 @@ HTMLAnchorElement.prototype.getBoundingClientRect = function rect(this: HTMLAnch
   if (l == null) return rectOrigine.call(this);
   const z = zoomCourant();
   const pad = (k: string) => Number.parseFloat(this.style.getPropertyValue(k)) || 0;
-  const w = (l + pad('padding-left') + pad('padding-right')) * z;
-  const h = (LIGNE + pad('padding-top') + pad('padding-bottom')) * z;
-  return { x: 0, y: 0, top: 0, left: 0, right: w, bottom: h, width: w, height: h, toJSON: () => ({}) } as DOMRect;
+  // Le texte posé à 100 px du haut · le rembourrage s'étend de part et d'autre.
+  return boite(-pad('padding-left') * z, (100 - pad('padding-top')) * z, (l + pad('padding-left') + pad('padding-right')) * z, (LIGNE + pad('padding-top') + pad('padding-bottom')) * z);
+};
+const boite = (left: number, top: number, w: number, h: number) => ({ x: left, y: top, top, left, right: left + w, bottom: top + h, width: w, height: h, toJSON: () => ({}) }) as DOMRect;
+/**
+ * Un contrôle voisin posé SOUS la phrase, à 12 px de sa ligne (la marge de `p`) ·
+ * 115 + 12 = 127. Comme dans Chrome, il descend d'autant que la ligne s'ouvre ·
+ * le rembourrage du bas que la marge négative ne rend plus.
+ */
+HTMLButtonElement.prototype.getBoundingClientRect = function rect(this: HTMLButtonElement) {
+  if (this.dataset.t !== 'voisin') return rectOrigine.call(this);
+  const a = document.querySelector<HTMLElement>('[data-t="phrase"] a');
+  const ouvert = a ? (Number.parseFloat(a.style.paddingBottom) || 0) + (Number.parseFloat(a.style.marginBottom) || 0) : 0;
+  return boite(0, 127 + ouvert, 300, 44);
 };
 
 let racine: Root | null = null;
@@ -208,6 +219,24 @@ describe('Spatial · cibles sous le zoom · liens dans une phrase', () => {
     expect(a.getBoundingClientRect().width).toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
     basculer(false);
     expect(a.getAttribute('style') ?? '', 'un style posé au téléphone reste au bureau').toBe('');
+  });
+
+  it('la zone ne recouvre aucun contrôle voisin · la marge négative recule du côté mordu, la zone garde sa taille', async () => {
+    chemin = '/settings';
+    await monter(
+      <div className="view">
+        <p className="faint" data-t="phrase">Marque active : <b>Neva</b> · <Lien href="/studio/projets?toutes=1">voir toutes les marques</Lien></p>
+        <button type="button" className="btn" data-t="voisin">Première carte</button>
+      </div>,
+    );
+    const a = el('[data-t="phrase"] a');
+    const zone = a.getBoundingClientRect();
+    const voisin = el('[data-t="voisin"]').getBoundingClientRect();
+    expect(zone.height, 'la zone garde sa taille').toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
+    expect(zone.bottom, `la zone (bas ${zone.bottom}) mord sur la carte (haut ${voisin.top})`).toBeLessThanOrEqual(voisin.top);
+    // 115 + 15 = 130 · 3 px de trop · la ligne s'ouvre de 3 px (marge -12 au lieu de -15), le voisin s'écarte d'autant.
+    expect([a.style.paddingBottom, a.style.marginBottom]).toEqual(['15px', '-12px']);
+    expect(a.style.marginTop, 'le haut ne mord rien · la ligne ne bouge pas').toBe('-15px');
   });
 });
 

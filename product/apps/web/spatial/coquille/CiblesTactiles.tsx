@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { ATTRIBUT_ZONE_TACTILE, PRIMITIVES_TACTILES, PROPRIETES_PLANCHER, SELECTEUR_INTERACTIF, SELECTEUR_PLANCHER, ZOOM_VUE_SECTION, plancherSousZoom, styleCibleTactile, styleHoteZone, styleLienEnLigne, styleZoneTactile } from '@tiktrends/core';
+import { ATTRIBUT_ZONE_TACTILE, PRIMITIVES_TACTILES, PROPRIETES_PLANCHER, SELECTEUR_INTERACTIF, SELECTEUR_PLANCHER, ZOOM_VUE_SECTION, chevauchementsLien, plancherSousZoom, styleCibleTactile, styleHoteZone, styleLienEnLigne, styleZoneTactile } from '@tiktrends/core';
 
 /**
  * Les cibles tactiles au téléphone (règles · `cibles-tactiles`, noyau).
@@ -73,11 +73,26 @@ function porterPlanchers(el: HTMLElement, zoom: number, poses: Poses) {
 const lienEnLigne = (el: HTMLElement) => el instanceof HTMLAnchorElement && !!el.closest('#win > .view') && getComputedStyle(el).display === 'inline'
   && [...(el.parentElement?.childNodes ?? [])].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '');
 
-/** Étend la zone d'un lien dans une phrase · mesuré une fois passé en bloc en ligne, zoom de la vue retiré. */
+const COTES = [['haut', 'margin-top'], ['bas', 'margin-bottom'], ['gauche', 'margin-left'], ['droite', 'margin-right']] as const;
+
+/**
+ * Étend la zone d'un lien dans une phrase · mesuré une fois passé en bloc en
+ * ligne, zoom de la vue retiré. Puis aucun contrôle voisin n'est recouvert · de
+ * chaque côté mordu, la marge négative recule d'autant (la zone garde sa taille).
+ */
 function etendreLien(el: HTMLElement, zoom: number, poses: Poses) {
   appliquer(el, [['display', 'inline-block']], poses);
-  const r = el.getBoundingClientRect();
-  if (r.width && r.height) appliquer(el, declarations(styleLienEnLigne(r.height / zoom, r.width / zoom, zoom)), poses);
+  const texte = el.getBoundingClientRect();
+  if (!texte.width || !texte.height) return;
+  appliquer(el, declarations(styleLienEnLigne(texte.height / zoom, texte.width / zoom, zoom)), poses);
+  const voisins = [...(el.closest('#win > .view')?.querySelectorAll(SELECTEUR_INTERACTIF) ?? [])]
+    .filter((v) => v !== el && !v.contains(el) && !el.contains(v)).map((v) => v.getBoundingClientRect()).filter((b) => b.width && b.height);
+  const mord = chevauchementsLien(el.getBoundingClientRect(), texte, voisins);
+  for (const [cote, k] of COTES) {
+    if (!mord[cote]) continue;
+    const marge = Math.abs(Number.parseFloat(el.style.getPropertyValue(k)) || 0);
+    el.style.setProperty(k, `-${Math.max(0, marge - Math.ceil(mord[cote] / zoom))}px`);
+  }
 }
 
 function poser(el: Element, poses: Poses) {
