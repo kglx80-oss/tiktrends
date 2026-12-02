@@ -30,15 +30,6 @@ const ZONE_TACTILE = <span {...{ [ATTRIBUT_ZONE_TACTILE]: '' }} aria-hidden="tru
  */
 const RESERVE_RENOMMER = { marginRight: CIBLE_TACTILE_PX } as const;
 const VISIBLE = { opacity: 1 } as const;
-/**
- * Les chiffres clés au téléphone (banc · G7) · la feuille passe `.grid4` à UNE
- * colonne sous 760 px · quatre tuiles d'une rangée chacune, 684 px de haut pour
- * quatre « n.c. » à 390. Deux colonnes, comme la feuille le fait déjà sous
- * 1100 px · la tablette et le bureau ne changent pas.
- */
-const CHIFFRES_TELEPHONE = { gridTemplateColumns: 'repeat(2,minmax(0,1fr))' } as const;
-/** Une valeur plus large que sa demi-tuile (« 1 234 567 € » · 114 px pour 108 à 360 px) passe à la ligne au lieu d'être rognée (`.tile{overflow:hidden}`). */
-const VALEUR_TELEPHONE = { overflowWrap: 'anywhere' } as const;
 
 /**
  * « Jarvis » · `docs/spatial/reference/jarvis.html`, balisage à l'identique.
@@ -139,6 +130,16 @@ export interface PropsJarvis {
   /** Un contexte demandé mais refusé (autre marque, inconnu, sans droit) · la phrase neutre, rien n'est joint. */
   refusContexte?: string | null;
 }
+
+/**
+ * Les chiffres clés au téléphone (banc · G7) · la feuille passe `.grid4` à UNE
+ * colonne sous 760 px · quatre tuiles d'une rangée chacune, 684 px de haut pour
+ * quatre « n.c. » à 390. Deux colonnes, comme la feuille le fait déjà sous
+ * 1100 px · la tablette et le bureau ne changent pas.
+ */
+const CHIFFRES_TELEPHONE = { gridTemplateColumns: 'repeat(2,minmax(0,1fr))' } as const;
+/** Une valeur plus large que sa demi-tuile (« 1 234 567 € » · 114 px pour 108 à 360 px) passe à la ligne au lieu d'être rognée (`.tile{overflow:hidden}`). */
+const VALEUR_TELEPHONE = { overflowWrap: 'anywhere' } as const;
 
 const heure = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
 
