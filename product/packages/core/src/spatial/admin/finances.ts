@@ -21,6 +21,16 @@ import { MARGE_CIBLE } from '../../offre/marges';
  */
 export const MARGE_CIBLE_PCT = Math.round(MARGE_CIBLE * 100);
 
+/**
+ * Ce que dit la marge brute de `rentabiliteForfaits` · toute l'allocation
+ * consommée, chaque crédit au coût MOYEN du barème (valeur ÷ markup,
+ * `analyzePlanNet`). Ce n'est PAS le pire cas · le pire cas met toute
+ * l'allocation sur l'action la moins margée (`analyzePlanRisk`) et donne une
+ * marge plus basse (Core · 61,4 % contre 63,1 %, frais compris). L'écran
+ * disait « Pire cas » · il promettait un plancher qu'il ne calculait pas.
+ */
+export const BASE_MARGE_BRUTE = 'Allocation pleine · coût moyen du barème';
+
 export interface RentabiliteForfait extends LigneForfait {
   /** Coût IA par abonné si toute l'allocation est consommée (pire cas, €). */
   coutIaPireCas: number;

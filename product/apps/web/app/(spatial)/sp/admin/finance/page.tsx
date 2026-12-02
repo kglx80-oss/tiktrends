@@ -19,17 +19,18 @@ function financeFormules(formules: readonly string[]): PropsFinanceFormules {
   const f = financeParFormule({ formules, prix: PLAN_PRICE, credits: PLAN_CREDITS, libelles: PLAN_LABEL, markup, taux });
   const cible = `${Math.round(MARGE_BRUTE_CIBLE * 100)} %`;
   return {
-    intro: `Revenu récurrent et bénéfice net de la plateforme. La marge nette déduit coût API (pire cas, allocation pleine), frais de paiement et IS (${Math.round(taux * 100)} %).`,
+    intro: `Revenu récurrent et bénéfice net de la plateforme. La marge nette déduit coût API (allocation pleine, coût moyen du barème), frais de paiement et IS (${Math.round(taux * 100)} %).`,
     base: 'Base de ce calcul · la formule de chaque espace, abonnement Stripe actif ou non, × le prix du catalogue. Le MRR en tête d’écran compte les seuls abonnements Stripe actifs, aux tarifs en vigueur · les deux résultats peuvent différer, la définition du MRR reste à décider.',
     kpis: [
       { lbl: 'MRR', v: eurosFinance(f.mrr), d: 'Revenu mensuel récurrent' },
       { lbl: 'ARR', v: eurosFinance(f.arr), d: 'Annualisé (MRR × 12)' },
       { lbl: 'Bénéfice net / mois', v: eurosFinance(f.beneficeNetMensuel), d: 'Après coût API, frais, IS', c: f.beneficeNetMensuel > 0 ? 'up' : '' },
-      { lbl: 'Clients payants', v: String(f.clientsPayants), d: `ARPA ${eurosFinance(f.arpa)}` },
+      // Cette base compte la formule de chaque espace, payée ou non · ce ne sont pas des clients payants (la tête d'écran les compte, eux).
+      { lbl: 'Espaces sur formule payante', v: String(f.clientsPayants), d: `ARPA ${eurosFinance(f.arpa)}` },
     ],
     lignes: f.lignes.map((r) => ({
       plan: r.plan, libelle: r.libelle, prix: eurosFinance(r.prix), clients: String(r.clients), mrr: eurosFinance(r.prix * r.clients),
-      netAbonne: eurosFinance(r.net.netEur), netPct: `${r.net.netPct}%`, netPositif: r.net.netEur > 0, netMois: eurosFinance(r.net.netEur * r.clients),
+      netAbonne: eurosFinance(r.net.netEur), netPct: `${r.net.netPct} %`, netPositif: r.net.netEur > 0, netMois: eurosFinance(r.net.netEur * r.clients),
       saine: r.risque.healthy,
     })),
     cible,
@@ -38,9 +39,9 @@ function financeFormules(formules: readonly string[]): PropsFinanceFormules {
       lignes: [
         { k: 'Crédits actuels', v: r.credits.toLocaleString('fr-FR'), accent: false },
         { k: `Crédits pour ${cible} de marge`, v: r.creditsOptimaux.toLocaleString('fr-FR'), accent: r.surAlloue },
-        { k: 'Coût API pire cas', v: eurosFinance(r.net.apiCostEur), accent: false },
+        { k: 'Coût API · allocation pleine', v: eurosFinance(r.net.apiCostEur), accent: false },
         { k: 'Prix conseillé (crédits actuels)', v: eurosFinance(r.risque.recommendedPriceEur), accent: r.risque.recommendedPriceEur > r.prix },
-        { k: 'Pire cas de marge', v: `${r.risque.worstMarginPct}% · ${r.risque.worstAction}`, accent: false },
+        { k: 'Pire cas de marge', v: `${r.risque.worstMarginPct} % · ${r.risque.worstAction}`, accent: false },
       ],
       conseil: r.surAlloue ? `Réduire à ~${r.creditsOptimaux.toLocaleString('fr-FR')} crédits (ou passer le prix à ${eurosFinance(r.risque.recommendedPriceEur)}) pour sécuriser la marge.` : null,
     })),

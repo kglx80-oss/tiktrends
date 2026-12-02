@@ -4,7 +4,7 @@ import { db, schema } from '@tiktrends/db';
 import {
   VALEUR_ABSENTE, ecranReconciliation, type EcranReconciliation, type EcranReconciliees,
   adminDateHeure, adminDollars, adminEuros, adminNombre, adminPluriel, adminPourcent, coutsParFournisseur, margeBrutePonderee, margesOperations,
-  mrrPlateforme, rentabiliteForfaits, VALEUR_CREDIT_EUR,
+  mrrPlateforme, rentabiliteForfaits, BASE_MARGE_BRUTE, VALEUR_CREDIT_EUR,
 } from '@tiktrends/core';
 import { spendStatus, spendByAction, depensesAReconcilier, depensesReconciliees } from '../../../../../lib/spend-guard';
 import { Couts } from '../../../../../spatial/vues/admin/Couts';
@@ -44,7 +44,7 @@ export default async function CoutsSpatial({ searchParams }: { searchParams?: Pr
         { lbl: 'Coûts IA · 30 j', v: adminDollars(depense.spentUsd), d: adminPluriel(appels, 'appel') },
         { lbl: 'Part du plafond', v: adminPourcent(part), d: `plafond ${adminDollars(depense.capUsd)}`, c: part >= 80 ? 'w' : 'up' },
         { lbl: 'Coût par abonné', v: m.payants ? adminDollars(depense.spentUsd / m.payants) : adminDollars(null), d: 'dépense ÷ comptes payants' },
-        { lbl: 'Marge brute', v: adminPourcent(marge), d: 'Pire cas · allocation pleine' },
+        { lbl: 'Marge brute', v: adminPourcent(marge), d: BASE_MARGE_BRUTE },
       ]}
       fournisseurs={coutsParFournisseur(parFournisseur.fournisseurs).map((f) => ({ cle: f.fournisseur, montant: adminDollars(f.usd), appels: adminPluriel(f.appels, 'appel'), largeur: f.largeur, part: adminPourcent(f.part) }))}
       budget={{
