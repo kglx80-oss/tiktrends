@@ -63,10 +63,10 @@ const style = (el: Element | null | undefined) => el?.getAttribute('style') ?? '
 function coquille(html: string) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const main = doc.querySelector('main');
-  const colonne = main ? [...main.children].find((e) => !e.hasAttribute('aria-hidden')) : undefined;
-  const rangee = [...doc.querySelectorAll('div')].find((e) => /flex-wrap:wrap/.test(style(e)));
+  // La rangée · le seul enfant visible du <main> (l'autre est le fond, aria-hidden).
+  const rangee = main ? [...main.children].find((e) => !e.hasAttribute('aria-hidden')) : undefined;
   const panneaux = rangee ? [...rangee.children] : [];
-  return { doc, main, colonne, rangee, panneaux, carte: panneaux[0], pitch: panneaux[1] };
+  return { doc, main, rangee, panneaux, carte: panneaux[0], pitch: panneaux[1] };
 }
 
 describe('Connexion Aero · la coquille ne peut pas déborder (rendu)', () => {
@@ -76,11 +76,11 @@ describe('Connexion Aero · la coquille ne peut pas déborder (rendu)', () => {
 
   it('aucune grille auto-fit · une rangée de DEUX panneaux, bornée et centrée', async () => {
     for (const [nom, html] of await ecrans()) {
-      const { main, colonne, rangee, panneaux } = coquille(html);
+      const { main, rangee, panneaux } = coquille(html);
       expect(html, `${nom} · la coquille reprend une grille auto-fit · elle crée 3 pistes à 1610 px et 4 à 1920 px, et pousse le formulaire au bord droit`)
         .not.toMatch(/grid-template-columns:repeat\(auto-fit/);
       expect(style(main), `${nom} · le fond de page n'est plus le <main> de la coquille`).toMatch(/display:flex/);
-      expect(style(colonne), `${nom} · la composition n'est pas bornée à ${LARGEUR_MAX} px et centrée (margin:auto)`)
+      expect(style(rangee), `${nom} · la composition n'est pas bornée à ${LARGEUR_MAX} px et centrée (margin:auto)`)
         .toMatch(new RegExp(`margin:auto;width:100%;max-width:${LARGEUR_MAX}px;min-width:0`));
       expect(rangee, `${nom} · rangée flexible introuvable`).toBeTruthy();
       expect(style(rangee), `${nom} · la rangée ne s'empile pas (row-reverse + wrap)`).toMatch(/flex-direction:row-reverse;flex-wrap:wrap/);
@@ -88,11 +88,12 @@ describe('Connexion Aero · la coquille ne peut pas déborder (rendu)', () => {
     }
   });
 
-  it('la carte formulaire est bornée et rétrécit (max-width, min-width:0), le pitch aussi', async () => {
+  it('la carte formulaire et le pitch sont bornés et rétrécissent (max-width, min-width:0)', async () => {
     for (const [nom, html] of await ecrans()) {
       const { carte, pitch } = coquille(html);
       expect(style(carte), `${nom} · la carte formulaire n'a pas de largeur max de ${LARGEUR_CARTE} px`).toMatch(new RegExp(`max-width:${LARGEUR_CARTE}px`));
       expect(style(carte), `${nom} · la carte formulaire n'a pas min-width:0 · elle pousserait au lieu de rétrécir`).toMatch(/min-width:0/);
+      expect(style(pitch), `${nom} · le pitch n'a pas de largeur max de ${LARGEUR_CARTE} px`).toMatch(new RegExp(`max-width:${LARGEUR_CARTE}px`));
       expect(style(pitch), `${nom} · le pitch n'a pas min-width:0`).toMatch(/min-width:0/);
     }
   });
@@ -134,7 +135,8 @@ describe('Connexion Aero · la coquille ne peut pas déborder (rendu)', () => {
 
   it('le logo reste celui de l’outil · la pastille du favicon et le nom', () => {
     const html = renderToStaticMarkup(<AuthShell title="t" subtitle="s">c</AuthShell>);
-    expect(html).toMatch(/<img src="\/icon\.svg" alt=""[^>]*>/);
+    const { carte } = coquille(html);
+    expect(carte?.innerHTML, 'le logo n’est pas en tête de la carte formulaire').toMatch(/^<div[^>]*><img src="\/icon\.svg" alt=""[^>]*>/);
     expect(html).toContain('>TikTrends</span>');
   });
 });
