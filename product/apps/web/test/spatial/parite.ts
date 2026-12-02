@@ -79,7 +79,6 @@ export interface OptionsParite {
  */
 export interface CorrectifParite { selecteur: string; style?: string[]; classes?: string[]; motif: string }
 
-/** Ajoute à une référence DÉJÀ préparée (retraits, neutralisation) ses correctifs déclarés · `parite` le fait pour un fragment brut. */
 export function corriger(html: string, correctifs: readonly CorrectifParite[]): string {
   const t = document.createElement('template');
   t.innerHTML = html.trim();

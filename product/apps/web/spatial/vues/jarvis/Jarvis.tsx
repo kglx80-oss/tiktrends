@@ -30,6 +30,19 @@ const ZONE_TACTILE = <span {...{ [ATTRIBUT_ZONE_TACTILE]: '' }} aria-hidden="tru
  */
 const RESERVE_RENOMMER = { marginRight: CIBLE_TACTILE_PX } as const;
 const VISIBLE = { opacity: 1 } as const;
+/**
+ * La colonne des archives au bureau (recette du propriétaire #15, 1440) · la
+ * feuille fige sa hauteur sur celle du fil (`.jws>.jarch{height:100%}`), la
+ * rogne (`.jarch{overflow:hidden}`) et laisse CHAQUE liste rétrécir sous son
+ * contenu (`.jarch .jlist{min-height:0}`, `.jlist{overflow-y:auto}`, la
+ * dernière plafonnée à 34 %) · quatre boîtes qui défilent chacune, coupées au
+ * milieu d'une ligne, l'en-tête de la section suivante collé dessous (8 lignes
+ * entières sur 15 au banc). Les listes gardent leur hauteur, la colonne défile
+ * d'un seul tenant. Sous 1000 px la colonne a déjà une hauteur libre · le style
+ * en ligne en fait un conteneur de défilement sans effet visible (rien ne déborde).
+ */
+const COLONNE_DEFILE = { overflowY: 'auto' } as const;
+const LISTE_ENTIERE = { flex: 'none', maxHeight: 'none' } as const;
 
 /**
  * « Jarvis » · `docs/spatial/reference/jarvis.html`, balisage à l'identique.
@@ -130,6 +143,16 @@ export interface PropsJarvis {
   /** Un contexte demandé mais refusé (autre marque, inconnu, sans droit) · la phrase neutre, rien n'est joint. */
   refusContexte?: string | null;
 }
+
+/**
+ * Les chiffres clés au téléphone (banc · G7) · la feuille passe `.grid4` à UNE
+ * colonne sous 760 px · quatre tuiles d'une rangée chacune, 684 px de haut pour
+ * quatre « n.c. » à 390. Deux colonnes, comme la feuille le fait déjà sous
+ * 1100 px · la tablette et le bureau ne changent pas.
+ */
+const CHIFFRES_TELEPHONE = { gridTemplateColumns: 'repeat(2,minmax(0,1fr))' } as const;
+/** Une valeur plus large que sa demi-tuile (« 1 234 567 € » · 114 px pour 108 à 360 px) passe à la ligne au lieu d'être rognée (`.tile{overflow:hidden}`). */
+const VALEUR_TELEPHONE = { overflowWrap: 'anywhere' } as const;
 
 const heure = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
 
@@ -378,11 +401,11 @@ export function Jarvis(p: PropsJarvis) {
     <Vue>
       <EnTete titre="Jarvis" sous="S’appuie uniquement sur ta fiche marque, ta Veille et tes résultats" outils="credits" />
       <section className="jws">
-        <aside className="tile jarch" aria-label="Archives Jarvis">
+        <aside className="tile jarch" aria-label="Archives Jarvis" style={COLONNE_DEFILE}>
           <button className="btn pri" type="button" onClick={() => { if (!enCours) { setOuverte(null); setTours([]); setErreur(null); champ.current?.focus(); } }} disabled={!p.marque}><Ic n="plus" />Nouvelle conversation</button>
           <label className="jsearch"><Ic n="search" /><input id="jaq" type="search" placeholder="Rechercher dans les échanges" value={recherche} onChange={(e) => setRecherche(e.target.value)} autoComplete="off" /></label>
           <div className="jgrp">Conversations</div>
-          <div className="jlist" id="jarchlist">
+          <div className="jlist" id="jarchlist" style={LISTE_ENTIERE}>
             {actif && !recherche.trim() && (
               <div className="jit on"><span className="jdot" /><div className="jit-t"><strong>{titreOuvert}</strong><small>En cours · {tours.length} message{tours.length > 1 ? 's' : ''}</small></div></div>
             )}
@@ -402,7 +425,7 @@ export function Jarvis(p: PropsJarvis) {
           {p.iterations && (
             <>
               <div className="jgrp">Dernières itérations</div>
-              <div className="jlist">
+              <div className="jlist" style={LISTE_ENTIERE}>
                 {p.iterations.length ? p.iterations.map((it) => (
                   <Lien key={it.id} className="jit jit-b" href={it.href}>
                     <span className="jic"><Ic n="loop" /></span>
@@ -505,18 +528,18 @@ export function Jarvis(p: PropsJarvis) {
       <section className="sec">
         {/* `entete` · LA phrase de source des chiffres clés (`chiffresClesMeta`), la même que l'Accueil, Analytics et le Radar (D2). */}
         <div className="sech"><h2>{kpi.titre}</h2><span className="faint" style={{ fontSize: '12.5px' }} {...(kpi.entete ? { 'data-source-meta': '' } : {})}>{kpi.entete ?? (kpi.etat === 'vide' ? `${kpi.periode} · ${kpi.plateforme} · aucune source branchée` : `${kpi.periode} · ${kpi.plateforme}`)}</span></div>
-        <div className="grid4">
+        <div className="grid4" style={telephone ? CHIFFRES_TELEPHONE : undefined}>
           {kpi.etat === 'vide'
             ? kpi.cartes.map((k) => (
               <div className="tile kfig" key={k.cle}>
-                <span className="lbl">{k.libelle}</span><span className="v" data-chiffre-meta={k.cle}>{VALEUR_ABSENTE}</span>
+                <span className="lbl">{k.libelle}</span><span className="v" data-chiffre-meta={k.cle} style={telephone ? VALEUR_TELEPHONE : undefined}>{VALEUR_ABSENTE}</span>
                 <span className="d" style={{ color: 'var(--fg3)' }}>{kpi.entete ? kpi.periode : 'Aucune source'}</span>
                 <Lien className="btn sm" href={kpi.lien} style={{ justifySelf: 'start' }}>{kpi.lienLibelle}</Lien>
               </div>
             ))
             : kpi.kpis.map((k) => (
               <div className="tile kfig" key={k.cle}>
-                <span className="lbl">{k.libelle}</span><span className="v" data-chiffre-meta={k.cle}>{k.valeur}</span>
+                <span className="lbl">{k.libelle}</span><span className="v" data-chiffre-meta={k.cle} style={telephone ? VALEUR_TELEPHONE : undefined}>{k.valeur}</span>
                 <span className="d" style={{ color: 'var(--fg3)' }}>{k.variation ? `${k.variation} · ${kpi.periode}` : kpi.periode}</span>
                 <button className="btn sm" type="button" onClick={() => preparer(`Pourquoi mon indicateur ${k.libelle} évolue-t-il ainsi ?`)} disabled={!p.marque || enCours} style={{ justifySelf: 'start' }}>Demander pourquoi</button>
               </div>
@@ -661,7 +684,7 @@ function Annexes({ a, marque }: { a: AnnexesJarvis; marque: string }) {
       {a.projets.length > 0 && (
         <>
           <div className="jgrp">Projets</div>
-          <div className="jlist">
+          <div className="jlist" style={LISTE_ENTIERE}>
             {a.projets.map((pr) => (
               <Lien key={pr.id} className="jit jit-b" href={pr.href} title={pr.titre}>
                 <span className="jic"><Ic n="brush" /></span>
@@ -672,7 +695,7 @@ function Annexes({ a, marque }: { a: AnnexesJarvis; marque: string }) {
         </>
       )}
       <div className="jgrp">Contexte</div>
-      <div className="jlist">
+      <div className="jlist" style={LISTE_ENTIERE}>
         {a.completude && (
           <Lien className="jit jit-b" href={a.completude.ficheHref} title="Compléter la fiche marque">
             <span className="jic"><Ic n="tag" /></span>
