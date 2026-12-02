@@ -61,7 +61,7 @@ export function styleLienEnLigne(hauteur: number, largeur: number, zoom = 1): Re
 }
 
 /** Une boîte à l'écran (`getBoundingClientRect`). */
-export interface BoiteEcran { top: number; bottom: number; left: number; right: number }
+export interface BoiteLien { top: number; bottom: number; left: number; right: number }
 
 /**
  * La zone étendue d'un lien ne doit recouvrir AUCUN autre contrôle · pour
@@ -71,7 +71,7 @@ export interface BoiteEcran { top: number; bottom: number; left: number; right: 
  * garde sa taille (mesuré au banc · « voir toutes les marques » mordait d'1 px
  * sur la première carte projet).
  */
-export function chevauchementsLien(zone: BoiteEcran, texte: BoiteEcran, voisins: readonly BoiteEcran[]): { haut: number; bas: number; gauche: number; droite: number } {
+export function chevauchementsLien(zone: BoiteLien, texte: BoiteLien, voisins: readonly BoiteLien[]): { haut: number; bas: number; gauche: number; droite: number } {
   const r = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   for (const v of voisins) {
     const ix = Math.min(zone.right, v.right) - Math.max(zone.left, v.left);
