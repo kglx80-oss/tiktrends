@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { partSolde } from '@tiktrends/core';
+import { STYLE_EN_TETE_TELEPHONE, outilsEnTete, partSolde } from '@tiktrends/core';
 import { useSpatial } from '../coquille/contexte';
 import { Anneau, Ic, Lien, formatNombre } from './base';
 import { Touche, useToucheVisible } from './touches';
@@ -28,22 +28,33 @@ export function PastilleCredits() {
  * L'en-tête d'une vue (`header.top`) · titre, sous-titre, et les outils de la
  * maquette : recherche (Ctrl K ou ⌘ K, lue dans la table), cloche, crédits, avatar. `outils="credits"` · la
  * variante courte de la maquette (Jarvis) : crédits et avatar seuls.
+ *
+ * Au téléphone (règles · `en-tete`, noyau), les outils restent sur la ligne du
+ * titre au lieu d'occuper une rangée à eux · la recherche, masquée par la
+ * feuille, revient en rond de 44 px (seul point d'entrée de la palette sans
+ * clavier) · les crédits se regroupent dans le menu profil. Le bureau et le
+ * rendu serveur ne changent pas.
  */
 export function EnTete({ titre, sous, outils = 'complets' }: { titre: ReactNode; sous?: ReactNode; outils?: 'complets' | 'credits' }) {
   const { utilisateur, nonLues, ouvrirPalette, basculer, panneau } = useSpatial();
   // Lot 13 ter · la touche de la recherche, lue dans la table · Ctrl K, ⌘ K sur Mac (jamais coupée).
   const recherche = useToucheVisible('recherche');
+  const telephone = useTelephone();
+  const montres = outilsEnTete(outils, telephone);
+  const st = telephone ? STYLE_EN_TETE_TELEPHONE : null;
   return (
-    <header className="top">
-      <div className="ttl">{sous != null && <small>{sous}</small>}<h1>{titre}</h1></div>
-      <div className="tools">
+    <header className="top" style={st?.entete}>
+      <div className="ttl" style={st?.titre}>{sous != null && <small style={st?.sous}>{sous}</small>}<h1 style={st?.h1}>{titre}</h1></div>
+      <div className="tools" style={st?.outils}>
         {outils === 'complets' ? (
           <>
-            <button className="search" type="button" id="srch" aria-keyshortcuts={recherche?.aria} onClick={ouvrirPalette}><Ic n="search" />Rechercher<Touche t={recherche} nu /></button>
+            {st
+              ? <button className="search" type="button" id="srch" aria-label="Rechercher" aria-keyshortcuts={recherche?.aria} onClick={ouvrirPalette} style={st.recherche}><Ic n="search" s={false} /></button>
+              : <button className="search" type="button" id="srch" aria-keyshortcuts={recherche?.aria} onClick={ouvrirPalette}><Ic n="search" />Rechercher<Touche t={recherche} nu /></button>}
             <button className="bell" id="bell" type="button" aria-haspopup="dialog" aria-expanded={panneau === 'notifs'} aria-label={nonLues ? `Notifications · ${nonLues} non lue${nonLues > 1 ? 's' : ''}` : 'Notifications'} onClick={() => basculer('notifs')}>
               <Ic n="bell" s={false} />{nonLues > 0 && <span className="nb">{nonLues > 99 ? '99+' : nonLues}</span>}
             </button>
-            <PastilleCredits />
+            {montres.includes('credits') && <PastilleCredits />}
             <button className="me" id="me" type="button" aria-haspopup="dialog" aria-expanded={panneau === 'profil'} aria-label={`${utilisateur.nom || utilisateur.email}, profil`} onClick={() => basculer('profil')}>{utilisateur.initiales}</button>
           </>
         ) : (
