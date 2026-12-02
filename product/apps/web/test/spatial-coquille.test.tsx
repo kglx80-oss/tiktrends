@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { entreesRail, entreesRailEspace, modulesMobiles, type GroupePalette } from '@tiktrends/core';
-import { squelette, fragmentReference } from './spatial/parite';
+import { squelette, fragmentReference, parite, type CorrectifParite } from './spatial/parite';
 import { attendreEtat, pasDansAct, SONDAGES_ABSENCE } from './helpers/attendre-etat';
 
 /**
@@ -183,8 +183,17 @@ describe('Spatial · surcouches · parité avec la maquette', () => {
     egal(retirer(tiroir({}), SANS_COUT), ref('_jarvis'));
   });
 
+  /**
+   * Écart déclaré · la feuille donne `height:38px` (et un cadre, un fond) à `.me`,
+   * l'avatar de l'en-tête · la même classe pose la bulle `.jm.me` à 38 px, une
+   * longue question la débordait et la réponse la recouvrait (recette du
+   * 1er décembre). La bulle les neutralise en ligne (`STYLE_QUESTION_JARVIS`).
+   */
+  const QUESTION_HAUTEUR: CorrectifParite = { selecteur: '.jm.me', style: ['height', 'border', 'background'], motif: 'bulle de question à 38 px (`.me` de l’avatar) · la réponse la recouvrait' };
+  const egalFil = (rendu: string, route: string) => { const p = parite(retirer(rendu, SANS_COUT), route, { correctifs: [QUESTION_HAUTEUR] }); expect(p.rendu).toEqual(p.reference); };
+
   it('Jarvis · une question, une réponse (copier)', () => {
-    egal(retirer(tiroir({ tours: [{ id: '1', moi: true, texte: 'q' }, { id: '2', moi: false, texte: 'r' }] }), SANS_COUT), ref('_jarvis-fil'));
+    egalFil(tiroir({ tours: [{ id: '1', moi: true, texte: 'q' }, { id: '2', moi: false, texte: 'r' }] }), '_jarvis-fil');
   });
 
   /**
@@ -199,7 +208,7 @@ describe('Spatial · surcouches · parité avec la maquette', () => {
   });
 
   it('Jarvis · pendant la réponse (points d’attente)', () => {
-    egal(retirer(tiroir({ tours: [{ id: '1', moi: true, texte: 'q' }, { id: '2', moi: false, texte: 'r' }, { id: '3', moi: true, texte: 'x' }], partiel: '' }), SANS_COUT), ref('_jarvis-attente'));
+    egalFil(tiroir({ tours: [{ id: '1', moi: true, texte: 'q' }, { id: '2', moi: false, texte: 'r' }, { id: '3', moi: true, texte: 'x' }], partiel: '' }), '_jarvis-attente');
   });
 
   it('Bienvenue · l’écran sous le parcours (scan et pub d’exemple retirés)', () => {
