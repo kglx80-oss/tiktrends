@@ -1,6 +1,6 @@
 import { EnTete, Ic, Lien, SousNav, Vue } from '../../communs';
 import type { CibleACompleter, EtapeConfigurationMarque } from '@tiktrends/core';
-import { CarteFavicon, SyncSite, type ActionFormulaire, type PropsFaviconMarque, type PropsSyncSite } from './base';
+import { CarteFavicon, PASTILLE_VALEUR, SyncSite, type ActionFormulaire, type PropsFaviconMarque, type PropsSyncSite } from './base';
 import { AjoutAssets, AnnonceRetour, BoutonServeur, CarteConfiguration, CompleterChamp } from './interactifs';
 
 /**
@@ -77,22 +77,22 @@ export function Marque(p: PropsMarque) {
         <section className="tile">
           <div className="lbl">Couleurs et ton</div>
           {p.couleurs.length > 0 && <div className="sw">{p.couleurs.map((c) => <i key={c} style={{ background: c }} />)}</div>}
-          {p.ton.length > 0 && <div className="chips">{p.ton.map((t) => <span className="pill" key={t}>{t}</span>)}</div>}
+          {p.ton.length > 0 && <div className="chips">{p.ton.map((t) => <span className="pill" key={t} style={PASTILLE_VALEUR}>{t}</span>)}</div>}
           {p.couleurs.length === 0 && p.ton.length === 0 && vide('Ni couleur ni ton renseignés')}
         </section>
         <section className="tile">
           <div className="lbl">Produit phare</div>
           {p.produit
-            ? <div className="prod">{p.produit.image ? <img src={p.produit.image} alt={p.produit.nom} /> : <span className="ico"><Ic n="tag" /></span>}<div><h3>{p.produit.nom}</h3><p className="muted num">{p.produit.detail}</p></div></div>
+            ? <div className="prod">{p.produit.image ? <img src={p.produit.image} alt={p.produit.nom} /> : <span className="ico"><Ic n="tag" /></span>}<div style={{ minWidth: 0, overflowWrap: 'anywhere' }}><h3>{p.produit.nom}</h3><p className="muted num">{p.produit.detail}</p></div></div>
             : vide('Aucun produit · ajoute-le dans Offre')}
         </section>
         <section className="tile">
           <div className="lbl"><Ic n="check" />Peut affirmer</div>
-          {p.affirmer.length > 0 ? <div className="chips">{p.affirmer.map((t) => <span className="pill g" key={t}>{t}</span>)}</div> : vide('Aucune promesse renseignée')}
+          {p.affirmer.length > 0 ? <div className="chips">{p.affirmer.map((t) => <span className="pill g" key={t} style={PASTILLE_VALEUR}>{t}</span>)}</div> : vide('Aucune promesse renseignée')}
         </section>
         <section className="tile">
           <div className="lbl"><Ic n="x" />Ne doit jamais dire</div>
-          {p.interdits.length > 0 ? <div className="chips">{p.interdits.map((t) => <span className="pill r" key={t}>{t}</span>)}</div> : vide('Aucun mot à éviter renseigné')}
+          {p.interdits.length > 0 ? <div className="chips">{p.interdits.map((t) => <span className="pill r" key={t} style={PASTILLE_VALEUR}>{t}</span>)}</div> : vide('Aucun mot à éviter renseigné')}
           <p className="faint" style={{ fontSize: '11.5px', marginTop: 10 }}>Jarvis reçoit ces mots comme « à éviter » dans chaque texte généré.</p>
         </section>
         <section className="tile wide">
@@ -101,7 +101,7 @@ export function Marque(p: PropsMarque) {
             ? p.audiences.map((a) => (
               <div className="aud" key={a.nom}>
                 <span className="av" style={{ background: a.teinte }}>{a.initiale}</span>
-                <div style={{ flex: 1 }}><strong>{a.nom}</strong>{a.detail && <p className="muted" style={{ fontSize: '12.5px' }}>{a.detail}</p>}</div>
+                <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}><strong>{a.nom}</strong>{a.detail && <p className="muted" style={{ fontSize: '12.5px' }}>{a.detail}</p>}</div>
                 {a.etiquette && <span className="pill">{a.etiquette}</span>}
               </div>
             ))

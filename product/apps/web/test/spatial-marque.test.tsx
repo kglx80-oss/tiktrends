@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { carteConfigurationMarque, lireReglesMarque, ajouterRegleMarque } from '@tiktrends/core';
-import { parite } from './spatial/parite';
+import { parite, type CorrectifParite } from './spatial/parite';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/brands/b1',
@@ -42,6 +42,30 @@ const favicon: PropsFaviconMarque = { brandId: 'b1', image: null, initiale: 'A',
 const sync: PropsSyncSite = { brandId: 'b1', site: 'a.fr', relancer: action, raison: null, cout: 5 };
 const nav = sousNavMarque('b1');
 
+/**
+ * Écarts DÉCLARÉS · valeurs longues (banc 2026-12-01, recette propriétaire #12) ·
+ * la feuille de la maquette pose `.pill{white-space:nowrap}` dans des tuiles
+ * `overflow:hidden`, et des colonnes flexibles sans `min-width:0` · une valeur
+ * saisie longue y était rognée net (« Peut affirmer », +105 px à 1440, +117 à
+ * 390) ou poussait sa colonne. Chaque correctif est un style en ligne, posé
+ * aux seules places qui portent une valeur de la fiche.
+ */
+const PASTILLE = ['white-space', 'max-width', 'overflow-wrap'];
+const VALEURS_LONGUES = {
+  sync: { selecteur: 'section.tile > div[style*="320px"]', style: ['overflow-wrap'], motif: 'le domaine du site, sans espace, passe à la ligne' },
+  favicon: { selecteur: '.favt', style: ['overflow-wrap'], motif: '« Récupéré depuis <domaine> » passe à la ligne' },
+  dd: { selecteur: 'dl.kv2 > dd', style: ['overflow-wrap'], motif: 'une valeur sans espace (adresse, domaine) passe à la ligne dans sa colonne' },
+  options: { selecteur: 'dl.kv2 > dd > .opt2', style: PASTILLE, motif: 'un tag, une langue, un ton long passe à la ligne, jamais plus large que sa rangée' },
+  pastillesKv: { selecteur: 'dl.kv2 > dd > .pill', style: PASTILLE, motif: 'un mot à utiliser / éviter long passe à la ligne' },
+  chips: { selecteur: '.brand .chips > .pill', style: PASTILLE, motif: '« Peut affirmer » · la promesse était rognée net au bord de la tuile' },
+  produit: { selecteur: '.prod > div', style: ['min-width', 'overflow-wrap'], motif: 'le nom du produit phare passe à la ligne à côté de sa photo' },
+  audience: { selecteur: '.aud > div', style: ['min-width', 'overflow-wrap'], motif: 'le nom d’un persona passe à la ligne à côté de son initiale' },
+} satisfies Record<string, CorrectifParite>;
+const C = VALEURS_LONGUES;
+const CORRECTIFS_MARQUE = [C.sync, C.favicon, C.chips, C.produit, C.audience];
+const CORRECTIFS_IDENTITE = [C.sync, C.favicon, C.dd, C.options, C.pastillesKv];
+const CORRECTIFS_OFFRE = [C.sync, C.dd, C.options, C.pastillesKv];
+
 describe('Spatial · Marque · parité de structure avec la maquette', () => {
   it('« Marque » (vue d’ensemble) reproduit la maquette', () => {
     const carte = carteConfigurationMarque({ manquesFiche: 5, metaConnecte: false, concurrentsSuivis: 0, concurrentsRenseignes: 2, sauvegardes: 0, lotsLances: 0, personnes: 1 }, 'b1');
@@ -63,7 +87,7 @@ describe('Spatial · Marque · parité de structure avec la maquette', () => {
       />,
     );
     // `.favv` · la maquette dessine un SVG fictif, l'écran montre la vraie image (logo ou favicon du site).
-    const p = parite(html, 'marque', { ignorer: ['.favv'] });
+    const p = parite(html, 'marque', { ignorer: ['.favv'], correctifs: CORRECTIFS_MARQUE });
     expect(p.rendu).toEqual(p.reference);
   });
 
@@ -83,7 +107,7 @@ describe('Spatial · Marque · parité de structure avec la maquette', () => {
         vocabulaire={[{ dt: 'a', dd: { type: 'pastilles', classe: 'g', pastilles: ['a', 'b', 'c', 'd'] } }, { dt: 'b', dd: { type: 'pastilles', classe: 'r', pastilles: ['a', 'b', 'c'] } }]}
       />,
     );
-    const p = parite(html, 'identite', { ignorer: ['.favv'] });
+    const p = parite(html, 'identite', { ignorer: ['.favv'], correctifs: CORRECTIFS_IDENTITE });
     expect(p.rendu).toEqual(p.reference);
   });
 
@@ -106,7 +130,7 @@ describe('Spatial · Marque · parité de structure avec la maquette', () => {
     // des filtres CSS (`filter:hue-rotate`) · nos lignes montrent la vraie photo.
     // 3e tuile · « Offres & conditions » n'a aucune table · l'écran dit l'état
     // vide au lieu des trois offres d'exemple (la tuile elle-même est comparée).
-    const p = parite(html, 'offre', { ignorer: ['.prow', '.grid2 > section:nth-child(3)'] });
+    const p = parite(html, 'offre', { ignorer: ['.prow', '.grid2 > section:nth-child(3)'], correctifs: CORRECTIFS_OFFRE });
     expect(p.rendu).toEqual(p.reference);
   });
 
@@ -166,7 +190,7 @@ describe('Spatial · Marque · parité de structure avec la maquette', () => {
     const nettoye = sansOffres(html);
     expect(nettoye, 'un ajout du lot 9 bis manque, est en trop ou hors de sa place').not.toBe(html);
     // `.prow` · leurs enfants (photo produit, gestes) restent ignorés comme avant · la tuile des offres, elle, est comparée.
-    const p = parite(nettoye, 'offre', { ignorer: ['.prow'] });
+    const p = parite(nettoye, 'offre', { ignorer: ['.prow'], correctifs: CORRECTIFS_OFFRE });
     expect(p.rendu).toEqual(p.reference);
   });
 
@@ -206,7 +230,7 @@ describe('Spatial · Marque · parité de structure avec la maquette', () => {
     expect(sansOffres(html), 'un « Dans les tests » non déclaré passerait').toBe(html);
     const nettoye = sansOffres(html, 2);
     expect(nettoye, '« Dans les tests » manque, est en trop ou hors de sa place').not.toBe(html);
-    const p = parite(nettoye, 'offre', { ignorer: ['.prow'] });
+    const p = parite(nettoye, 'offre', { ignorer: ['.prow'], correctifs: CORRECTIFS_OFFRE });
     expect(p.rendu).toEqual(p.reference);
   });
 
