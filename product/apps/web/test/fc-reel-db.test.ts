@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { dossiersTemporaires } from './helpers/dossiers-temporaires';
 import { randomUUID } from 'node:crypto';
 
 /**
@@ -57,6 +57,10 @@ function espion(coutUsd = 0) {
   return { a, appels };
 }
 
+// Supprimés en fin de fichier (`dossiers-temporaires.ts`) · 11 restaient dans /tmp à chaque exécution.
+const dossierRefus = dossiersTemporaires('fc-reel-refus-');
+const dossierOk = dossiersTemporaires('fc-reel-ok-');
+
 const TABLES = { runs: schema.studioPromptRuns, depenses: schema.aiSpend, evaluations: schema.studioPromptEvaluations, audit: schema.studioAuditEvents, espaces: schema.workspaces, jobs: schema.studioJobs, devis: schema.studioQuotes };
 async function lignes(): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
@@ -66,7 +70,7 @@ async function lignes(): Promise<Record<string, number>> {
 
 async function refusSansTrace(e: Partial<Parameters<typeof lancerCampagneReelle>[0]>): Promise<string[]> {
   const s = espion();
-  const racine = mkdtempSync(join(tmpdir(), 'fc-reel-refus-'));
+  const racine = dossierRefus();
   const avant = await lignes();
   const r = await lancerCampagneReelle({ budgetBrut: '1', cas: CAS, adaptateur: s.a, medias: null, racine, ...e });
   expect(r.ok, 'la campagne réelle aurait dû être refusée').toBe(false);
@@ -146,7 +150,7 @@ describe('--reel refusé · 0 appel, 0 ligne, 0 dossier', () => {
 describe('contrôle positif · la porte s’ouvre seulement avec les trois conditions', () => {
   it('budget = devis, sous le plafond, approbation valide : la campagne part, une seule fois', async () => {
     const s = espion();
-    const racine = mkdtempSync(join(tmpdir(), 'fc-reel-ok-'));
+    const racine = dossierOk();
     const r = await lancerCampagneReelle({ budgetBrut: '0.528', cas: CAS, adaptateur: s.a, medias: null, racine });
     if (!r.ok) throw new Error(JSON.stringify(r.refus));
     expect(s.appels).toEqual(['studio-prompt:jarvis.route', 'studio-prompt:document.patch', 'studio-prompt:batch.plan', 'studio-prompt:jarvis.route']);
