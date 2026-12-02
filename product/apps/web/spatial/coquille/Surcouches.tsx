@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { ATTRIBUT_PREFERENCE_THEME, COULEUR_BARRE_SPATIALE, PREFERENCES_THEME, creditsDansMenuProfil, filtrerPalette, indicationPalette, selectionVoisine, typeEntreePalette, type EntreePalette, type GroupePalette, type PreferenceTheme, type SignalLogoAReimporter } from '@tiktrends/core';
+import { ATTRIBUT_PREFERENCE_THEME, COULEUR_BARRE_SPATIALE, PREFERENCES_THEME, creditsDansMenuProfil, filtrerPalette, indicationPalette, selectionVoisine, typeEntreePalette, type EntreeModule, type EntreePalette, type GroupePalette, type PreferenceTheme, type SignalLogoAReimporter } from '@tiktrends/core';
 import { appliquerTheme, preferenceCourante } from '../../lib/theme-preference';
 import { Ic, Lien } from '../communs/base';
 import { PastilleCredits, useTelephone } from '../communs/client';
@@ -239,7 +239,7 @@ const FOND_SURVOL_FEUILLE = '#ffffff26';
  * changer de marque ou en ajouter une. Un bouton (il ouvre une feuille, il ne
  * navigue pas), dessiné comme les liens de la feuille (`.sheet a`, survol compris).
  */
-export function FeuilleModules({ modules, marque }: { modules: EntreePalette[]; marque?: { nom: string | null; onOuvrir: () => void } }) {
+export function FeuilleModules({ modules, marque }: { modules: EntreeModule[]; marque?: { nom: string | null; onOuvrir: () => void } }) {
   return (
     <>
       <strong>Tous les modules</strong>
@@ -252,7 +252,13 @@ export function FeuilleModules({ modules, marque }: { modules: EntreePalette[]; 
           <span style={{ display: 'grid', minWidth: 0 }}><span>Changer de marque</span>{marque.nom && <small className="faint" style={{ overflowWrap: 'anywhere' }}>{marque.nom}</small>}</span>
         </button>
       )}
-      {modules.map((m) => <Lien key={m.cle} href={m.href}><Ic n={m.icone} />{m.titre}</Lien>)}
+      {/* Le compteur du rail du bureau (`rbadge`, même classe), posé dans la ligne · le nom du lien le dit en mots. */}
+      {modules.map((m) => (
+        <Lien key={m.cle} href={m.href} aria-label={m.pastille ? `${m.titre} · ${m.pastille.libelle}` : undefined}>
+          <Ic n={m.icone} />{m.titre}
+          {m.pastille && <span className="rbadge" aria-hidden="true" data-pastille-module="" style={{ position: 'static', marginLeft: 'auto' }}>{m.pastille.valeur}</span>}
+        </Lien>
+      ))}
     </>
   );
 }
