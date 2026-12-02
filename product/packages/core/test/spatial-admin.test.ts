@@ -4,6 +4,7 @@ import {
   comptesARisque, coutsParFournisseur, estEnEssai, estPayant, etatAttente, fluxDirect, indicateursSav, inscriptions, ligneRisqueAffichee, ltvMoyenne,
   margeBrutePonderee, margesOperations, mrrPlateforme, niveauRisque, noteRepartitionMrr, parcoursInscription, partsMrr, rapprochementStripe,
   rentabiliteForfaits, resiliationsParMois, roleVoitRubrique, rubriquesApresBascule, signauxRisque, tauxChurn30, traceMrr, MARGE_CIBLE_PCT, VALEUR_ABSENTE,
+  libellePrixForfait, revenuMensuelHt, ORDRE_FORFAITS_PLATEFORME,
   type EspacePlateforme, type TarifsPlateforme, type TicketPlateforme,
 } from '../src';
 
@@ -82,7 +83,7 @@ describe('Tour de contrôle · risque (des faits, pas un score)', () => {
     ], TARIFS, MAINTENANT);
     expect(l.map((c) => c.id)).toEqual(['c', 'b', 'a', 'e']);
     expect(l.find((c) => c.id === 'e')!.essai).toBe(true);
-    expect(ligneRisqueAffichee(l[0]!, TARIFS)).toMatchObject({ cles: ['core', 'critique'], risque: { libelle: '1 signal', classe: 'r' }, prix: '99 € / mois' });
+    expect(ligneRisqueAffichee(l[0]!, TARIFS)).toMatchObject({ cles: ['core', 'critique'], risque: { libelle: '1 signal', classe: 'r' }, prix: '99 € HT / mois' });
     expect(ligneRisqueAffichee(l[3]!, TARIFS)).toMatchObject({ forfait: { libelle: 'Essai', classe: 'c' }, prix: 'Essai', cles: ['core', 'essai'] });
   });
 });
@@ -262,5 +263,34 @@ describe('Tour de contrôle · formats', () => {
     expect(adminVariation(14.2, 'x')).toEqual({ texte: '▲ +14 %', classe: 'up' });
     expect(adminVariation(-6, 'x')).toEqual({ texte: '▼ −6 %', classe: 'dn' });
     expect(adminVariation(null, 'aucune')).toEqual({ texte: 'aucune', classe: '' });
+  });
+});
+
+describe('Tour de contrôle · revenu mensuel HT des deux offres', () => {
+  it('offre actuelle · le prix, HT (CGV) · facturation sans effet', () => {
+    expect(revenuMensuelHt('core', 99, 'mensuel')).toBe(99);
+    expect(revenuMensuelHt('business', 990, 'annuel')).toBe(990);
+  });
+  it('offre V2 · TTC → HT au centime, l’annuel remisé de 30 % et ramené au mois', () => {
+    expect(revenuMensuelHt('agence', 129, 'mensuel')).toBe(107.5);
+    expect(revenuMensuelHt('essentiel', 29, null)).toBe(24.17);
+    expect(revenuMensuelHt('pro', 49, 'annuel')).toBe(28.58);
+  });
+  it('le prix d’une formule dit sa base · HT, TTC ou gratuit', () => {
+    expect(libellePrixForfait('core', 99)).toBe('99 € HT');
+    expect(libellePrixForfait('pro', 49)).toBe('49 € TTC');
+    expect(libellePrixForfait('starter', 0)).toBe('Gratuit');
+    expect(libellePrixForfait('plus', 299.5)).toBe('299,50 € HT');
+  });
+  it('MRR · un abonné V2 compte (avant · lu comme Starter, gratuit), sur la base HT', () => {
+    const t = { ordre: ORDRE_FORFAITS_PLATEFORME, libelles: {}, prix: { core: 99, agence: 129, pro: 49 }, credits: {} };
+    const e = (id: string, forfait: string, facturation: 'mensuel' | 'annuel' | null) => ({
+      id, nom: id, forfait, type: 'normal', creeLe: new Date(), onboardeLe: null, essaiFinLe: null, abonnementStripe: true, statutAbonnement: 'active', facturation,
+      solde: 1, conso30: 0, aConsomme: false, derniereActivite: null, ticketsSansReponse: 0, profil: null,
+    });
+    const m = mrrPlateforme([e('a', 'core', null), e('b', 'agence', 'mensuel'), e('c', 'pro', 'annuel')], t);
+    expect(m.payants).toBe(3);
+    expect(m.mrr).toBe(235.08);
+    expect(m.parForfait.find((l) => l.forfait === 'agence')).toMatchObject({ abonnes: 1, mrr: 107.5, prix: 129, prixHt: 107.5 });
   });
 });

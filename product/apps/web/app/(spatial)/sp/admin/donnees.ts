@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { and, asc, count, desc, eq, gte, inArray, isNull, like, notInArray, or, sql } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import {
-  ACTIONS_SENSIBLES, ACTION_RAPPROCHEMENT_DEPENSE, ETATS_JOB_TERMINAUX, PREFIXE_AUDIT_PLATEFORME,
+  ACTIONS_SENSIBLES, ACTION_RAPPROCHEMENT_DEPENSE, ETATS_JOB_TERMINAUX, ORDRE_FORFAITS_PLATEFORME, PREFIXE_AUDIT_PLATEFORME,
   attendReponse, entreesAdminOuvertes, ligneRentabiliteTour, mrrPlateforme, nomEquipePlateforme, rentabiliteForfaits,
   type EvenementAuditLu, type MouvementTache, type TacheLue, type TacheMesurable, type TransitionLue, type EspacePlateforme, type GraviteIncident, type IncidentLu, type LigneRentabiliteTour, type NoteIncident,
   type TarifsPlateforme, type TicketPlateforme, type StatutTicket, type TypeTicket,
@@ -25,7 +25,8 @@ import { droitsSousNavAdmin } from '../../../../lib/onglets-reglages';
  */
 
 const JOUR = 86_400_000;
-const PLANS: Plan[] = ['starter', 'core', 'plus', 'business'];
+/** Toutes les formules · l'offre actuelle puis l'offre V2 (`ORDRE_FORFAITS_PLATEFORME`) · une formule absente serait lue comme Starter. */
+const PLANS: readonly Plan[] = ORDRE_FORFAITS_PLATEFORME;
 
 /**
  * La porte des écrans plateforme · la MÊME que les écrans V5 (`/admin`,
@@ -112,6 +113,7 @@ export async function chargerEspaces(maintenant: Date, tickets?: readonly Ticket
       id: w.id, nom: w.name, forfait: PLANS.includes(w.plan as Plan) ? w.plan : 'starter', type: w.accountKind,
       creeLe: w.createdAt as Date, onboardeLe: date(w.onboardedAt), essaiFinLe: date(w.trialEndsAt),
       abonnementStripe: !!w.stripeSubscriptionId, statutAbonnement: w.subscriptionStatus ?? null,
+      facturation: w.billingInterval === 'annuel' ? 'annuel' : w.billingInterval === 'mensuel' ? 'mensuel' : null,
       solde: w.creditsBalance, conso30: Number(a?.conso30 ?? 0), aConsomme: Number(a?.debits ?? 0) > 0,
       derniereActivite: date(a?.derniere ?? null), ticketsSansReponse: sansReponse.get(w.id) ?? 0,
       profil: onb.profile ? (PROFIL[onb.profile] ?? onb.profile) : null,

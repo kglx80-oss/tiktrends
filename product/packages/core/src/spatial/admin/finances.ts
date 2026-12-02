@@ -32,8 +32,10 @@ export interface RentabiliteForfait extends LigneForfait {
 /** La rentabilité par formule payante · `analyzePlanNet` (modèle économique du code). */
 export function rentabiliteForfaits(lignes: readonly LigneForfait[], markup?: number): RentabiliteForfait[] {
   return lignes.map((l) => {
-    const n = analyzePlanNet(l.libelle, l.prix, l.credits, markup);
-    return { ...l, coutIaPireCas: n.apiCostEur, fraisPaiement: n.paymentFeeEur, margePct: l.prix > 0 ? (n.grossEur / l.prix) * 100 : 0 };
+    // La marge se lit sur le prix HT · un prix V2 est TTC, sa TVA n'est pas un revenu.
+    const ht = l.prixHt ?? l.prix;
+    const n = analyzePlanNet(l.libelle, ht, l.credits, markup);
+    return { ...l, coutIaPireCas: n.apiCostEur, fraisPaiement: n.paymentFeeEur, margePct: ht > 0 ? (n.grossEur / ht) * 100 : 0 };
   });
 }
 

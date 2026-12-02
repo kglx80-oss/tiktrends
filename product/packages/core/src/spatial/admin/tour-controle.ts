@@ -22,7 +22,7 @@ import { VALEUR_ABSENTE } from '../../ponctuation-ecran';
 import { adminDateCourte, adminEuros, adminNombre, adminPourcent } from './format';
 import type { RentabiliteForfait } from './finances';
 import {
-  CLASSE_RISQUE, JOURS_INACTIVITE, enDefautDePaiement, estEnEssai, estPayant, libelleForfait, libelleRisque, mrrEspace, niveauRisque,
+  CLASSE_RISQUE, JOURS_INACTIVITE, enDefautDePaiement, estEnEssai, estPayant, libelleForfait, libellePrixForfait, libelleRisque, mrrEspace, niveauRisque,
   partCreditsUtilises, prixForfait, signauxRisque,
   type EspacePlateforme, type TarifsPlateforme,
 } from './plateforme';
@@ -336,7 +336,7 @@ export interface LigneRentabiliteTour { libelle: string; prix: string; abonnes: 
 
 export function ligneRentabiliteTour(r: RentabiliteForfait): LigneRentabiliteTour {
   return {
-    libelle: r.libelle, prix: adminEuros(r.prix), abonnes: adminNombre(r.abonnes), mrr: adminEuros(r.mrr),
+    libelle: r.libelle, prix: libellePrixForfait(r.forfait, r.prix), abonnes: adminNombre(r.abonnes), mrr: adminEuros(r.mrr),
     coutIa: adminEuros(r.coutIaPireCas, 2), frais: adminEuros(r.fraisPaiement, 2), marge: r.margePct, margeTexte: adminPourcent(r.margePct),
     churn: VALEUR_ABSENTE, ltv: VALEUR_ABSENTE,
   };

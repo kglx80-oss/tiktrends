@@ -12,6 +12,15 @@
  * dans le MRR. C'est volontairement plus strict que l'ancien tableau de bord,
  * qui additionnait le prix de la formule de TOUS les espaces.
  *
+ * ── Les deux offres, sur la MÊME base ───────────────────────────────────────
+ *
+ * L'offre actuelle (Starter, Core, Plus, Business) est vendue HT, l'offre V2
+ * (Essentiel, Pro, Agence) TTC, en mensuel ou en annuel (−30 %) · CGV et
+ * `offre/forfaits.ts`. Le MRR est un revenu HT par mois (`revenuMensuelHt`) ·
+ * une somme qui mêlerait HT et TTC n'aurait pas d'unité. Avant ce module, la
+ * Tour de contrôle ne connaissait que l'offre actuelle · un abonné V2 était lu
+ * comme Starter, gratuit · absent du MRR, des abonnés et du rapprochement.
+ *
  * ── Ce qui n'est PAS calculé, faute d'historique ─────────────────────────────
  *
  * L'outil n'enregistre ni le MRR mois par mois, ni le montant perdu à une
@@ -19,6 +28,8 @@
  * reconstituée. Les écrans affichent l'état vide qui le dit.
  */
 import { initialesAvatar } from '../avatar';
+import { FORFAITS_ACTUELS_ORDRE, FORFAITS_V2_ORDRE, REMISE_ANNUELLE_V2, estForfaitV2, type CleForfait } from '../../offre/forfaits';
+import { TVA_REFERENCE } from '../../offre/marges';
 import { adminMois } from './format';
 
 const JOUR = 86_400_000;
@@ -32,6 +43,36 @@ export const STATUTS_DEFAUT_PAIEMENT: readonly string[] = ['past_due', 'unpaid']
  * (`computePlatformMetrics`) : aucun mouvement de crédits sur 30 jours.
  */
 export const JOURS_INACTIVITE = 30;
+
+/**
+ * Les formules que la plateforme lit · l'offre actuelle, puis l'offre V2, jamais
+ * mélangées (`offre/forfaits.ts`). Une formule absente d'ici serait lue comme
+ * Starter · c'est ce qui effaçait les abonnés V2.
+ */
+export const ORDRE_FORFAITS_PLATEFORME: readonly CleForfait[] = [...FORFAITS_ACTUELS_ORDRE, ...FORFAITS_V2_ORDRE];
+
+export type FacturationPlateforme = 'mensuel' | 'annuel';
+
+const centimes = (eur: number) => Math.round(eur * 100) / 100;
+
+/**
+ * Le revenu HT d'un mois d'abonnement, au prix catalogue en vigueur `prix`
+ * (mensuel, tel que `plan_config` le donne) · offre actuelle · le prix, HT
+ * (CGV) ; offre V2 · TTC, l'annuel remisé (`REMISE_ANNUELLE_V2`) ramené au
+ * mois, puis la TVA de référence retirée (`TVA_REFERENCE`, France · le cas
+ * défavorable, comme `margeForfaitV2`). Au centime.
+ */
+export function revenuMensuelHt(forfait: string, prix: number, facturation?: FacturationPlateforme | null): number {
+  if (!estForfaitV2(forfait)) return prix;
+  const ttcMois = facturation === 'annuel' ? prix * (1 - REMISE_ANNUELLE_V2) : prix;
+  return centimes(ttcMois / (1 + TVA_REFERENCE));
+}
+
+/** « 99 € HT », « 49 € TTC », « Gratuit » · le prix catalogue d'une formule et sa base, dite. */
+export function libellePrixForfait(forfait: string, prix: number): string {
+  if (!(prix > 0)) return 'Gratuit';
+  return `${prix.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(prix) ? 0 : 2, maximumFractionDigits: 2 })} € ${estForfaitV2(forfait) ? 'TTC' : 'HT'}`;
+}
 
 /** Les tarifs effectifs (formules du code + surcharge en base `plan_config`). */
 export interface TarifsPlateforme {
@@ -54,6 +95,8 @@ export interface EspacePlateforme {
   essaiFinLe: Date | null;
   abonnementStripe: boolean;
   statutAbonnement: string | null;
+  /** Facturation Stripe (`workspaces.billing_interval`) · absente = mensuel. */
+  facturation?: FacturationPlateforme | null;
   solde: number;
   /** Crédits débités sur les 30 derniers jours. */
   conso30: number;
@@ -82,10 +125,19 @@ export function enDefautDePaiement(e: EspacePlateforme): boolean {
   return STATUTS_DEFAUT_PAIEMENT.includes(e.statutAbonnement ?? '');
 }
 
-/** MRR rapporté par un espace · son prix s'il est payant, 0 sinon. */
-export const mrrEspace = (e: EspacePlateforme, t: TarifsPlateforme) => (estPayant(e, t) ? prixForfait(t, e.forfait) : 0);
+/** MRR rapporté par un espace · son revenu mensuel HT s'il est payant (`revenuMensuelHt`), 0 sinon. */
+export const mrrEspace = (e: EspacePlateforme, t: TarifsPlateforme) => (estPayant(e, t) ? revenuMensuelHt(e.forfait, prixForfait(t, e.forfait), e.facturation) : 0);
 
-export interface LigneForfait { forfait: string; libelle: string; prix: number; credits: number; abonnes: number; mrr: number }
+export interface LigneForfait {
+  forfait: string; libelle: string;
+  /** Prix catalogue mensuel (HT pour l'offre actuelle, TTC pour l'offre V2). */
+  prix: number;
+  /** Le même prix, HT, en mensuel · la base des marges. Absent · `prix` (offre actuelle). */
+  prixHt?: number;
+  credits: number; abonnes: number;
+  /** Revenu mensuel HT des abonnés de la formule (annuels remisés compris). */
+  mrr: number;
+}
 
 export interface MrrPlateforme {
   mrr: number;
@@ -99,17 +151,18 @@ export interface MrrPlateforme {
 
 export function mrrPlateforme(espaces: readonly EspacePlateforme[], t: TarifsPlateforme): MrrPlateforme {
   const parForfait: LigneForfait[] = t.ordre.filter((f) => prixForfait(t, f) > 0).map((f) => ({
-    forfait: f, libelle: libelleForfait(t, f), prix: prixForfait(t, f), credits: t.credits[f] ?? 0, abonnes: 0, mrr: 0,
+    forfait: f, libelle: libelleForfait(t, f), prix: prixForfait(t, f), prixHt: revenuMensuelHt(f, prixForfait(t, f), 'mensuel'), credits: t.credits[f] ?? 0, abonnes: 0, mrr: 0,
   }));
   let mrr = 0, payants = 0;
   for (const e of espaces) {
     if (!estPayant(e, t)) continue;
     const l = parForfait.find((x) => x.forfait === e.forfait);
-    const p = prixForfait(t, e.forfait);
+    const p = mrrEspace(e, t);
     mrr += p; payants += 1;
-    if (l) { l.abonnes += 1; l.mrr += p; }
+    if (l) { l.abonnes += 1; l.mrr = centimes(l.mrr + p); }
   }
-  return { mrr, arr: mrr * 12, payants, arpu: payants ? mrr / payants : null, parForfait };
+  mrr = centimes(mrr);
+  return { mrr, arr: centimes(mrr * 12), payants, arpu: payants ? mrr / payants : null, parForfait };
 }
 
 /** Nombre d'espaces par formule (payants ou non) · l'écran des forfaits. */
@@ -334,7 +387,7 @@ export function ligneRisqueAffichee(c: CompteARisque, t: TarifsPlateforme) {
     cles: [c.forfait, ...(c.niveau === 'critique' ? ['critique'] : []), ...(c.essai ? ['essai'] : [])],
     forfait: c.essai ? { libelle: 'Essai', classe: 'c' as const } : { libelle: c.libelleForfait, classe: '' as const },
     risque: { libelle: libelleRisque(c.signaux.length), classe: (c.niveau === 'critique' ? 'r' : 'w') as 'r' | 'w' },
-    prix: c.essai ? 'Essai' : `${prixForfait(t, c.forfait).toLocaleString('fr-FR')} € / mois`,
+    prix: c.essai ? 'Essai' : `${libellePrixForfait(c.forfait, prixForfait(t, c.forfait))} / mois`,
     signal: c.signaux[0] ?? '',
     autres: c.signaux.slice(1).join(' · '),
   };

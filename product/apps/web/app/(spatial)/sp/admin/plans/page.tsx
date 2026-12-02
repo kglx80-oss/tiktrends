@@ -1,4 +1,4 @@
-import { VALEUR_ABSENTE, adminEuros, adminNombre, adminPluriel, adminPourcent, espacesParForfait, inscriptions } from '@tiktrends/core';
+import { FORFAITS_ACTUELS_ORDRE, VALEUR_ABSENTE, adminEuros, adminNombre, adminPluriel, adminPourcent, espacesParForfait, inscriptions, libellePrixForfait } from '@tiktrends/core';
 import { signupOpen } from '../../../../../lib/auth';
 import { planPurchasable } from '../../../../../lib/stripe';
 import { CREDIT_PACKS } from '../../../../../lib/credit-packs';
@@ -49,7 +49,7 @@ export default async function ForfaitsSpatial({ searchParams }: { searchParams?:
         const vendable = f === 'starter' ? signupOpen() : planPurchasable(f as Plan);
         return {
           cle: f, libelle: tarifs.libelles[f] ?? f,
-          prix: (tarifs.prix[f] ?? 0) > 0 ? adminEuros(tarifs.prix[f]) : 'Gratuit',
+          prix: libellePrixForfait(f, tarifs.prix[f] ?? 0),
           credits: adminNombre(tarifs.credits[f] ?? 0), abonnes: adminNombre(parForfait[f] ?? 0), annuel: VALEUR_ABSENTE, vendable,
           raisonVente: f === 'starter' ? (vendable ? 'Inscription libre ouverte' : 'Inscription sur invitation seulement') : (vendable ? 'Prix Stripe configuré sur le serveur' : 'Aucun prix Stripe configuré sur le serveur'),
         };
@@ -66,10 +66,11 @@ export default async function ForfaitsSpatial({ searchParams }: { searchParams?:
       ]}
       leviers={{
         espace: s.workspaceName, formule: tarifs.libelles[plan] ?? plan, formuleActuelle: plan,
-        prixFormule: (tarifs.prix[plan] ?? 0) > 0 ? `${adminEuros(tarifs.prix[plan])} / mois` : 'Gratuit',
+        prixFormule: (tarifs.prix[plan] ?? 0) > 0 ? `${libellePrixForfait(plan, tarifs.prix[plan] ?? 0)} / mois` : 'Gratuit',
         solde, allocation: `allocation ${adminNombre(PLAN_CREDITS[plan] ?? 0)} / mois`,
         abonnement: statut ? { libelle: statut, detail: 'géré par Stripe' } : { libelle: 'Aucun', detail: 'pilotage manuel' },
-        formules: tarifs.ordre.map((f) => ({ cle: f, libelle: `${tarifs.libelles[f] ?? f} · ${adminNombre(PLAN_CREDITS[f as Plan] ?? 0)} cr.` })),
+        // Le levier « appliquer une formule » garde l'offre actuelle seule · l'action n'en accepte pas d'autre.
+        formules: FORFAITS_ACTUELS_ORDRE.map((f) => ({ cle: f, libelle: `${tarifs.libelles[f] ?? f} · ${adminNombre(PLAN_CREDITS[f as Plan] ?? 0)} cr.` })),
         message: ok && OK[ok] ? { ok: true, texte: OK[ok] } : e && ERR[e] ? { ok: false, texte: ERR[e] } : null,
       }}
     />
