@@ -1,3 +1,4 @@
+import { LARGEUR_MIN_TABLE_TELEPHONE, styleTableDefilante } from '@tiktrends/core';
 import { Ic, Lien, Vue } from '../../communs';
 import { Barre, Kpis, Pill, TeteAdmin, Vide, sousNavVisible, type BandeauAdmin, type ClassePill, type KpiAdmin } from './base';
 import { ICONE_RACCOURCI_ADMIN, SOUS_NAV_ADMIN } from './sous-nav';
@@ -66,7 +67,7 @@ export function TourDeControle(p: PropsTourDeControle) {
       <div className="agrid2 sec">
         <section className="tile">
           <div className="sech"><h2>Rentabilité par forfait</h2><Lien className="more" href="/admin/finance">Détail <Ic n="arrow" /></Lien></div>
-          <div className="atable">
+          <div className="atable" data-table="rentabilite-tour" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.rentabiliteTour)}>
             <div className="atr ath" style={{ gridTemplateColumns: COLONNES_FORFAITS }}><span>Forfait</span><span>Abonnés</span><span>MRR</span><span>Marge</span></div>
             {p.forfaits.map((f) => (
               <div className="atr" style={{ gridTemplateColumns: COLONNES_FORFAITS }} key={f.libelle}><span><b>{f.libelle}</b> <small className="faint">{f.prix}</small></span><span>{f.abonnes}</span><span>{f.mrr}</span><span><Barre part={f.marge} />{f.margeTexte}</span></div>

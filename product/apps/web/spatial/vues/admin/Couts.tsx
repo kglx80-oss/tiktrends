@@ -1,3 +1,4 @@
+import { LARGEUR_MIN_TABLE_TELEPHONE, styleTableDefilante } from '@tiktrends/core';
 import { Anneau, Vue } from '../../communs';
 import { Barre, Kpis, Pill, TeteAdmin, Vide, type BandeauAdmin, type KpiAdmin } from './base';
 import { identiteFournisseur } from './fournisseurs';
@@ -83,7 +84,7 @@ export function Couts(p: PropsCouts) {
       </div>
       <section className="tile sec">
         <div className="sech"><h2>Marge par opération</h2><span className="faint" style={{ fontSize: '12.5px' }}>{p.legendeOperations}</span></div>
-        <div className="atable">
+        <div className="atable" data-table="operations" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.operationsCouts)}>
           <div className="atr ath" style={{ gridTemplateColumns: COL_O }}><span>Opération</span><span>Crédits</span><span>Revenu</span><span>Coût IA estimé</span><span>Marge</span></div>
           {p.operations.map((o) => (
             <div className="atr" key={o.libelle} style={{ gridTemplateColumns: COL_O }}>
@@ -140,7 +141,7 @@ export function Couts(p: PropsCouts) {
       {p.parPoste && (
         <section className="tile sec">
           <div className="sech"><h2>Où part l’argent</h2><span className="faint" style={{ fontSize: '12.5px' }}>Par poste · 30 j glissants</span></div>
-          <div className="atable">
+          <div className="atable" data-table="postes" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.postesCouts)}>
             {p.parPoste.map((a) => (
               <div className="atr" key={a.poste} style={{ gridTemplateColumns: '1.4fr 2fr .8fr .7fr' }}><span><b>{a.poste}</b></span><span><Barre part={a.part} /></span><span><b>{a.montant}</b></span><span className="faint">{a.appels}</span></div>
             ))}
@@ -151,7 +152,7 @@ export function Couts(p: PropsCouts) {
       {p.appels && (
         <section className="tile sec" id="appels" style={{ scrollMarginTop: 80 }}>
           <div className="sech"><h2>Derniers appels</h2><span className="faint" style={{ fontSize: '12.5px' }}>{p.appels.length ? `Les ${p.appels.length} plus récents` : 'Aucun'}</span></div>
-          <div className="atable">
+          <div className="atable" data-table="appels" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.appelsCouts)}>
             {p.appels.length > 0 && <div className="atr ath" style={{ gridTemplateColumns: COL_A }}><span>Quand</span><span>Fournisseur</span><span>Modèle</span><span>Poste</span><span>Jetons</span><span>Coût</span></div>}
             {p.appels.map((a) => (
               <div className="atr" key={a.id} style={{ gridTemplateColumns: COL_A }}><span className="faint">{a.quand}</span><span>{a.fournisseur}</span><span className="faint">{a.modele}</span><span>{a.poste}</span><span className="faint">{a.jetons}</span><span><b>{a.cout}</b></span></div>

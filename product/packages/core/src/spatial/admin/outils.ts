@@ -108,6 +108,26 @@ export const LARGEUR_MIN_TABLE_TELEPHONE = {
   // Retenu · 760 pour les deux · 700 suffit tout juste, un cran de marge pour
   // un nom de modèle plus long (la source garde trois lignes au plus).
   durees: 760, phases: 760,
+  // Coûts IA, console, vue d'ensemble · mesuré le 02/12 (banc, Chromium,
+  // iPhone 13 · 390 × 664, coquille réelle, données semées) · cellules rognées
+  // (`.atr > span`, `scrollWidth > clientWidth`) selon la largeur minimale. Les
+  // montants des « Derniers appels » s'y lisaient « 0,… $ » :
+  //
+  // | table                                   | col. | sans | 340 | 480 | 560 | 640 | 700 | retenu |
+  // | --------------------------------------- | ---- | ---- | --- | --- | --- | --- | --- | ------ |
+  // | Coûts · marge par opération             |  5   |  17  |  ·  |  0  |  0  |  0  |  0  |  560   |
+  // | Coûts · où part l'argent                |  4   |   1  |  ·  |  0  |  0  |  0  |  0  |  560   |
+  // | Coûts · derniers appels                 |  6   |   9  |  ·  |  2  |  1  |  0  |  0  |  760   |
+  // | Console · tous les espaces              |  6   |  12  |  ·  |  5  |  4  |  0  |  0  |  700   |
+  // | Console · comptes de test & beta        |  6   |   9  |  ·  |  1  |  1  |  0  |  0  |  700   |
+  // | Vue d'ensemble · rentabilité par forfait|  4   |   1  |  0  |  0  |  0  |  0  |  0  |  380   |
+  //
+  // Retenu · le seuil plus un cran (les vraies données sont plus longues ·
+  // « Derniers appels » prend 760 comme les durées, pour un nom de modèle du
+  // fournisseur). Toutes tiennent dans leur zone au bureau · 866 px (pleine
+  // largeur à 1280), 406 px (demi-tuile à 1280) pour la rentabilité · aucun
+  // défilement nouveau au bureau.
+  operationsCouts: 560, postesCouts: 560, appelsCouts: 760, espacesConsole: 700, essaisConsole: 700, rentabiliteTour: 380,
 } as const;
 
 /** Le style en ligne d'une table défilante (`.atable`) · ses lignes gardent leurs propres colonnes. */
