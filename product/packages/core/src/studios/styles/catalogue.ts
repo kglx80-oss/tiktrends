@@ -41,9 +41,13 @@
  * sous-pondérée dans le bloc, à revoir avec le gabarit (sans changer ici le
  * texte des prompts).
  *
- * Le texte d'un style est une consigne INTERNE · il reste côté serveur, jamais
- * montré au client (même règle que `VIDE_PROMPTS_SPATIAL`). Ce module n'est
- * donc PAS exporté par le baril `@tiktrends/core` (voir `styles/index.ts`).
+ * Le texte d'un style est une consigne INTERNE, à garder côté serveur (même
+ * règle que `VIDE_PROMPTS_SPATIAL`). Ce module n'est donc PAS atteint depuis
+ * le baril `@tiktrends/core` (voir `styles/index.ts`) · ce qui protège
+ * AUJOURD'HUI le texte des 8 RECETTES seulement. Les fragments des 14
+ * directions restent publics : ils viennent d'`AD_DIRECTIONS`
+ * (`ad-directions.ts`), exporté par le baril depuis avant ce lot · fuite
+ * antérieure, traitée par une PR dédiée (fragments hors baril, mêmes gardes).
  */
 
 import { AD_DIRECTIONS } from '../../ad-directions';
@@ -79,7 +83,22 @@ export interface StyleCreatif {
  * monter la version de SA direction : la table des empreintes consignées
  * (`test/styles-catalogue.test.ts`) refuse un texte changé à version égale.
  */
-export const VERSIONS_DIRECTIONS: Readonly<Record<string, string>> = Object.fromEntries(AD_DIRECTIONS.map((d) => [d.key, '1.0.0']));
+export const VERSIONS_DIRECTIONS: Readonly<Record<string, string>> = {
+  studio: '1.0.0',
+  lifestyle: '1.0.0',
+  editorial: '1.0.0',
+  nature: '1.0.0',
+  bold: '1.0.0',
+  cinematic: '1.0.0',
+  flatlay: '1.0.0',
+  energy: '1.0.0',
+  preuve: '1.0.0',
+  temoignage: '1.0.0',
+  comparatif: '1.0.0',
+  promo: '1.0.0',
+  main: '1.0.0',
+  affiche: '1.0.0',
+};
 
 /**
  * Le gabarit du bloc (libellés, ordre, séparateur) · versionné, et couvert par
@@ -143,12 +162,21 @@ export function styleParId(id: string | null | undefined): StyleCreatif | null {
  * libellé n'entre pas dans le prompt, il n'y entre pas.
  */
 export function empreinteStyle(s: StyleCreatif): string {
+  return empreinteContenu(formeEmpreinteStyle(s));
+}
+
+/**
+ * La forme EXACTE que `empreinteStyle` hache · exposée pour qu'un test vérifie
+ * ce qu'elle couvre (le bloc réellement envoyé dans chaque mode admis) sans
+ * dépendre de la table des empreintes consignées.
+ */
+export function formeEmpreinteStyle(s: StyleCreatif) {
   const f = s.fragments;
-  return empreinteContenu({
+  return {
     format: FORMAT_BLOC_STYLE, id: s.id, version: s.version, modes: [...s.modes],
     fragments: { scene: f.scene, lumiere: f.lumiere, finition: f.finition, typo: f.typo ?? null, disposition: f.disposition ?? null },
-    blocs: s.modes.map((m) => [m, blocStyle(s, m)]),
-  });
+    blocs: s.modes.map((m) => [m, blocStyle(s, m)] as const),
+  };
 }
 
 export function styleAdmis(s: StyleCreatif, mode: ModeStyle): boolean {
