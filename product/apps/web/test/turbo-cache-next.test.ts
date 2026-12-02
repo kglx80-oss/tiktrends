@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, matchesGlob } from 'node:path';
 
 /**
@@ -23,7 +23,14 @@ import { join, matchesGlob } from 'node:path';
  * Mutations faites (copie mktemp, restaurée, diff vide) :
  *  - retirer `"!.next/cache/**"` ⇒ « .next/cache/… serait archivé » ;
  *  - remplacer `".next/**"` par `"!.next/**"` ⇒ « .next/BUILD_ID ne serait
- *    plus archivé ».
+ *    plus archivé » ;
+ *  - ajouter `"@tiktrends/web#build"` à la racine, ou un `apps/web/turbo.json`
+ *    qui redéclare `outputs` ⇒ « surcharge … » (Turbo la préférerait à
+ *    `tasks.build`, la garde ne la lirait pas).
+ *
+ * La règle d'appariement est plus stricte que Turbo sur `!.next/cache` et
+ * `!.next/cache/*` (Turbo excluent aussi le sous-arbre) · faux rouge possible,
+ * jamais faux vert.
  */
 
 const TURBO = join(__dirname, '..', '..', '..', 'turbo.json');
@@ -52,6 +59,8 @@ const BUILD_NEXT = [
   '.next/server/app/page.js',
   '.next/static/chunks/main.js',
   '.next/standalone/apps/web/server.js',
+  '.next/types/routes.d.ts',
+  '.next/trace',
   'dist/index.js',
 ];
 
@@ -64,5 +73,32 @@ describe('turbo.json · sorties de build', () => {
   it('le reste du build Next et des paquets reste archivé', () => {
     const s = sortiesDuBuild();
     for (const c of BUILD_NEXT) expect(archive(s, c), `${c} ne serait plus archivé (sorties : ${JSON.stringify(s)})`).toBe(true);
+  });
+});
+
+const RACINE = join(__dirname, '..', '..', '..');
+
+/** Les tâches qui pourraient redéfinir les sorties d'un build sans passer par `tasks.build`. */
+function surchargesDuBuild(): string[] {
+  const trouvees: string[] = [];
+  const racine = JSON.parse(readFileSync(TURBO, 'utf8')) as { tasks: Record<string, unknown> };
+  for (const cle of Object.keys(racine.tasks)) if (cle.endsWith('#build')) trouvees.push(`turbo.json · ${cle}`);
+  for (const dossier of ['apps', 'packages']) {
+    for (const paquet of readdirSync(join(RACINE, dossier))) {
+      const f = join(RACINE, dossier, paquet, 'turbo.json');
+      if (!existsSync(f)) continue;
+      const conf = JSON.parse(readFileSync(f, 'utf8')) as { tasks?: Record<string, { outputs?: unknown }> };
+      for (const [cle, t] of Object.entries(conf.tasks ?? {})) {
+        if ((cle === 'build' || cle.endsWith('#build')) && t?.outputs !== undefined) trouvees.push(`${dossier}/${paquet}/turbo.json · ${cle}`);
+      }
+    }
+  }
+  return trouvees;
+}
+
+describe('turbo.json · aucune surcharge ne contourne les sorties de build', () => {
+  it('ni tâche `<paquet>#build` à la racine, ni `turbo.json` de paquet qui redéclare `outputs`', () => {
+    const s = surchargesDuBuild();
+    expect(s, `surcharge des sorties de build hors de \`tasks.build\` (la garde ne la lit pas, Turbo la préfère) : ${s.join(' ; ')}`).toEqual([]);
   });
 });
