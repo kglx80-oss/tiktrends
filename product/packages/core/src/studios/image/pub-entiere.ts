@@ -46,6 +46,7 @@ import type { ConsigneImage } from '../produit/compilation';
 import type { ReferenceProduitEpinglee } from '../produit/epinglage';
 import { lireTextesBrief, type TexteStudio } from '../textes/textes';
 import { idSourceProduit } from '../sources/produit';
+import { sectionStyle, type StyleFige } from '../styles/fige';
 
 /* ───────────────────────────── Le choix ──────────────────────────────────── */
 
@@ -325,8 +326,14 @@ export function sansInterditDeTexte(c: Pick<ConsigneImage, 'generationInstructio
  * mots imposés, français) avec la scène compilée, le format servi, le logo,
  * puis les composants protégés et les interdits du serveur, comme en calques
  * (`promptFal`). Jamais de « pas de texte ».
+ *
+ * Style figé (L3) · son bloc COMPLET (typographie et disposition comprises)
+ * prend la place de la direction artistique, juste après la scène · c'est le
+ * modèle qui écrit la typographie en entière, il doit savoir laquelle. Même
+ * section que `promptFal` (`sectionStyle`), charte de la marque comprise,
+ * APRÈS le style et déclarée prioritaire. Sans style, rien ne change.
  */
-export function promptFalPubEntiere(e: { consigne: ConsigneImage; pub: PubEntiere; ratio: string; avecProduit: boolean; logo: boolean; vuesProduit?: number }): { prompt: string; retires: string[] } {
+export function promptFalPubEntiere(e: { consigne: ConsigneImage; pub: PubEntiere; ratio: string; avecProduit: boolean; logo: boolean; vuesProduit?: number; style?: Pick<StyleFige, 'id' | 'version' | 'bloc' | 'charte'> | null }): { prompt: string; retires: string[] } {
   const s = sansInterditDeTexte(e.consigne);
   const copie: CopiePub = {
     headline: e.pub.copie.headline,
@@ -334,7 +341,7 @@ export function promptFalPubEntiere(e: { consigne: ConsigneImage; pub: PubEntier
     ...(e.pub.copie.benefits.length ? { benefits: [...e.pub.copie.benefits] } : {}),
     ...(e.pub.copie.cta ? { cta: e.pub.copie.cta } : {}),
   };
-  const parties = [promptPubEntiere({ copie, sceneBrief: s.instruction, avecProduit: e.avecProduit, format: e.ratio, sceneMax: TEXTE_MAX, logo: e.logo, ...(e.vuesProduit && e.vuesProduit > 1 ? { vuesProduit: e.vuesProduit } : {}) })];
+  const parties = [promptPubEntiere({ copie, sceneBrief: s.instruction, avecProduit: e.avecProduit, format: e.ratio, sceneMax: TEXTE_MAX, logo: e.logo, ...(e.vuesProduit && e.vuesProduit > 1 ? { vuesProduit: e.vuesProduit } : {}), ...(e.style ? { directionFigee: sectionStyle(e.style) } : {}) })];
   if (e.consigne.protectedComponents.length) parties.push(`Composants à préserver à l’identique : ${e.consigne.protectedComponents.join(' ; ')}.`);
   if (s.negatives.length) parties.push(`À éviter absolument : ${s.negatives.join(' ; ')}.`);
   return { prompt: parties.join('\n\n'), retires: s.retires };

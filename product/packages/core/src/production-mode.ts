@@ -192,6 +192,12 @@ export function promptPubEntiere(o: {
   /** Prompt maison · remplace la direction quand il est choisi. */
   universPrompt?: string;
   /**
+   * Studios (L3) · la direction FIGÉE au devis, déjà écrite (en-tête et bloc
+   * du catalogue des styles) · posée telle quelle à la place de la direction.
+   * Absente partout ailleurs : le prompt reste celui d'avant.
+   */
+  directionFigee?: string;
+  /**
    * Renforts ciblés sur les défauts que CETTE marque a mesurément (accents
    * perdus, texte illisible). Vides le plus souvent · une marque neuve ne durcit
    * rien. Décidés sur la seule mesure, jamais d'instinct.
@@ -244,7 +250,9 @@ export function promptPubEntiere(o: {
   // La direction est écrite fragment par fragment, chacun nommé · fondus en un
   // paragraphe ils se diluent, et le modèle traite la typographie comme une
   // ambiance au lieu d'une instruction.
-  const uni = o.direction
+  const uni = o.directionFigee
+    ? o.directionFigee
+    : o.direction
     ? `Art direction:\n${directionPrompt(o.direction)}`
     : o.universPrompt ? `Art direction: ${o.universPrompt}` : '';
 

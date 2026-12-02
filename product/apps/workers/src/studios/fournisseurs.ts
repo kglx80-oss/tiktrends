@@ -154,7 +154,7 @@ export function preparateurFal(base: BaseStudio, o: { modeles: { generation: str
     if (!snap) return { ok: false, motif: 'instantané illisible' };
     const refusFormat = await refusDerivationFormat(base, job, snap);
     if (refusFormat) return { ok: false, motif: refusFormat };
-    let r: Pick<RequeteFal & { ok: true }, 'ok' | 'modele' | 'corps' | 'operations' | 'empreinte' | 'limites'> | Extract<RequeteFal, { ok: false }>;
+    let r: Pick<RequeteFal & { ok: true }, 'ok' | 'modele' | 'corps' | 'operations' | 'empreinte' | 'limites' | 'style'> | Extract<RequeteFal, { ok: false }>;
     let ids: string[];
     if (estParametresClip(snap.parametres)) {
       // Animation d'un plan : l'image clé de départ relue MAINTENANT (révocation, remplacement).
@@ -186,7 +186,7 @@ export function preparateurFal(base: BaseStudio, o: { modeles: { generation: str
       reason: (r.ok ? `corps fal préparé · ${r.modele}` : `${r.code} · ${r.motif}`).slice(0, 500),
       traceId: `fal:${d.cleIdempotence}`,
       details: r.ok
-        ? { empreinte: r.empreinte, modele: r.modele, operations: r.operations, references: ids, limites: r.limites }
+        ? { empreinte: r.empreinte, modele: r.modele, operations: r.operations, references: ids, limites: r.limites, ...(r.style ? { style: r.style } : {}) }
         : { code: r.code, cibles: r.cibles },
     });
     if (!r.ok) return { ok: false, motif: `${r.code} · ${r.motif}` };

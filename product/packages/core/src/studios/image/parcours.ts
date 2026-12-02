@@ -44,6 +44,9 @@ import { violationsPubEntiere, selectionReferencesPubEntiere, moteurEnvoye, REFE
 import { ratioFal, ratioServi } from '../fournisseurs/fal-image';
 import { LIBELLES_ROLE } from '../produit/references';
 import type { RoleReference } from '../brief';
+import { figerStyle, refStyleDe, styleDepuisRef, motifStyleNonRecalcule, violationsRefStyle, type ChoixStyle, type RefStyleConsigne } from '../styles/fige';
+import type { ModeStyle } from '../styles/catalogue';
+import type { CharteMarqueFigee } from '../sources/da-marque';
 
 export const SCHEMA_CONSIGNE_IMAGE = 'consigne_image/1' as const;
 /** Le plan unique du studio Image · son image clé est la génération payante. */
@@ -76,7 +79,17 @@ export interface ConsigneImagePersistee {
    * paramètres du job restent exactement ceux d'avant.
    */
   pubEntiere?: PubEntiere;
+  /**
+   * Style du catalogue reconnu ou passé à la compilation (L3) · sa référence
+   * (id, version, empreinte, choix, charte de la marque), JAMAIS son texte ·
+   * cette consigne revient au navigateur. ABSENT sans style : consigne,
+   * empreinte et paramètres du job restent exactement ceux d'avant.
+   */
+  style?: RefStyleConsigne;
 }
+
+/** Le mode de style d'une consigne · entière si la pub est dessinée, sinon calques. */
+export const modeStyleConsigne = (c: Pick<ConsigneImagePersistee, 'pubEntiere'>): ModeStyle => (c.pubEntiere ? 'entiere' : 'calques');
 
 const estObjet = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
@@ -91,7 +104,10 @@ export function empreinteConsigne(c: ConsigneImagePersistee): string {
 
 /** Les paramètres de l'instantané du job (`studio_image/1`) · ceux que le worker relit. */
 export function parametresDepuisConsigne(c: ConsigneImagePersistee): ParametresImageSnapshot {
-  return parametresImageDuDevis({ consigne: c.consigne, references: c.references, largeur: c.format.largeur, hauteur: c.format.hauteur, promptRunId: c.runId, pubEntiere: c.pubEntiere ?? null });
+  return parametresImageDuDevis({
+    consigne: c.consigne, references: c.references, largeur: c.format.largeur, hauteur: c.format.hauteur, promptRunId: c.runId, pubEntiere: c.pubEntiere ?? null,
+    ...(c.style ? { style: styleDepuisRef(c.style, modeStyleConsigne(c)) } : {}),
+  });
 }
 
 export type ConstructionConsigne = { ok: true; consigne: ConsigneImagePersistee; empreinte: string } | { ok: false; violations: string[] };
@@ -113,6 +129,12 @@ export function construireConsignePersistee(e: {
   compileeLe: Date;
   /** Pub entière · absente (ou `null`) en mode calques. */
   pubEntiere?: PubEntiere | null;
+  /**
+   * Style du catalogue à figer (L3) · reconnu par `choisirDirection` ou passé
+   * explicitement, avec la charte visuelle de la marque (prioritaire). Absent :
+   * rien ne change.
+   */
+  style?: { id: string; choix: ChoixStyle; charte?: CharteMarqueFigee | null } | null;
 }): ConstructionConsigne {
   const violations: string[] = [];
   const ids: string[] = [];
@@ -137,6 +159,11 @@ export function construireConsignePersistee(e: {
     const vp = violationsPubEntiere(pe);
     if (vp.length) return { ok: false, violations: vp };
     consigne.pubEntiere = pe;
+  }
+  if (e.style) {
+    const f = figerStyle(e.style.id, modeStyleConsigne(consigne), e.style.choix, e.style.charte ?? null);
+    if (!f) return { ok: false, violations: [`style « ${e.style.id} » inconnu du catalogue ou non admis en ${modeStyleConsigne(consigne)}`] };
+    consigne.style = refStyleDe(f);
   }
   const lu = lireParametresImage(parametresDepuisConsigne(consigne));
   if (!lu.ok) return { ok: false, violations: lu.violations };
@@ -180,7 +207,8 @@ export function lireConsignePersistee(x: unknown): ConsigneImagePersistee | null
   if (!estObjet(f)) return null;
   const lu = lireParametresImage({ schema: 'studio_image/1', consigne: x.consigne, references: x.references, format: f, promptRunId: x.runId, ...('pubEntiere' in x ? { pubEntiere: x.pubEntiere } : {}) });
   if (!lu.ok) return null;
-  const cles = Object.keys(x).filter((k) => k !== 'pubEntiere').sort().join(',');
+  if ('style' in x && violationsRefStyle(x.style).length) return null;
+  const cles = Object.keys(x).filter((k) => k !== 'pubEntiere' && k !== 'style').sort().join(',');
   if (cles !== 'compileeLe,consigne,entrees,format,mode,references,runId,schema,sourceVersionId') return null;
   return x as unknown as ConsigneImagePersistee;
 }
@@ -259,7 +287,7 @@ export type ResolutionReference =
   /** Source concurrente ou identifiant hors catalogue · aucun média que le fournisseur puisse recevoir. */
   | { etat: 'sans_media' };
 
-export type CauseRefusConsigne = 'absente' | 'non_attestee' | 'perimee' | 'reference_retiree' | 'reference_modifiee' | 'non_transmissible';
+export type CauseRefusConsigne = 'absente' | 'non_attestee' | 'perimee' | 'reference_retiree' | 'reference_modifiee' | 'non_transmissible' | 'style_modifie';
 
 export type VerdictConsigne =
   | { ok: true }
@@ -284,6 +312,10 @@ export function verdictConsigne(e: {
   if (!c) return { ok: false, cause: 'absente', code: 'MISSING_REFERENCE', cibles: [], motif: 'Aucune consigne image retenue dans la version courante · compile la consigne puis retiens-la avant de demander un devis.' };
   if (!e.attestee) return { ok: false, cause: 'non_attestee', code: 'INVALID_SCHEMA', cibles: [], motif: 'La consigne de cette version ne vient pas d’une compilation validée par le serveur · recompile-la, rien n’est parti.' };
   if (c.entrees !== e.entreesCourantes) return { ok: false, cause: 'perimee', code: 'VERSION_CONFLICT', cibles: [], motif: 'Le brief ou le produit épinglé a changé depuis la compilation · recompile la consigne.' };
+  // Le style figé à la compilation doit se recalculer à l'identique · un style retouché au catalogue depuis bloque, sans substitution.
+  if (c.style && motifStyleNonRecalcule(styleDepuisRef(c.style, modeStyleConsigne(c)), modeStyleConsigne(c))) {
+    return { ok: false, cause: 'style_modifie', code: 'VERSION_CONFLICT', cibles: [c.style.id], motif: `Le style « ${c.style.id} » a changé dans le catalogue depuis la compilation · recompile la consigne. Rien n’est substitué.` };
+  }
   const retirees: string[] = [];
   const modifiees: string[] = [];
   const bloquees: string[] = [];

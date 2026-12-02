@@ -132,3 +132,39 @@ export function extraitDaMarque(brandId: string, m: MarqueDaBrute): ExtraitDaMar
   if (!text) return null;
   return { sourceId: idExtraitDaMarque(brandId), version: `da-${empreinteContenu({ text }).slice(0, 16)}`, titre: 'Direction artistique de la marque', text };
 }
+
+/* ─────────────────── Charte visuelle, prioritaire sur un style ───────────── */
+
+/**
+ * La charte VISUELLE de la marque, figée avec un style (lot L3) · décision du
+ * propriétaire : en conflit, la charte de la marque l'emporte sur le style du
+ * catalogue. Seuls les champs qui peuvent contredire un style · règles
+ * créatives, DA visuelle, couleurs, polices (ni description, ni promesse, ni
+ * ton : ils ne disent rien de l'image). `null` sans aucun de ces champs.
+ *
+ * Sa version est l'empreinte du texte, comme `extraitDaMarque` · le worker la
+ * recalcule avant d'envoyer.
+ */
+export interface CharteMarqueFigee { version: string; texte: string }
+
+export const versionCharteMarque = (texte: string): string => `da-${empreinteContenu({ text: texte }).slice(0, 16)}`;
+
+export function charteVisuelleMarque(m: MarqueDaBrute): CharteMarqueFigee | null {
+  const da = normaliserDaVisuelle((m.brandKit ?? null) as DaVisuelleMarque | null);
+  const champs: Array<[string, string]> = [
+    ['Règles créatives de la marque', borne(regles(m.creativeRules), DA_REGLES_MAX)],
+    ['Style visuel', borne(ligne(da.style), DA_CHAMP_MAX)],
+    ['Photographie', borne(ligne(da.photo), DA_CHAMP_MAX)],
+    ['Ambiance', borne(ligne(da.ambiance), DA_CHAMP_MAX)],
+    ['Lumière', borne(ligne(da.lumiere), DA_CHAMP_MAX)],
+    ['Palette en mots', borne(ligne(da.couleurs), DA_CHAMP_MAX)],
+    ['À proscrire visuellement', liste(da.aEviter)],
+    ['Couleurs', liste(m.colors)],
+    ['Polices', liste(m.fonts)],
+  ];
+  const lignes = champs.filter(([, v]) => v).map(([k, v]) => (v.includes('\n') ? `${k} :\n${v}` : `${k} : ${v}`));
+  if (!lignes.length) return null;
+  const car = [...lignes.join('\n')];
+  const texte = car.length <= DA_TOTAL_MAX ? car.join('') : car.slice(0, DA_TOTAL_MAX - [...MARQUE_DA_TRONQUEE].length).join('') + MARQUE_DA_TRONQUEE;
+  return { version: versionCharteMarque(texte), texte };
+}

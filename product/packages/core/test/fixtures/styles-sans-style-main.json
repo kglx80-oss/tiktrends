@@ -1,0 +1,457 @@
+{
+ "requetes": {
+  "calques": {
+   "ok": true,
+   "modele": "fal-ai/nano-banana-2/edit",
+   "corps": {
+    "prompt": "Lunettes posées sur une table en chêne, lumière du matin.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source ; Pas de texte dans l’image.\n\nAucun texte écrit dans l’image : les textes sont posés ensuite par des calques.",
+    "num_images": 1,
+    "aspect_ratio": "4:5",
+    "image_urls": [
+     "https://cdn.marque.test/p.png",
+     "https://s3.test/b/style.png"
+    ]
+   },
+   "operations": [
+    "keyframe:s_image"
+   ],
+   "expurge": {
+    "prompt": "Lunettes posées sur une table en chêne, lumière du matin.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source ; Pas de texte dans l’image.\n\nAucun texte écrit dans l’image : les textes sont posés ensuite par des calques.",
+    "num_images": 1,
+    "aspect_ratio": "4:5",
+    "image_urls": [
+     {
+      "assetId": "pph_a",
+      "sha256": "55c64d0fcd6f9d5f7c828093857e3fdfda68478bb4e9bd24d481ef391c7804e8"
+     },
+     {
+      "assetId": "sta_style",
+      "sha256": "cb86eb2d914d37df6857c3cfe4827b5f770b01a86578120618b0b21572160be8"
+     }
+    ],
+    "modele": "fal-ai/nano-banana-2/edit"
+   },
+   "empreinte": "71c7819e68618a2ce4898a1e08ae70a61bda271136c812f0c5fcd9f3c03ce3cf",
+   "limites": [
+    "instruction négative non supportée par le modèle · intégrée à la consigne"
+   ]
+  },
+  "calquesSansRef": {
+   "ok": true,
+   "modele": "fal-ai/nano-banana-2",
+   "corps": {
+    "prompt": "Lunettes posées sur une table en chêne, lumière du matin.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source ; Pas de texte dans l’image.\n\nAucun texte écrit dans l’image : les textes sont posés ensuite par des calques.",
+    "num_images": 1,
+    "aspect_ratio": "9:16"
+   },
+   "operations": [
+    "keyframe:s_image"
+   ],
+   "expurge": {
+    "prompt": "Lunettes posées sur une table en chêne, lumière du matin.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source ; Pas de texte dans l’image.\n\nAucun texte écrit dans l’image : les textes sont posés ensuite par des calques.",
+    "num_images": 1,
+    "aspect_ratio": "9:16",
+    "modele": "fal-ai/nano-banana-2"
+   },
+   "empreinte": "6eb30f5b5a55c93d596ea3adfe75527898d58fef9559cfa6bffd43518f948a08",
+   "limites": [
+    "instruction négative non supportée par le modèle · intégrée à la consigne"
+   ]
+  },
+  "calquesGpt2": {
+   "ok": true,
+   "modele": "openai/gpt-image-2/edit",
+   "corps": {
+    "prompt": "Lunettes posées sur une table en chêne, lumière du matin.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source ; Pas de texte dans l’image.\n\nAucun texte écrit dans l’image : les textes sont posés ensuite par des calques.",
+    "num_images": 1,
+    "image_size": "square_hd",
+    "image_urls": [
+     "https://cdn.marque.test/p.png",
+     "https://s3.test/b/style.png"
+    ]
+   },
+   "operations": [
+    "keyframe:s_image"
+   ],
+   "expurge": {
+    "prompt": "Lunettes posées sur une table en chêne, lumière du matin.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source ; Pas de texte dans l’image.\n\nAucun texte écrit dans l’image : les textes sont posés ensuite par des calques.",
+    "num_images": 1,
+    "image_size": "square_hd",
+    "image_urls": [
+     {
+      "assetId": "pph_a",
+      "sha256": "55c64d0fcd6f9d5f7c828093857e3fdfda68478bb4e9bd24d481ef391c7804e8"
+     },
+     {
+      "assetId": "sta_style",
+      "sha256": "cb86eb2d914d37df6857c3cfe4827b5f770b01a86578120618b0b21572160be8"
+     }
+    ],
+    "modele": "openai/gpt-image-2/edit"
+   },
+   "empreinte": "1090d4741e5bd9a4074ec2b926a257bd5b3fae5b496887a5574238f154c5ca23",
+   "limites": [
+    "instruction négative non supportée par le modèle · intégrée à la consigne"
+   ]
+  },
+  "entiereGpt2": {
+   "ok": true,
+   "modele": "openai/gpt-image-2/edit",
+   "corps": {
+    "prompt": "Produce a COMPLETE, ready-to-publish 3:4 social media advertisement · not a bare photograph.\n\nThe provided image is the EXACT product. Reproduce it strictly identically: same packaging shape, same cap, same label artwork, same label text and its typography, same badges and logos, same colours, same real-world proportions. Do not redraw, restyle, translate or paraphrase anything printed on the packaging. The label must stay as sharp and legible as in the reference.\n\nScene: Lunettes posées sur une table en chêne, lumière du matin.\n\nRender the advertising typography DIRECTLY INSIDE the image, integrated into the design.\n\nThe copy below is FINAL · reproduce each string exactly, character for character, in FRENCH with all accents and apostrophes. Do not translate, rewrite, shorten or invent any wording.\n\n- HEADLINE, large and dominant: Tes lunettes tiennent enfin\n- supporting line: Même en plein sprint, rien ne glisse.\n- bullet 1, with a small check mark: Anti-buée\n- call-to-action button: Je les essaie\n\nTypographic hierarchy: the headline dominates the frame, the rest supports it. Clean modern performance-marketing art direction, high contrast, generous margins, crisp legible type at every size.\n\nDo NOT add any text that is not listed above.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source.",
+    "num_images": 1,
+    "image_size": "portrait_4_3",
+    "image_urls": [
+     "https://cdn.marque.test/p.png"
+    ],
+    "quality": "medium"
+   },
+   "operations": [
+    "keyframe:s_image"
+   ],
+   "expurge": {
+    "prompt": "Produce a COMPLETE, ready-to-publish 3:4 social media advertisement · not a bare photograph.\n\nThe provided image is the EXACT product. Reproduce it strictly identically: same packaging shape, same cap, same label artwork, same label text and its typography, same badges and logos, same colours, same real-world proportions. Do not redraw, restyle, translate or paraphrase anything printed on the packaging. The label must stay as sharp and legible as in the reference.\n\nScene: Lunettes posées sur une table en chêne, lumière du matin.\n\nRender the advertising typography DIRECTLY INSIDE the image, integrated into the design.\n\nThe copy below is FINAL · reproduce each string exactly, character for character, in FRENCH with all accents and apostrophes. Do not translate, rewrite, shorten or invent any wording.\n\n- HEADLINE, large and dominant: Tes lunettes tiennent enfin\n- supporting line: Même en plein sprint, rien ne glisse.\n- bullet 1, with a small check mark: Anti-buée\n- call-to-action button: Je les essaie\n\nTypographic hierarchy: the headline dominates the frame, the rest supports it. Clean modern performance-marketing art direction, high contrast, generous margins, crisp legible type at every size.\n\nDo NOT add any text that is not listed above.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source.",
+    "num_images": 1,
+    "image_size": "portrait_4_3",
+    "image_urls": [
+     {
+      "assetId": "pph_a",
+      "sha256": "55c64d0fcd6f9d5f7c828093857e3fdfda68478bb4e9bd24d481ef391c7804e8"
+     }
+    ],
+    "quality": "medium",
+    "modele": "openai/gpt-image-2/edit"
+   },
+   "empreinte": "61fd4e31f2c725ec5588172498b558644c0c05fa6472c0d6291bb737ed87c0bf",
+   "limites": [
+    "instruction négative non supportée par le modèle · intégrée à la consigne",
+    "pub entière · consigne « pas de texte » retirée : Pas de texte dans l’image",
+    "pub entière · format 4:5 demandé, servi en 3:4 (portrait_4_3) par le moteur · la pub n’est pas recadrée",
+    "pub entière · référence écartée (au plus 3 : vues du produit puis logo) : sta_style (style)"
+   ]
+  },
+  "entiereNano": {
+   "ok": true,
+   "modele": "fal-ai/nano-banana-2/edit",
+   "corps": {
+    "prompt": "Produce a COMPLETE, ready-to-publish 9:16 social media advertisement · not a bare photograph.\n\nThe provided image is the EXACT product. Reproduce it strictly identically: same packaging shape, same cap, same label artwork, same label text and its typography, same badges and logos, same colours, same real-world proportions. Do not redraw, restyle, translate or paraphrase anything printed on the packaging. The label must stay as sharp and legible as in the reference.\n\nScene: Lunettes posées sur une table en chêne, lumière du matin.\n\nRender the advertising typography DIRECTLY INSIDE the image, integrated into the design.\n\nThe copy below is FINAL · reproduce each string exactly, character for character, in FRENCH with all accents and apostrophes. Do not translate, rewrite, shorten or invent any wording.\n\n- HEADLINE, large and dominant: Tes lunettes tiennent enfin\n- supporting line: Même en plein sprint, rien ne glisse.\n- bullet 1, with a small check mark: Anti-buée\n- call-to-action button: Je les essaie\n\nTypographic hierarchy: the headline dominates the frame, the rest supports it. Clean modern performance-marketing art direction, high contrast, generous margins, crisp legible type at every size.\n\nDo NOT add any text that is not listed above.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source.",
+    "num_images": 1,
+    "aspect_ratio": "9:16",
+    "image_urls": [
+     "https://cdn.marque.test/p.png"
+    ]
+   },
+   "operations": [
+    "keyframe:s_image"
+   ],
+   "expurge": {
+    "prompt": "Produce a COMPLETE, ready-to-publish 9:16 social media advertisement · not a bare photograph.\n\nThe provided image is the EXACT product. Reproduce it strictly identically: same packaging shape, same cap, same label artwork, same label text and its typography, same badges and logos, same colours, same real-world proportions. Do not redraw, restyle, translate or paraphrase anything printed on the packaging. The label must stay as sharp and legible as in the reference.\n\nScene: Lunettes posées sur une table en chêne, lumière du matin.\n\nRender the advertising typography DIRECTLY INSIDE the image, integrated into the design.\n\nThe copy below is FINAL · reproduce each string exactly, character for character, in FRENCH with all accents and apostrophes. Do not translate, rewrite, shorten or invent any wording.\n\n- HEADLINE, large and dominant: Tes lunettes tiennent enfin\n- supporting line: Même en plein sprint, rien ne glisse.\n- bullet 1, with a small check mark: Anti-buée\n- call-to-action button: Je les essaie\n\nTypographic hierarchy: the headline dominates the frame, the rest supports it. Clean modern performance-marketing art direction, high contrast, generous margins, crisp legible type at every size.\n\nDo NOT add any text that is not listed above.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source.",
+    "num_images": 1,
+    "aspect_ratio": "9:16",
+    "image_urls": [
+     {
+      "assetId": "pph_a",
+      "sha256": "55c64d0fcd6f9d5f7c828093857e3fdfda68478bb4e9bd24d481ef391c7804e8"
+     }
+    ],
+    "modele": "fal-ai/nano-banana-2/edit"
+   },
+   "empreinte": "7db34e0d0a6f352b050dcb8cc6ed5c2bb62bfc28e40272175f7f959d8044b69b",
+   "limites": [
+    "instruction négative non supportée par le modèle · intégrée à la consigne",
+    "pub entière · consigne « pas de texte » retirée : Pas de texte dans l’image",
+    "pub entière · référence écartée (au plus 3 : vues du produit puis logo) : sta_style (style)"
+   ]
+  },
+  "entiereLogo": {
+   "ok": true,
+   "modele": "openai/gpt-image-2/edit",
+   "corps": {
+    "prompt": "Produce a COMPLETE, ready-to-publish 3:4 social media advertisement · not a bare photograph.\n\nThe provided image is the EXACT product. Reproduce it strictly identically: same packaging shape, same cap, same label artwork, same label text and its typography, same badges and logos, same colours, same real-world proportions. Do not redraw, restyle, translate or paraphrase anything printed on the packaging. The label must stay as sharp and legible as in the reference.\n\nThe brand logo is provided among the reference images · place it small and reproduce it exactly as provided, without redrawing, restyling or recolouring it.\n\nScene: Lunettes posées sur une table en chêne, lumière du matin.\n\nRender the advertising typography DIRECTLY INSIDE the image, integrated into the design.\n\nThe copy below is FINAL · reproduce each string exactly, character for character, in FRENCH with all accents and apostrophes. Do not translate, rewrite, shorten or invent any wording.\n\n- HEADLINE, large and dominant: Tes lunettes tiennent enfin\n- supporting line: Même en plein sprint, rien ne glisse.\n- bullet 1, with a small check mark: Anti-buée\n- call-to-action button: Je les essaie\n\nTypographic hierarchy: the headline dominates the frame, the rest supports it. Clean modern performance-marketing art direction, high contrast, generous margins, crisp legible type at every size.\n\nDo NOT add any text that is not listed above.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source.",
+    "num_images": 1,
+    "image_size": "portrait_4_3",
+    "image_urls": [
+     "https://cdn.marque.test/p.png",
+     "https://cdn.marque.test/logo.png"
+    ],
+    "quality": "medium"
+   },
+   "operations": [
+    "keyframe:s_image"
+   ],
+   "expurge": {
+    "prompt": "Produce a COMPLETE, ready-to-publish 3:4 social media advertisement · not a bare photograph.\n\nThe provided image is the EXACT product. Reproduce it strictly identically: same packaging shape, same cap, same label artwork, same label text and its typography, same badges and logos, same colours, same real-world proportions. Do not redraw, restyle, translate or paraphrase anything printed on the packaging. The label must stay as sharp and legible as in the reference.\n\nThe brand logo is provided among the reference images · place it small and reproduce it exactly as provided, without redrawing, restyling or recolouring it.\n\nScene: Lunettes posées sur une table en chêne, lumière du matin.\n\nRender the advertising typography DIRECTLY INSIDE the image, integrated into the design.\n\nThe copy below is FINAL · reproduce each string exactly, character for character, in FRENCH with all accents and apostrophes. Do not translate, rewrite, shorten or invent any wording.\n\n- HEADLINE, large and dominant: Tes lunettes tiennent enfin\n- supporting line: Même en plein sprint, rien ne glisse.\n- bullet 1, with a small check mark: Anti-buée\n- call-to-action button: Je les essaie\n\nTypographic hierarchy: the headline dominates the frame, the rest supports it. Clean modern performance-marketing art direction, high contrast, generous margins, crisp legible type at every size.\n\nDo NOT add any text that is not listed above.\n\nComposants à préserver à l’identique : bandeau.\n\nÀ éviter absolument : ni le logo de l’annonceur source.",
+    "num_images": 1,
+    "image_size": "portrait_4_3",
+    "image_urls": [
+     {
+      "assetId": "pph_a",
+      "sha256": "55c64d0fcd6f9d5f7c828093857e3fdfda68478bb4e9bd24d481ef391c7804e8"
+     },
+     {
+      "assetId": "logo_m",
+      "sha256": "3598ce6f965b2481fe26316c06b30950c46ac7f8e7229f104aa78f579997668d"
+     }
+    ],
+    "quality": "medium",
+    "modele": "openai/gpt-image-2/edit"
+   },
+   "empreinte": "9fcf2ad47befb127172d0e78daccd591a8c5369f54584b7229168a5e373687bf",
+   "limites": [
+    "instruction négative non supportée par le modèle · intégrée à la consigne",
+    "pub entière · consigne « pas de texte » retirée : Pas de texte dans l’image",
+    "pub entière · format 4:5 demandé, servi en 3:4 (portrait_4_3) par le moteur · la pub n’est pas recadrée",
+    "pub entière · référence écartée (au plus 3 : vues du produit puis logo) : sta_style (style)"
+   ]
+  },
+  "imageCle": {
+   "ok": true,
+   "modele": "fal-ai/nano-banana-2/edit",
+   "corps": {
+    "prompt": "Un coureur ajuste ses lunettes au lever du jour.\n\nÀ éviter absolument : Aucun texte, aucune lettre, aucun chiffre ni logo dessiné dans l’image : les textes de la vidéo sont posés au montage..\n\nAucun texte écrit dans l’image : les textes sont posés ensuite par des calques.",
+    "num_images": 1,
+    "aspect_ratio": "9:16",
+    "image_urls": [
+     "https://cdn.marque.test/p.png"
+    ]
+   },
+   "operations": [
+    "keyframe:s_image"
+   ],
+   "expurge": {
+    "prompt": "Un coureur ajuste ses lunettes au lever du jour.\n\nÀ éviter absolument : Aucun texte, aucune lettre, aucun chiffre ni logo dessiné dans l’image : les textes de la vidéo sont posés au montage..\n\nAucun texte écrit dans l’image : les textes sont posés ensuite par des calques.",
+    "num_images": 1,
+    "aspect_ratio": "9:16",
+    "image_urls": [
+     {
+      "assetId": "pph_a",
+      "sha256": "55c64d0fcd6f9d5f7c828093857e3fdfda68478bb4e9bd24d481ef391c7804e8"
+     }
+    ],
+    "modele": "fal-ai/nano-banana-2/edit"
+   },
+   "empreinte": "5f90cb19cca2f7efa0f976a40e2e3bec30e302fff3a7c39df3b5378353e7482f",
+   "limites": [
+    "instruction négative non supportée par le modèle · intégrée à la consigne"
+   ]
+  }
+ },
+ "consigne": {
+  "schema": "consigne_image/1",
+  "runId": "11111111-1111-4111-8111-111111111111",
+  "mode": "generative_scene",
+  "sourceVersionId": "22222222-2222-4222-8222-222222222222",
+  "entrees": "49bc6527ded501109ec035549f3f002f9940ee285864c34144f942247a1b7631",
+  "consigne": {
+   "generationInstruction": "Lunettes posées sur une table en chêne, lumière du matin.",
+   "negativeConstraints": [
+    "ni le logo de l’annonceur source",
+    "Pas de texte dans l’image"
+   ],
+   "referenceBindings": [
+    {
+     "referenceId": "sta_style",
+     "role": "style",
+     "scope": "background"
+    },
+    {
+     "referenceId": "pph_a",
+     "role": "product",
+     "scope": "product"
+    }
+   ],
+   "protectedComponents": [
+    "bandeau"
+   ],
+   "needsDeterministicOverlay": true
+  },
+  "references": [
+   {
+    "assetId": "sta_style",
+    "assetVersion": "sha256-y",
+    "sha256": "cb86eb2d914d37df6857c3cfe4827b5f770b01a86578120618b0b21572160be8",
+    "role": "style"
+   },
+   {
+    "assetId": "pph_a",
+    "assetVersion": "sha256-x",
+    "sha256": "55c64d0fcd6f9d5f7c828093857e3fdfda68478bb4e9bd24d481ef391c7804e8",
+    "role": "product"
+   }
+  ],
+  "format": {
+   "largeur": 1080,
+   "hauteur": 1350
+  },
+  "compileeLe": "2026-11-15T10:00:00.000Z"
+ },
+ "empreinte": "1e8c1f8d6c6ef89facf9fb4e9a626df2357e334303274b90054f6913e7ebe232",
+ "parametres": {
+  "schema": "studio_image/1",
+  "consigne": {
+   "generationInstruction": "Lunettes posées sur une table en chêne, lumière du matin.",
+   "negativeConstraints": [
+    "ni le logo de l’annonceur source",
+    "Pas de texte dans l’image"
+   ],
+   "referenceBindings": [
+    {
+     "referenceId": "sta_style",
+     "role": "style",
+     "scope": "background"
+    },
+    {
+     "referenceId": "pph_a",
+     "role": "product",
+     "scope": "product"
+    }
+   ],
+   "protectedComponents": [
+    "bandeau"
+   ],
+   "needsDeterministicOverlay": true
+  },
+  "promptRunId": "11111111-1111-4111-8111-111111111111",
+  "references": [
+   {
+    "assetId": "sta_style",
+    "assetVersion": "sha256-y",
+    "sha256": "cb86eb2d914d37df6857c3cfe4827b5f770b01a86578120618b0b21572160be8",
+    "role": "style"
+   },
+   {
+    "assetId": "pph_a",
+    "assetVersion": "sha256-x",
+    "sha256": "55c64d0fcd6f9d5f7c828093857e3fdfda68478bb4e9bd24d481ef391c7804e8",
+    "role": "product"
+   }
+  ],
+  "format": {
+   "largeur": 1080,
+   "hauteur": 1350
+  }
+ },
+ "lue": true,
+ "consigneEntiere": {
+  "schema": "consigne_image/1",
+  "runId": "11111111-1111-4111-8111-111111111111",
+  "mode": "generative_scene",
+  "sourceVersionId": "22222222-2222-4222-8222-222222222222",
+  "entrees": "49bc6527ded501109ec035549f3f002f9940ee285864c34144f942247a1b7631",
+  "consigne": {
+   "generationInstruction": "Lunettes posées sur une table en chêne, lumière du matin.",
+   "negativeConstraints": [
+    "ni le logo de l’annonceur source",
+    "Pas de texte dans l’image"
+   ],
+   "referenceBindings": [
+    {
+     "referenceId": "sta_style",
+     "role": "style",
+     "scope": "background"
+    },
+    {
+     "referenceId": "pph_a",
+     "role": "product",
+     "scope": "product"
+    }
+   ],
+   "protectedComponents": [
+    "bandeau"
+   ],
+   "needsDeterministicOverlay": true
+  },
+  "references": [
+   {
+    "assetId": "sta_style",
+    "assetVersion": "sha256-y",
+    "sha256": "cb86eb2d914d37df6857c3cfe4827b5f770b01a86578120618b0b21572160be8",
+    "role": "style"
+   },
+   {
+    "assetId": "pph_a",
+    "assetVersion": "sha256-x",
+    "sha256": "55c64d0fcd6f9d5f7c828093857e3fdfda68478bb4e9bd24d481ef391c7804e8",
+    "role": "product"
+   }
+  ],
+  "format": {
+   "largeur": 1080,
+   "hauteur": 1350
+  },
+  "compileeLe": "2026-11-15T10:00:00.000Z",
+  "pubEntiere": {
+   "schema": "pub_entiere/1",
+   "copie": {
+    "headline": "Tes lunettes tiennent enfin",
+    "subhead": "Même en plein sprint, rien ne glisse.",
+    "benefits": [
+     "Anti-buée"
+    ],
+    "cta": "Je les essaie"
+   },
+   "langue": "fr",
+   "moteur": "gpt2"
+  }
+ },
+ "empreinteEntiere": "6e0930a752d81103451c1ee0d3a090dae98fb23510f9f953789865771d147fbf",
+ "parametresEntiere": {
+  "schema": "studio_image/1",
+  "consigne": {
+   "generationInstruction": "Lunettes posées sur une table en chêne, lumière du matin.",
+   "negativeConstraints": [
+    "ni le logo de l’annonceur source",
+    "Pas de texte dans l’image"
+   ],
+   "referenceBindings": [
+    {
+     "referenceId": "sta_style",
+     "role": "style",
+     "scope": "background"
+    },
+    {
+     "referenceId": "pph_a",
+     "role": "product",
+     "scope": "product"
+    }
+   ],
+   "protectedComponents": [
+    "bandeau"
+   ],
+   "needsDeterministicOverlay": true
+  },
+  "promptRunId": "11111111-1111-4111-8111-111111111111",
+  "references": [
+   {
+    "assetId": "sta_style",
+    "assetVersion": "sha256-y",
+    "sha256": "cb86eb2d914d37df6857c3cfe4827b5f770b01a86578120618b0b21572160be8",
+    "role": "style"
+   },
+   {
+    "assetId": "pph_a",
+    "assetVersion": "sha256-x",
+    "sha256": "55c64d0fcd6f9d5f7c828093857e3fdfda68478bb4e9bd24d481ef391c7804e8",
+    "role": "product"
+   }
+  ],
+  "format": {
+   "largeur": 1080,
+   "hauteur": 1350
+  },
+  "pubEntiere": {
+   "schema": "pub_entiere/1",
+   "copie": {
+    "headline": "Tes lunettes tiennent enfin",
+    "subhead": "Même en plein sprint, rien ne glisse.",
+    "benefits": [
+     "Anti-buée"
+    ],
+    "cta": "Je les essaie"
+   },
+   "langue": "fr",
+   "moteur": "gpt2"
+  }
+ },
+ "interditImageCle": "Aucun texte, aucune lettre, aucun chiffre ni logo dessiné dans l’image : les textes de la vidéo sont posés au montage."
+}
