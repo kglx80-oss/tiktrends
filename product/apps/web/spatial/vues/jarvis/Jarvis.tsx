@@ -38,7 +38,8 @@ const VISIBLE = { opacity: 1 } as const;
  * dernière plafonnée à 34 %) · quatre boîtes qui défilent chacune, coupées au
  * milieu d'une ligne, l'en-tête de la section suivante collé dessous (8 lignes
  * entières sur 15 au banc). Les listes gardent leur hauteur, la colonne défile
- * d'un seul tenant. Au téléphone et à la tablette, rien ne change (hauteur libre).
+ * d'un seul tenant. Sous 1000 px la colonne a déjà une hauteur libre · le style
+ * en ligne en fait un conteneur de défilement sans effet visible (rien ne déborde).
  */
 const COLONNE_DEFILE = { overflowY: 'auto' } as const;
 const LISTE_ENTIERE = { flex: 'none', maxHeight: 'none' } as const;

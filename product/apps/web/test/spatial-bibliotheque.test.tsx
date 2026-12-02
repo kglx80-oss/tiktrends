@@ -362,7 +362,12 @@ describe('Spatial · Jarvis reproduit la maquette', () => {
   it('la garde voit un écart · retirer une classe la fait tomber', () => {
     const html = sansZoneTactile(rendre(<Jarvis {...propsJarvis()} />)).replace('class="jsearch"', 'class=""');
     const reference = fragmentReference('jarvis').replace(/(<button type="button" class="jx"[^>]*><svg class="i s"><use href=")#i-x"/g, '$1#i-text"');
-    expect(squelette(html)).not.toEqual(squelette(reference));
+    // Le témoin compare à la MÊME référence corrigée que le test principal · sinon les
+    // styles en ligne déclarés suffisent à faire différer les squelettes, et le témoin
+    // passe au vert que la classe soit retirée ou non.
+    const attendu = squelette(corriger(reference, CORRECTIFS_JARVIS));
+    expect(squelette(sansZoneTactile(rendre(<Jarvis {...propsJarvis()} />))), 'le témoin doit partir d’un rendu conforme').toEqual(attendu);
+    expect(squelette(html)).not.toEqual(attendu);
   });
 
   it('le coût est annoncé avant l’envoi, aucun chiffre ni donnée d’exemple, automatisations désactivées', () => {
