@@ -97,9 +97,12 @@ function restaurer(nav: HTMLElement, p: Pose, poses: Poses) {
 }
 
 /**
- * Une rangée qui quitte la page (navigation client) est rendue telle quelle et
- * oubliée · rien ne la retient en mémoire. Réinsérée (une rangée déplacée sort
- * puis rentre), elle est reprise comme une rangée neuve · style, fondu, taille.
+ * Une rangée qui quitte la page est rendue telle quelle et oubliée · rien ne la
+ * retient en mémoire. En navigation client, c'est le plus souvent un ANCÊTRE
+ * qui part (la vue entière, `.wshead`) · les rangées sont cherchées dans tout
+ * le sous-arbre retiré. Réinsérée, ou déplacée (un déplacement arrive en
+ * retrait puis ajout, dans le même lot), elle est reprise comme une rangée
+ * neuve · style, centrage, fondu, taille.
  */
 function oublier(racine: Element, poses: Poses) {
   for (const nav of [racine, ...racine.querySelectorAll(SELECTEUR_RANGEE_ONGLETS)]) {
@@ -113,11 +116,12 @@ export function useSousNavDefilante(actif: boolean) {
     if (!actif || typeof document === 'undefined') return;
     const poses: Poses = new Map();
     parcourir(document.body, poses);
-    // Les écrans se remplacent sans recharger la page · chaque rangée ajoutée
-    // est reprise, et chaque onglet ajouté à une rangée déjà suivie.
+    // Les écrans se remplacent sans recharger la page · chaque rangée retirée
+    // est rendue et oubliée, chaque rangée ajoutée (ou déplacée) est reprise,
+    // et chaque onglet ajouté à une rangée déjà suivie.
     const obs = typeof MutationObserver === 'undefined' ? null : new MutationObserver((lots) => {
       for (const l of lots) {
-        l.removedNodes.forEach((n) => { if (n instanceof Element && !n.isConnected) oublier(n, poses); });
+        l.removedNodes.forEach((n) => { if (n instanceof Element) oublier(n, poses); });
         l.addedNodes.forEach((n) => { if (n instanceof Element) parcourir(n, poses); });
         const suivie = l.target instanceof HTMLElement ? poses.get(l.target) : undefined;
         if (suivie) poserOnglets(l.target as HTMLElement, suivie);

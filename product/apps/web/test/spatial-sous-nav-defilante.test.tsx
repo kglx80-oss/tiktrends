@@ -233,6 +233,47 @@ describe('Spatial · sous-navigation · une rangée qui arrive, part, revient', 
     expect(getComputedStyle(nav).flexWrap, 'une rangée réinsérée repasse à la ligne').toBe('nowrap');
   });
 
+  it('en navigation client, c’est un ANCÊTRE qui part (la vue, `.wshead`) · ses rangées sont rendues et oubliées', async () => {
+    monter(<Vide />);
+    const vue = document.createElement('div');
+    vue.className = 'view';
+    const nav = rangeeNeuve(10);
+    vue.appendChild(nav);
+    const wshead = document.createElement('div');
+    wshead.className = 'wshead';
+    const seg = document.createElement('div');
+    seg.className = 'seg';
+    seg.innerHTML = '<button type="button" aria-pressed="false">Brief &amp; références</button><button type="button" aria-pressed="true">Canvas</button>';
+    wshead.appendChild(seg);
+    vue.appendChild(wshead);
+    await ajouter(vue);
+    expect(observees.has(nav) && observees.has(seg), 'les deux rangées devraient être suivies').toBe(true);
+    await act(async () => { vue.remove(); await Promise.resolve(); });
+    expect(observees.has(nav), 'la rangée d’une vue partie reste suivie · la page précédente resterait en mémoire à chaque navigation').toBe(false);
+    expect(nav.getAttribute('style') ?? '', 'la rangée d’une vue partie garde le style du téléphone').toBe('');
+    expect(observees.has(seg), '`.wshead` retiré entier · ses onglets restent suivis').toBe(false);
+    expect(seg.getAttribute('style') ?? '').toBe('');
+    for (const b of seg.querySelectorAll('button')) expect(b.style.getPropertyValue('flex-shrink'), `onglet « ${b.textContent} » garde flex-shrink`).toBe('');
+  });
+
+  it('une rangée DÉPLACÉE dans le même lot (retrait puis ajout) est reprise à neuf · recentrée, fondu refait, toujours suivie', async () => {
+    monter(<Vide />);
+    const nav = rangeeNeuve(10);
+    await ajouter(nav);
+    const autre = document.createElement('div');
+    document.body.appendChild(autre);
+    try {
+      // Un navigateur remet le défilement à zéro quand la boîte est recréée · jsdom non, on le simule (sans événement).
+      nav.scrollLeft = 0;
+      await act(async () => { autre.insertBefore(nav, null); await Promise.resolve(); });
+      expect(nav.isConnected).toBe(true);
+      expect(observees.has(nav), 'la rangée déplacée n’est plus suivie').toBe(true);
+      expect(getComputedStyle(nav).flexWrap, 'la rangée déplacée repasse à la ligne').toBe('nowrap');
+      expect(nav.scrollLeft, 'la rangée déplacée garde un défilement périmé · l’onglet actif hors de la vue').toBe(5 + 10 * PAS + ONGLET / 2 - VISIBLE / 2);
+      expect(nav.style.getPropertyValue('mask-image'), 'le fondu de la rangée déplacée est périmé').toMatch(/^linear-gradient\(to right, transparent 0px, rgb\(0, 0, 0\) 24px, rgb\(0, 0, 0\) 338px, transparent 362px\)$/);
+    } finally { autre.remove(); }
+  });
+
   it('un masque posé en ligne par l’écran est laissé tel quel · ni écrasé au téléphone, ni retiré au bureau', async () => {
     monter(<Vide />);
     const nav = rangeeNeuve(10);
