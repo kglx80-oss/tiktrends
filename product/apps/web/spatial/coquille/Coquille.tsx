@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, basOrbe, margeDroiteApplication, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
+import { FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, margeDroiteApplication, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
 import { railCookieString } from '../../lib/rail-preference';
 import { setActiveBrand } from '../../app/actions/brands';
 import { listerProjets } from '../../app/actions/studios/projets';
@@ -142,8 +142,8 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
   const [railOuvert, setRailOuvert] = useState(d.railOuvert);
   const [panneau, setPanneau] = useState<PanneauSpatial>(null);
   // La feuille des marques ouverte par le sélecteur du rail (bureau) · ancrée
-  // sous lui ; ouverte depuis « Plus de modules » (téléphone) · `null`, à la
-  // place de la maquette, au-dessus de la barre du bas.
+  // sous lui. Au téléphone, l'ancre ne compte pas · la feuille reste à sa
+  // place de la maquette, bornée à l'écran (`feuilleTelephone`).
   const [ancreMarques, setAncreMarques] = useState<ReturnType<typeof ancrageSousDeclencheur> | null>(null);
   const [palette, setPalette] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -254,7 +254,9 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
     if (texte) setBrouillon((b) => ({ texte, n: (b?.n ?? 0) + 1 }));
     setPalette(false);
     setPanneau((cur) => {
-      if (cur !== 'jarvis') declencheur.current = document.getElementById('jv');
+      // Le focus reviendra à l'orbe · ou, là où elle n'est pas posée (page
+      // Jarvis), à ce qui l'avait (touche J), jamais au corps de la page.
+      if (cur !== 'jarvis') declencheur.current = document.getElementById('jv') ?? (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
       return 'jarvis';
     });
   }, [jarvis]);
@@ -376,7 +378,7 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
       {/* `paddingRight` · au bureau, la gouttière de l'orbe Jarvis (le contenu
           s'arrêtait sous elle) ; au téléphone, la valeur de la maquette
           (`couches-basses`, une seule valeur en ligne pour les deux formats). */}
-      <div className="app" style={jarvis ? { minHeight: '100vh', paddingRight: margeDroiteApplication() } : { minHeight: '100vh' }} inert={panneau === 'raccourcis' || undefined}>
+      <div className="app" style={orbe ? { minHeight: '100vh', paddingRight: margeDroiteApplication() } : { minHeight: '100vh' }} inert={panneau === 'raccourcis' || undefined}>
         <nav className="rail glass" aria-label="Navigation principale">
           {/* `width:auto` · la maquette donne `width:100%` à la rangée de marque ;
               en barre mobile (≤ 760 px) ses deux enfants sont masqués, mais elle
@@ -441,7 +443,7 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
         </button>
       )}
 
-      <div className="sheet glass" id="sheet" tabIndex={-1} hidden={panneau !== 'marques' && panneau !== 'modules'} style={panneau === 'marques' && ancreMarques ? ancreMarques : undefined}>
+      <div className="sheet glass" id="sheet" tabIndex={-1} hidden={panneau !== 'marques' && panneau !== 'modules'} style={telephone ? feuilleTelephone() : panneau === 'marques' && ancreMarques ? ancreMarques : undefined}>
         {panneau === 'marques' && (
           <FeuilleMarques marques={d.marques} active={d.marque?.id ?? null} ajouter={d.peutGererMarques ? '/brands/new' : null} signalLogo={signal}
             onChoisir={(id) => {
@@ -452,7 +454,7 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
         {/* Le téléphone n'a pas le sélecteur du rail (logo masqué par la feuille) ·
             « Plus de modules » ouvre la MÊME feuille des marques, au même endroit. */}
         {panneau === 'modules' && <FeuilleModules modules={modulesMobiles({ ouverts, marque: d.marque })}
-          marque={{ nom: d.marque?.nom ?? null, onOuvrir: () => { setAncreMarques(null); setPanneau('marques'); } }} />}
+          marque={{ nom: d.marque?.nom ?? null, onOuvrir: () => setPanneau('marques') }} />}
       </div>
 
       <section className="notif glass memenu" id="memenu" tabIndex={-1} hidden={panneau !== 'profil'} aria-label="Profil" style={{ background: FOND_SURCOUCHE_OPAQUE }}>

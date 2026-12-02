@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, basOrbe, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin } from '../src';
+import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin } from '../src';
 
 /**
  * Évalue une valeur CSS de `couches-basses` à une largeur d'écran donnée · le
@@ -85,6 +85,17 @@ describe('Spatial · couches basses de la coquille (rail, orbe, barre d’action
     expect(orbeSurChemin('/sp/jarvis'), 'le chemin interne (réécriture de l’arbre Spatial) · celui que lit la coquille au banc').toBe(false);
     expect(orbeSurChemin('/jarvis?fil=c1')).toBe(false);
     for (const c of ['/dashboard', '/sp/dashboard', '/sp/jarvis/sources', '/jarvis/sources', '/jarvis/veille', '/adsmap/carte', '/studio/projets/nouveau']) expect(orbeSurChemin(c), c).toBe(true);
+  });
+
+  it('la feuille du téléphone est bornée à l’écran visible et défile · son haut reste à 16 px du haut, même sur un iPhone SE', () => {
+    const f = feuilleTelephone();
+    expect(f.overflowY).toBe('auto');
+    const m = /^calc\(100svh - (\d+)px - env\(safe-area-inset-bottom, 0px\)\)$/.exec(f.maxHeight);
+    expect(m, `hauteur maximale inattendue · ${f.maxHeight}`).not.toBeNull();
+    for (const vh of [548, 664, 740]) {
+      const haut = vh - C.sheetBas - Math.min(10_000, vh - Number(m![1]));
+      expect(haut, `à ${vh} px de haut, la feuille déborde par le haut`).toBeGreaterThanOrEqual(C.sheetMargeHaut);
+    }
   });
 
   it('une feuille ancrée sous son déclencheur · juste dessous, alignée à gauche, jamais plus haute que l’écran', () => {

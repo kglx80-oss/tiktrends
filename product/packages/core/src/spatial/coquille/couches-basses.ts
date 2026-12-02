@@ -62,6 +62,10 @@ export const COUCHES_BASSES = {
   appMargeTelephone: 12,
   /** `.app{padding-block:12px 170px}` au téléphone · la réserve de la maquette sous le contenu. */
   reserveMaquette: 170,
+  /** `.sheet{bottom:calc(206px + safe)}` au téléphone · la feuille (marques, modules) monte depuis là. */
+  sheetBas: 206,
+  /** La marge laissée au-dessus de la feuille, sous le haut de l'écran. */
+  sheetMargeHaut: 16,
   /** L'écart entre deux couches empilées, et entre le contenu et la couche la plus haute. */
   ecart: 10,
 } as const;
@@ -120,6 +124,17 @@ export function orbeSurChemin(chemin: string): boolean {
 export function hauteurFilTelephone(haut: number, plancher = 300): { height: string; minHeight: string } {
   const retrait = Math.max(0, Math.round(haut)) + DEGAGEMENT_RAIL_TELEPHONE;
   return { height: `calc(100svh - ${retrait}px - ${SURE_BAS})`, minHeight: `${plancher}px` };
+}
+
+/**
+ * La feuille du téléphone (`#sheet` · marques, « Tous les modules ») · la
+ * maquette la pose à 206 px du bas SANS hauteur maximale ni défilement · avec
+ * cinq marques et plus (iPhone SE · ~548 px visibles) ou en paysage, son titre
+ * et ses premières entrées sortaient par le haut, inatteignables. Elle est
+ * bornée à l'écran visible (`100svh`, barres du navigateur affichées) et défile.
+ */
+export function feuilleTelephone(): { maxHeight: string; overflowY: 'auto' } {
+  return { maxHeight: `calc(100svh - ${C.sheetBas + C.sheetMargeHaut}px - ${SURE_BAS})`, overflowY: 'auto' };
 }
 
 /**
