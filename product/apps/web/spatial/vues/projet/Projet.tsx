@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
-import { COULOIR_MIN, NOEUD_MIN_PILE, VIDE_COULOIR, dispositionCouloirs, elementsCouloir, largeurFrise, placementPanneauJarvis, rechercheDisposition, repliPossible, replierPerdants, type CibleJarvisNoeud, type ModeDispositionProjet, type NoeudSpatial } from '@tiktrends/core';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { COULOIR_MIN, NOEUD_MIN_PILE, VIDE_COULOIR, dispositionCouloirs, elementsCouloir, largeurFrise, placementPanneauJarvis, rechercheDisposition, repliPossible, replierPerdants, type CibleJarvisNoeud, type ModeDispositionProjet, type NoeudSpatial, type PlacementPanneau } from '@tiktrends/core';
 import { EnTete, Ic, Lien, Vue } from '../../communs';
 import { Noeud } from './briques';
 import { useNaviguer } from './naviguer';
@@ -130,8 +130,12 @@ export function Projet(p: PropsProjet) {
   const couloirs = useMemo(() => replierPerdants(p.couloirs, replie && repli.possible), [p.couloirs, replie, repli.possible]);
   const nCouloirs = couloirs.length;
   // `.ws` mesurée décide du panneau (dessous seulement s'il rend la frise possible) ; le plateau mesuré, de la frise ou de la pile.
+  // Disposition libre · aucun couloir à rendre possible, le panneau reste à côté. Sinon, le placement affiché tient lieu
+  // d'hystérésis (`MARGE_DEFILEMENT`) · la barre de défilement que le panneau fait paraître ne le fait pas remonter.
   const [refWs, largeurWs] = useLargeurContenu();
-  const panneau = placementPanneauJarvis(largeurWs, nCouloirs);
+  const panneauAffiche = useRef<PlacementPanneau>('cote');
+  const panneau: PlacementPanneau = disposition === 'libre' && libreOk ? 'cote' : placementPanneauJarvis(largeurWs, nCouloirs, panneauAffiche.current);
+  useLayoutEffect(() => { panneauAffiche.current = panneau; }, [panneau]);
   const [refPlateau, interieur] = useLargeurContenu(panneau);
   const dispositionLue = dispositionCouloirs(interieur, nCouloirs);
   const mise = stylesCouloirs(dispositionLue, nCouloirs);

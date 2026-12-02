@@ -135,14 +135,30 @@ export function panneauJarvisACote(largeurWs: number, n: number): boolean {
 export type PlacementPanneau = 'cote' | 'dessous';
 
 /**
+ * L'hystérésis du panneau · passer dessous allonge la page, ce qui peut faire
+ * paraître la barre de défilement du document (Windows, 15 à 17 px, pas de
+ * `scrollbar-gutter`) · `.ws` perd cette largeur, repasserait sous le seuil,
+ * le panneau remonterait, la barre disparaîtrait · un clignotement sans fin
+ * (fenêtre de ~1396 à 1413 px, menu déployé, projet peu rempli). Une fois
+ * dessous, le panneau y reste tant que `.ws` ne perd pas plus de 20 px sous
+ * le seuil · plus que toute barre de défilement classique.
+ */
+export const MARGE_DEFILEMENT = 20;
+
+/**
  * Où va le panneau Jarvis, selon la largeur MESURÉE de `.ws` · dessous
  * seulement quand cela rend la frise possible (ou quand la pile à côté
  * tomberait sous `PILE_LISIBLE`) · à côté sinon, la maquette décide (elle le
  * passe dessous sous 1100 px de fenêtre). `null` (rendu serveur) · à côté.
+ * `precedent` · le placement affiché · déjà dessous, il y reste jusqu'à
+ * `MARGE_DEFILEMENT` sous le seuil (voir ci-dessus). Dans cette marge, les
+ * couloirs peuvent s'empiler sous le panneau passé dessous · un état stable,
+ * au lieu d'un clignotement.
  */
-export function placementPanneauJarvis(largeurWs: number | null, n: number): PlacementPanneau {
+export function placementPanneauJarvis(largeurWs: number | null, n: number, precedent: PlacementPanneau = 'cote'): PlacementPanneau {
   if (largeurWs === null || !Number.isFinite(largeurWs) || panneauJarvisACote(largeurWs, n)) return 'cote';
-  if (largeurWs - CADRE_PLATEAU >= largeurFrise(n)) return 'dessous';
+  const marge = precedent === 'dessous' ? MARGE_DEFILEMENT : 0;
+  if (largeurWs - CADRE_PLATEAU >= largeurFrise(n) - marge) return 'dessous';
   return largeurWs - ECART_PLATEAU - PANNEAU_JARVIS - CADRE_PLATEAU >= PILE_LISIBLE ? 'cote' : 'dessous';
 }
 

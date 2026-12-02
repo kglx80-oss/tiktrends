@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BRIEF_BASE, CADRE_PLATEAU, COTE_BRIEF_BASE, COULOIR_MIN, ECART_PLATEAU, NOEUD_MIN_PILE, PANNEAU_JARVIS, TEXTE_JOURNAL_MIN, largeurFrise, type CouloirSpatial, type NoeudSpatial } from '@tiktrends/core';
+import { contenuVideo } from '../../../packages/core/test/studios-fixtures';
+import { BRIEF_BASE, CADRE_PLATEAU, COTE_BRIEF_BASE, COULOIR_MIN, ECART_COULOIRS, ECART_PLATEAU, MARGE_DEFILEMENT, NOEUD_MIN_PILE, deriverCanvas, PANNEAU_JARVIS, TEXTE_JOURNAL_MIN, largeurFrise, type CouloirSpatial, type NoeudSpatial } from '@tiktrends/core';
 
 /**
  * Fiche projet · la mise en page en bureau ET au téléphone · gardes au RENDU
@@ -45,6 +46,7 @@ vi.mock('../app/actions/studios/variantes', () => m);
 vi.mock('../app/actions/studios/tests', () => m);
 vi.mock('../app/actions/studios/projets', () => m);
 vi.mock('../app/actions/studios/activite', () => m);
+vi.mock('../app/actions/studios/canvas', () => ({ enregistrerDispositionCanvas: vi.fn(), reinitialiserDispositionCanvas: vi.fn(), lireCanvasProjet: vi.fn() }));
 
 const { Projet } = await import('../spatial/vues/projet/Projet');
 const { avecSpatial } = await import('./spatial/fournisseur');
@@ -179,6 +181,7 @@ describe('Canvas · aucun couloir hors cadre, ni sous le panneau Jarvis', () => 
     expect(board.padding).toBe('16px');
     expect(board.border).toMatch(/^1px /);
     expect(CADRE_PLATEAU, '`CADRE_PLATEAU` n’est pas le cadre réel du plateau').toBe(2 * (16 + 1));
+    expect(regle('.lanes').gap, '`ECART_COULOIRS` n’est pas l’écart réel des couloirs').toBe(`${ECART_COULOIRS}px`);
   });
 
   it('rendu serveur (non mesuré) · la maquette · panneau à côté par la feuille, cinq couloirs fluides, jamais sous `COULOIR_MIN`', () => {
@@ -248,6 +251,32 @@ describe('Canvas · aucun couloir hors cadre, ni sous le panneau Jarvis', () => 
     const suivis = [...observes].map((o) => o.el);
     expect(suivis.every((el) => el.isConnected), 'un observateur reste branché sur un élément détaché').toBe(true);
     expect(suivis.map((el) => el.className).sort()).toEqual(['board', 'ws']);
+  });
+
+  it('au seuil · la barre de défilement que le panneau fait paraître (16 px) ne le fait pas remonter · aucun clignotement', async () => {
+    const seuil = largeurFrise(5) + CADRE_PLATEAU;
+    await monter(seuil);
+    expect(lu().panneau).toBe('dessous');
+    const vus: Array<string | null | undefined> = [];
+    for (const ws of [seuil - 16, seuil, seuil - 16, seuil, seuil - MARGE_DEFILEMENT]) { ecran.ws = ws; image(); vus.push(lu().panneau); }
+    expect(vus, 'le panneau remonte dès que la barre de défilement paraît · il redescend quand elle part · sans fin').toEqual(['dessous', 'dessous', 'dessous', 'dessous', 'dessous']);
+    ecran.ws = seuil - MARGE_DEFILEMENT - 1; image();
+    expect(lu().panneau, 'au-delà de la marge, le panneau revient à côté').toBe('cote');
+  });
+
+  it('une largeur nulle livrée pour le plateau branché (caché, en transition) n’est pas retenue · la frise tient', async () => {
+    await monter(1064);
+    expect(lu().couloirs).toBe(FRISE);
+    act(() => { for (const o of [...observes]) o.cb([{ contentRect: { width: 0 } } as ResizeObserverEntry], {} as ResizeObserver); });
+    expect(lu(), 'une mesure à 0 retenue · pile à 1440').toEqual({ panneau: 'dessous', colonnesWs: PILE, couloirs: FRISE });
+  });
+
+  it('disposition libre à 1440 · aucun couloir à rendre possible · le panneau reste à côté, le canvas libre garde sa place', async () => {
+    const modele = deriverCanvas(contenuVideo());
+    await monter(1064, { dispositionInitiale: 'libre', libre: { ok: true, canvas: { projectId: 'p1', version: { id: 'v3', n: 3, courante: true }, modele, apercus: {}, disposition: { positions: {} }, rev: 1 } } } as Partial<PropsProjet>);
+    expect(hote.querySelector('.lanes'), 'le canvas libre n’est pas affiché').toBeNull();
+    expect(lu().panneau, 'le panneau quitte le côté sans gain en disposition libre').toBe('cote');
+    expect(lu().colonnesWs).toBeUndefined();
   });
 
   it('la fenêtre change · 1440 → 1280 → 1440 · le panneau revient à côté puis repasse dessous', async () => {

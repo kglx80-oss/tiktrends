@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CADRE_PLATEAU, COULOIR_MIN, ECART_COULOIRS, ECART_PLATEAU, NOEUD_EN_CADRE, NOEUD_LE_PLUS_LARGE, NOEUD_MIN_PILE, PANNEAU_JARVIS, PILE_LISIBLE, TEXTE_JOURNAL_MIN,
+  CADRE_PLATEAU, COULOIR_MIN, ECART_COULOIRS, ECART_PLATEAU, MARGE_DEFILEMENT, NOEUD_EN_CADRE, NOEUD_LE_PLUS_LARGE, NOEUD_MIN_PILE, PANNEAU_JARVIS, PILE_LISIBLE, TEXTE_JOURNAL_MIN,
   baseFlexPlateau, dispositionCouloirs, largeurFrise, panneauJarvisACote, placementPanneauJarvis,
 } from '../src/spatial/projet/mise-en-page';
 
@@ -64,6 +64,20 @@ describe('Fiche projet · la frise tient sur les écrans d’ordinateur relevés
     const seuil = largeurFrise(COULOIRS) + CADRE_PLATEAU;
     expect(rendu(seuil)).toMatchObject({ panneau: 'dessous', disposition: 'frise' });
     expect(rendu(seuil - 1)).toMatchObject({ panneau: 'cote', disposition: 'pile' });
+  });
+  it('hystérésis · aller-retour 1020 → 1005 → 1020 (barre de défilement de 15 px) · dessous de bout en bout', () => {
+    const seuil = largeurFrise(COULOIRS) + CADRE_PLATEAU;
+    expect(seuil).toBe(1020);
+    let placement = placementPanneauJarvis(1020, COULOIRS);
+    const suite = [placement];
+    for (const ws of [1005, 1020, 1005, 1020]) { placement = placementPanneauJarvis(ws, COULOIRS, placement); suite.push(placement); }
+    expect(suite, 'le panneau oscille au seuil').toEqual(['dessous', 'dessous', 'dessous', 'dessous', 'dessous']);
+    expect(placementPanneauJarvis(1005, COULOIRS, 'cote'), 'venu d’à côté, sous le seuil · il reste à côté').toBe('cote');
+    expect(placementPanneauJarvis(seuil - MARGE_DEFILEMENT, COULOIRS, 'dessous')).toBe('dessous');
+    expect(placementPanneauJarvis(seuil - MARGE_DEFILEMENT - 1, COULOIRS, 'dessous'), 'au-delà de la marge, il revient à côté').toBe('cote');
+  });
+  it('la marge dépasse toute barre de défilement classique (Windows 17 px, macOS « toujours visible » 15 px)', () => {
+    expect(MARGE_DEFILEMENT).toBeGreaterThan(17);
   });
   it('non mesuré (rendu serveur) · la maquette · frise, panneau à côté', () => {
     expect(dispositionCouloirs(null, COULOIRS)).toBe('frise');
