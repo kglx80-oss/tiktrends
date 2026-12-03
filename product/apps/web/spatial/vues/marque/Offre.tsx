@@ -81,6 +81,30 @@ export interface PropsOffre {
   allegations?: { liste: readonly AllegationVue[]; gestes: GestesFiche };
 }
 
+/**
+ * Une rangée de produit (`.prow` · photo, nom, état, retrait) au téléphone ·
+ * quatre éléments sur une ligne, la colonne du nom (`.t{flex:1;min-width:0}`)
+ * prend le reste · mesuré au banc (main f670c259, Playwright, produits du semis) ·
+ *
+ *  | écran | intérieur de la rangée | colonne du nom | nom qui sort et chevauche l'état |
+ *  | ----- | ---------------------- | -------------- | -------------------------------- |
+ *  | 360   | 242 px                 | 15 à 30 px     | +11, +40, +44 px                 |
+ *  | 390   | 272 px                 | 45 à 60 px     | +10, +14 px                      |
+ *  | 430   | 312 px                 | 85 à 100 px    | aucun                            |
+ *  | 1440  | 446 px                 | 221 à 236 px   | aucun                            |
+ *
+ * Le mot le plus long des noms du semis (« réparatrice », gras 13 px) fait
+ * environ 70 px · un nom plus long d'un mot élargissait la colonne de la
+ * grille au-delà de la tuile (`overflow:hidden`) · le bouton de retrait était
+ * rogné de 35 px à 360. La colonne du nom garde `TITRE_PRODUIT_MIN` px ·
+ * en deçà, l'état et le retrait passent ENSEMBLE à la ligne, à droite ; un mot
+ * plus long que la colonne passe à la ligne au lieu de la pousser.
+ */
+export const TITRE_PRODUIT_MIN = 80;
+const RANGEE_PRODUIT = { flexWrap: 'wrap' } as const;
+const TITRE_PRODUIT = { flex: `1 1 ${TITRE_PRODUIT_MIN}px`, overflowWrap: 'anywhere' } as const;
+const ACTIONS_PRODUIT = { display: 'flex', alignItems: 'center', gap: 12, marginLeft: 'auto' } as const;
+
 export function Offre(p: PropsOffre) {
   return (
     <Vue>
@@ -92,11 +116,13 @@ export function Offre(p: PropsOffre) {
           <div className="sech" style={{ margin: '0 0 10px' }}><h2>Produits</h2>{p.aCompleter && <span className="pill w" style={{ marginLeft: 'auto' }}>{p.aCompleter}</span>}</div>
           <div style={{ display: 'grid', gap: 8 }}>
             {p.produits.map((x) => (
-              <div className="prow" key={x.id}>
+              <div className="prow" key={x.id} data-produit={x.id} style={RANGEE_PRODUIT}>
                 {x.image ? <img src={x.image} alt="" style={{}} /> : <span className="ico"><Ic n="tag" /></span>}
-                <div className="t"><strong style={{ fontSize: 13 }}>{x.nom}</strong><small className="faint" style={{ display: 'block', fontSize: '11.5px' }}>{x.detail}</small></div>
-                <span className={`pill ${x.complet ? 'g' : 'w'}`}>{x.complet ? 'Complète' : 'À compléter'}</span>
-                {p.gestion && <SupprimerConfirme action={p.gestion.retirer} champs={{ brandId: p.brandId, id: x.id }} libelle={`Retirer le produit ${x.nom}`} confirmation={`Supprimer le produit « ${x.nom} » ?`}><Ic n="x" /></SupprimerConfirme>}
+                <div className="t" style={TITRE_PRODUIT}><strong style={{ fontSize: 13 }}>{x.nom}</strong><small className="faint" style={{ display: 'block', fontSize: '11.5px' }}>{x.detail}</small></div>
+                <span data-actions-produit="" style={ACTIONS_PRODUIT}>
+                  <span className={`pill ${x.complet ? 'g' : 'w'}`}>{x.complet ? 'Complète' : 'À compléter'}</span>
+                  {p.gestion && <SupprimerConfirme action={p.gestion.retirer} champs={{ brandId: p.brandId, id: x.id }} libelle={`Retirer le produit ${x.nom}`} confirmation={`Supprimer le produit « ${x.nom} » ?`}><Ic n="x" /></SupprimerConfirme>}
+                </span>
               </div>
             ))}
             {p.produits.length === 0 && <p className="faint" style={{ fontSize: '12.5px', margin: 0 }}>Aucun produit pour l’instant · Jarvis s’en sert pour parler vraiment de ton offre.</p>}
