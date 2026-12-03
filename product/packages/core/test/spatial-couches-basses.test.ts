@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '../src';
+import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, bandeauTelephone, basOrbe, feuilleTelephone, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '../src';
 
 /**
  * Évalue une valeur CSS de `couches-basses` à une largeur d'écran donnée · le
@@ -110,6 +110,20 @@ describe('Spatial · couches basses de la coquille (rail, orbe, barre d’action
       const gaucheProfil = vw - droite - largeurs.profil(vw);
       if (vw <= C.profilLargeurMax + C.panneauRetraitLargeur) expect([vw, gaucheProfil], `à ${vw} px, le profil est décalé · ${gaucheProfil} px à gauche`).toEqual([vw, droite]);
       else expect(gaucheProfil, `à ${vw} px, le profil déborde à gauche`).toBeGreaterThan(droite);
+    }
+  });
+
+  it('au téléphone, le bandeau d’arrivée prend la marge de l’application · centré jusqu’à 424 px, aligné à droite au-delà, sur le bord de la cloche qu’il ouvre', () => {
+    const b = bandeauTelephone();
+    expect(typeof b.right, 'le bandeau du téléphone ne pose pas de marge · la maquette le laisse à 4 px à gauche, 20 à droite').toBe('string');
+    const largeur = (vw: number) => Math.min(C.bandeauLargeurMax, vw - C.panneauRetraitLargeur);
+    for (const vw of [320, 360, 390, 414, 424, 430, 568, 667, 760]) {
+      const droite = resoudre(b.right, vw);
+      expect(droite, `à ${vw} px, la marge droite du bandeau n’est plus celle de l’application au téléphone`).toBe(C.appMargeTelephone);
+      expect(droite, `à ${vw} px, le bandeau et la cloche qu’il ouvre ne partagent plus leur bord droit`).toBe(resoudre(panneauTelephone().right, vw));
+      const gauche = vw - droite - largeur(vw);
+      if (vw - C.panneauRetraitLargeur <= C.bandeauLargeurMax) expect([vw, gauche], `à ${vw} px, le bandeau est décalé · ${gauche} px à gauche, ${droite} à droite`).toEqual([vw, droite]);
+      else expect(gauche, `à ${vw} px, le bandeau déborde à gauche`).toBeGreaterThan(droite);
     }
   });
 

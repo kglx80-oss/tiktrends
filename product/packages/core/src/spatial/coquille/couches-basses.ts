@@ -72,6 +72,8 @@ export const COUCHES_BASSES = {
   panneauRetraitLargeur: 24,
   /** `.memenu{width:min(360px,calc(100vw - 24px))}` · le profil plafonne plus bas que la cloche. */
   profilLargeurMax: 360,
+  /** `.nban{width:min(400px,calc(100vw - 24px))}` · le bandeau d'arrivée plafonne plus bas que la cloche, même retrait. */
+  bandeauLargeurMax: 400,
   /** `.notif{max-height:calc(100vh - 110px)}` · la borne de la maquette, gardée comme plafond du plancher. */
   panneauRetraitMaquette: 110,
   /**
@@ -196,6 +198,28 @@ export function panneauTelephone(): { right: string; maxHeight: string } {
     right: `max(${C.panneauRetraitLargeur / 2}px, ${SURE_DROITE})`,
     maxHeight: `max(${auDessusDuRail}, min(${PLANCHER_PANNEAU_TELEPHONE}px, calc(100vh - ${C.panneauRetraitMaquette}px)))`,
   };
+}
+
+/**
+ * Le bandeau d'arrivée au téléphone (`#nban` · une notification arrivée pendant
+ * la visite) · la maquette le pose comme la cloche, `right:max(20px,…)` avec
+ * `width:min(400px,calc(100vw - 24px))` · la largeur suppose deux marges de
+ * 12 px, la droite en garde 20. Mesuré au banc (main f670c259, Playwright,
+ * notification insérée pendant la visite, entrée finie) ·
+ *
+ *  | écran     | gauche / droite | largeur |
+ *  | --------- | --------------- | ------- |
+ *  | 390 × 844 | 4 / 20 px       | 366     |
+ *  | 360 × 740 | 4 / 20 px       | 336     |
+ *  | 667 × 375 | 247 / 20 px     | 400     |
+ *
+ * Même correctif que la cloche (`panneauTelephone`) · la marge droite de
+ * l'application au téléphone (12 px) · le bandeau est centré jusqu'à 424 px,
+ * aligné à droite au-delà, sur le même bord que le panneau qu'il ouvre
+ * (« Toutes les notifications »).
+ */
+export function bandeauTelephone(): { right: string } {
+  return { right: `max(${C.panneauRetraitLargeur / 2}px, ${SURE_DROITE})` };
 }
 
 /**
