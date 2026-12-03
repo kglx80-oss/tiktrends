@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, margeDroiteApplication, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
+import { FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, margeDroiteApplication, panneauTelephone, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
 import { railCookieString } from '../../lib/rail-preference';
 import { setActiveBrand } from '../../app/actions/brands';
 import { listerProjets } from '../../app/actions/studios/projets';
@@ -471,14 +471,17 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
           marque={{ nom: d.marque?.nom ?? null, onOuvrir: () => setPanneau('marques') }} />}
       </div>
 
-      <section className="notif glass memenu" id="memenu" tabIndex={-1} hidden={panneau !== 'profil'} aria-label="Profil" style={{ background: FOND_SURCOUCHE_OPAQUE }}>
+      {/* Au téléphone, les deux panneaux de l'en-tête (`.notif`) sont centrés et s'arrêtent
+          au-dessus du rail · la maquette les décalait (4 px à gauche, 20 à droite) et
+          couvrait la barre de navigation (`panneauTelephone`, couches basses). */}
+      <section className="notif glass memenu" id="memenu" tabIndex={-1} hidden={panneau !== 'profil'} aria-label="Profil" style={{ background: FOND_SURCOUCHE_OPAQUE, ...(telephone ? panneauTelephone() : null) }}>
         {panneau === 'profil' && (
           <MenuProfil utilisateur={d.utilisateur} equipe={ouvert('/team') ? '/team' : null} forfaits={ouvert('/billing') ? '/billing' : null}
             demarrage={d.demarrage ?? null} deconnexion={d.deconnexion} />
         )}
       </section>
 
-      <section className="notif glass" id="notif" tabIndex={-1} hidden={panneau !== 'notifs'} aria-label="Notifications" style={{ background: FOND_SURCOUCHE_OPAQUE }}>
+      <section className="notif glass" id="notif" tabIndex={-1} hidden={panneau !== 'notifs'} aria-label="Notifications" style={{ background: FOND_SURCOUCHE_OPAQUE, ...(telephone ? panneauTelephone() : null) }}>
         {panneau === 'notifs' && (
           <VueNotifications items={notifs.items} nonLues={notifs.nonLues} filtre={filtre} maintenant={maintenant}
             onFiltre={setFiltre} onToutLire={notifs.toutLire} onOuvrir={ouvrirNotif} onMarquer={notifs.marquer} />
