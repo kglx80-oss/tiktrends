@@ -3,7 +3,7 @@ import {
   adminDuree, adminEuros, adminIlYa, adminPourcent, adminVariation, alertesPlateforme, attendReponse, barresUsage, bibliothequePrompts, caseDroit,
   comptesARisque, coutsParFournisseur, estEnEssai, estPayant, etatAttente, fluxDirect, indicateursSav, inscriptions, ligneRisqueAffichee, ltvMoyenne,
   margeBrutePonderee, margesOperations, mrrPlateforme, niveauRisque, noteRepartitionMrr, parcoursInscription, partsMrr, rapprochementStripe,
-  rentabiliteForfaits, resiliationsParMois, roleVoitRubrique, rubriquesApresBascule, signauxRisque, tauxChurn30, traceMrr, MARGE_CIBLE_PCT, VALEUR_ABSENTE,
+  rentabiliteForfaits, margeBruteTuile, BASE_MARGE_BRUTE, resiliationsParMois, roleVoitRubrique, rubriquesApresBascule, signauxRisque, tauxChurn30, traceMrr, MARGE_CIBLE_PCT, VALEUR_ABSENTE,
   libellePrixForfait, revenuMensuelHt, ORDRE_FORFAITS_PLATEFORME,
   type EspacePlateforme, type TarifsPlateforme, type TicketPlateforme,
 } from '../src';
@@ -145,6 +145,23 @@ describe('Tour de contrôle · rentabilité et coûts', () => {
   it('marge pondérée par le MRR · `null` sans revenu', () => {
     const r = rentabiliteForfaits([{ forfait: 'core', libelle: 'Core', prix: 99, credits: 2000, abonnes: 0, mrr: 0 }]);
     expect(margeBrutePonderee(r)).toBeNull();
+  });
+
+  it('tuile « Marge brute » · le pire cas (dollars convertis, barème du régime) en valeur, le markup cible en second (décision du 03/12)', () => {
+    const core = [{ forfait: 'core', libelle: 'Core', prix: 99, credits: 20000, abonnes: 1, mrr: 99 }];
+    const r = rentabiliteForfaits(core, 3);
+    // Pire cas · 20 000 crédits ÷ 200 (vidéo IA) × 0,35 $ × 0,92 = 32,20 € · (99 − 32,20 − 3,171) ÷ 99 = 64,27 %.
+    expect(r[0]!.coutIaPlancher).toBeCloseTo(32.2, 6);
+    expect(r[0]!.margePlancherPct).toBeCloseTo(((99 - 32.2 - 3.171) / 99) * 100, 6);
+    const tuile = margeBruteTuile(r);
+    expect([tuile.texte, tuile.second]).toEqual(['64,3 %', 'au markup cible : 63,1 %']);
+    expect(tuile.base).toBe(BASE_MARGE_BRUTE);
+    expect(margeBruteTuile([]).texte).toBe(VALEUR_ABSENTE);
+    // Une formule V2 · barème actuel sans TARIFS_V2 (vidéo 200 crédits), BAREME_V2 avec (vidéo 325 crédits).
+    const pro = [{ forfait: 'pro', libelle: 'Pro', prix: 49, prixHt: 40.83, credits: 7000, abonnes: 1, mrr: 40.83 }];
+    expect(rentabiliteForfaits(pro, 3)[0]!.coutIaPlancher).toBeCloseTo((7000 / 200) * 0.35 * 0.92, 6);
+    expect(rentabiliteForfaits(pro, 3, { tarifsV2: true })[0]!.coutIaPlancher).toBeCloseTo((7000 / 325) * 0.35 * 0.92, 6);
+    expect(rentabiliteForfaits(core, 3, { tarifsV2: true })[0]!.coutIaPlancher, 'TARIFS_V2 ne change pas le barème d’une formule actuelle').toBeCloseTo(32.2, 6);
   });
 
   it('coûts par fournisseur · triés, part du total, largeur relative au plus gros', () => {
