@@ -84,7 +84,7 @@ export default async function RevenusSpatial() {
       cotes={[
         { lbl: 'ARPU', v: adminEuros(m.arpu), d: adminPluriel(m.payants, 'abonné') },
         { lbl: 'NRR', v: VALEUR_ABSENTE, d: 'Pas d’historique du MRR' },
-        { lbl: 'LTV moyenne', v: adminEuros(ltv), s: ltv == null ? 'aucun départ mesuré sur 30 jours' : 'ARPU × marge ÷ churn' },
+        { lbl: 'LTV moyenne', v: adminEuros(ltv), s: ltv == null ? 'aucun départ mesuré sur 30 jours' : 'ARPU × marge au markup cible ÷ churn' },
         { lbl: 'CAC', v: VALEUR_ABSENTE, d: 'Aucune dépense d’acquisition relevée' },
       ]}
       repartition={{
