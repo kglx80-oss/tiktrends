@@ -30,6 +30,8 @@ import type { ProfilOperation } from '../execution/tarifs';
 import {
   violationsPubEntiere, promptFalPubEntiere, moteurEnvoye, selectionReferencesPubEntiere, PROMPT_PUB_ENTIERE_MAX, REFERENCES_PUB_ENTIERE_MAX, type PubEntiere,
 } from '../image/pub-entiere';
+import type { ModeStyle } from '../styles/catalogue';
+import { sectionStyle, violationsStyleFige, type CatalogueStyles, type ChoixStyle, type StyleFige } from '../styles/forme';
 
 export const SCHEMA_PARAMETRES_IMAGE = 'studio_image/1' as const;
 
@@ -62,6 +64,11 @@ export interface ParametresImageSnapshot {
    * envoyés restent exactement ceux d'avant.
    */
   pubEntiere?: PubEntiere;
+  /**
+   * Style figé au devis (L3) · ABSENT quand aucun style n'est reconnu ni passé :
+   * le corps envoyé reste alors exactement celui d'avant, au caractère près.
+   */
+  style?: StyleFige;
 }
 
 /**
@@ -75,6 +82,7 @@ export function parametresImageDuDevis(e: {
   hauteur: number;
   promptRunId?: string | null;
   pubEntiere?: PubEntiere | null;
+  style?: StyleFige | null;
 }): ParametresImageSnapshot {
   const p: ParametresImageSnapshot = {
     schema: SCHEMA_PARAMETRES_IMAGE,
@@ -93,8 +101,28 @@ export function parametresImageDuDevis(e: {
     const c = e.pubEntiere.copie;
     p.pubEntiere = { schema: e.pubEntiere.schema, copie: { headline: c.headline, subhead: c.subhead, benefits: [...c.benefits], cta: c.cta }, langue: e.pubEntiere.langue, moteur: e.pubEntiere.moteur };
   }
+  if (e.style) {
+    const s = e.style;
+    p.style = { id: s.id, version: s.version, empreinte: s.empreinte, bloc: s.bloc, choix: s.choix, ...(s.charte ? { charte: { version: s.charte.version, texte: s.charte.texte } } : {}) };
+  }
   return p;
 }
+
+/* ─────────────────────────────── Style figé ──────────────────────────────── */
+
+/**
+ * Le mode de style d'un instantané · entière si la pub est dessinée, sinon
+ * calques. Une image clé vidéo est vue ici comme « calques » : l'instantané
+ * ne dit pas encore qu'il s'agit d'une image clé. Sans effet aujourd'hui (les
+ * deux modes rendent le même bloc, garde `styles-catalogue.test.ts`), mais le
+ * mode exact devra être porté par l'instantané en L3b, quand la vidéo fige
+ * son style.
+ */
+export function modeStyleDesParametres(p: Pick<ParametresImageSnapshot, 'pubEntiere'>): ModeStyle {
+  return p.pubEntiere ? 'entiere' : 'calques';
+}
+
+
 
 /** Un emplacement de gabarit non résolu · `{{ … }}`, accolade double orpheline, `${ … }`. */
 export function contientEmplacement(texte: string): boolean {
@@ -142,6 +170,7 @@ export function lireParametresImage(x: unknown): LectureParametres {
     v.push(`/parametres/format : largeur et hauteur entières de ${DIMENSION_MIN} à ${DIMENSION_MAX}`);
   }
   if ('pubEntiere' in x) v.push(...violationsPubEntiere(x.pubEntiere, '/parametres/pubEntiere'));
+  if ('style' in x) v.push(...violationsStyleFige(x.style));
   if (v.length === 0) {
     const p = x as unknown as ParametresImageSnapshot;
     const connues = new Set(p.references.map((r) => r.assetId));
@@ -251,9 +280,14 @@ export function corpsFalImage(e: { modele: string; prompt: string; ratio: RatioF
   return corps;
 }
 
-/** La consigne envoyée · instruction, composants protégés, contraintes négatives intégrées. */
-export function promptFal(c: ConsigneImage): string {
+/**
+ * La consigne envoyée · instruction, style figé (s'il y en a un), composants
+ * protégés, contraintes négatives intégrées. Sans style, exactement la
+ * consigne d'avant L3.
+ */
+export function promptFal(c: ConsigneImage, style?: Pick<StyleFige, 'id' | 'version' | 'bloc' | 'charte'> | null): string {
   const parties = [c.generationInstruction.trim()];
+  if (style) parties.push(sectionStyle(style));
   if (c.protectedComponents.length) parties.push(`Composants à préserver à l’identique : ${c.protectedComponents.join(' ; ')}.`);
   if (c.negativeConstraints.length) parties.push(`À éviter absolument : ${c.negativeConstraints.join(' ; ')}.`);
   if (c.needsDeterministicOverlay) parties.push('Aucun texte écrit dans l’image : les textes sont posés ensuite par des calques.');
@@ -291,6 +325,8 @@ export type RequeteFal =
     empreinte: string;
     /** Ce que le modèle ne prend pas en paramètre et qui a été intégré ou approché. */
     limites: string[];
+    /** Le style figé envoyé (sans son texte) · absent sans style. Porté par la trace d'audit. */
+    style?: { id: string; version: string; empreinte: string; choix: ChoixStyle; charte: string | null };
   }
   | { ok: false; code: 'INVALID_SCHEMA' | 'MISSING_REFERENCE' | 'UNSUPPORTED_CAPABILITY'; motif: string; cibles: string[] };
 
@@ -299,6 +335,11 @@ export function requeteFalImage(e: {
   parametres: unknown;
   medias: ReadonlyArray<MediaResolu>;
   modeles: ModelesRoutes;
+  /**
+   * Le catalogue des styles, INJECTÉ par le worker (`CATALOGUE_STYLES_SERVEUR`,
+   * hors du baril) · requis dès que l'instantané porte un style, sinon rien ne part.
+   */
+  styles?: CatalogueStyles | null;
 }): RequeteFal {
   const horsImage = e.operations.filter((o) => o.profil !== 'image_generation' && o.profil !== 'calcul');
   if (horsImage.length) return { ok: false, code: 'UNSUPPORTED_CAPABILITY', motif: 'opération hors du fournisseur image (animation ou voix)', cibles: horsImage.map((o) => o.operation) };
@@ -317,6 +358,13 @@ export function requeteFalImage(e: {
   liees.sort((a, b) => Number(roleDeclare.get(b)?.role === 'product') - Number(roleDeclare.get(a)?.role === 'product'));
   // Pub entière · au plus 3 références (vues du produit, puis logo) · le reste écarté AVANT la résolution, et dit.
   const pe = p.pubEntiere ?? null;
+  // Style figé au devis · il doit se recalculer depuis le catalogue pour CE mode, sinon rien ne part.
+  const style = p.style ?? null;
+  if (style) {
+    if (!e.styles) return { ok: false, code: 'INVALID_SCHEMA', motif: `style « ${style.id} » · catalogue des styles non fourni au worker, rien n’est envoyé`, cibles: [style.id] };
+    const motif = e.styles.motif(style, modeStyleDesParametres(p));
+    if (motif) return { ok: false, code: 'INVALID_SCHEMA', motif: `${motif} · aucune substitution, recompile la consigne`, cibles: [style.id] };
+  }
   let ecartees: string[] = [];
   if (pe) {
     const sel = selectionReferencesPubEntiere(liees.map((id) => ({ assetId: id, role: roleDeclare.get(id)?.role ?? '' })));
@@ -355,8 +403,9 @@ export function requeteFalImage(e: {
     avecProduit: p.references.some((r) => r.role === 'product' && urls.some((u) => u.assetId === r.assetId)),
     logo: p.references.some((r) => r.role === 'logo' && urls.some((u) => u.assetId === r.assetId)),
     vuesProduit: p.references.filter((r) => r.role === 'product' && urls.some((u) => u.assetId === r.assetId)).length,
+    style,
   }) : null;
-  const prompt = entiere ? entiere.prompt : promptFal(p.consigne);
+  const prompt = entiere ? entiere.prompt : promptFal(p.consigne, style);
   if (contientEmplacement(prompt)) return { ok: false, code: 'INVALID_SCHEMA', motif: 'emplacement de gabarit non résolu dans la consigne', cibles: [] };
   if (entiere && prompt.length > PROMPT_PUB_ENTIERE_MAX) {
     return { ok: false, code: 'INVALID_SCHEMA', motif: `consigne de pub entière de ${prompt.length.toLocaleString('fr-FR')} caractères, au-delà de ${PROMPT_PUB_ENTIERE_MAX.toLocaleString('fr-FR')} caractères acceptés par le moteur · raccourcis la scène ou les contraintes`, cibles: [] };
@@ -373,5 +422,5 @@ export function requeteFalImage(e: {
   if (entiere?.retires.length) limites.push(`pub entière · consigne « pas de texte » retirée : ${entiere.retires.join(' ; ')}`);
   if (entiere && !servi.exact) limites.push(`pub entière · format ${ratio} demandé, servi en ${servi.ratio} (${servi.taille}) par le moteur · la pub n’est pas recadrée`);
   if (ecartees.length) limites.push(`pub entière · référence écartée (au plus ${REFERENCES_PUB_ENTIERE_MAX} : vues du produit puis logo) : ${ecartees.join(', ')}`);
-  return { ok: true, modele, corps, operations: images, expurge, empreinte: empreinteContenu(expurge), limites };
+  return { ok: true, modele, corps, operations: images, expurge, empreinte: empreinteContenu(expurge), limites, ...(style ? { style: { id: style.id, version: style.version, empreinte: style.empreinte, choix: style.choix, charte: style.charte?.version ?? null } } : {}) };
 }

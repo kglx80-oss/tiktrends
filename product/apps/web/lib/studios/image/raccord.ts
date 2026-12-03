@@ -9,6 +9,7 @@ import type { ContexteStudio } from '../garde';
 import type { ExecStudio } from '../execution/types';
 import { deriverFormat, type DerivationFormat } from './derivations-format';
 import { verifierConsigne } from './verification';
+import { CATALOGUE_STYLES_SERVEUR } from '../styles';
 
 /**
  * Studios · F-B · raccord de l'image du studio aux commandes L3 (devis,
@@ -74,7 +75,7 @@ export async function parametresImageApprobation(
     if (!d.ok || details.inputHash !== q.inputHash || Object.entries(d.derivation).some(([k,v]) => details.derivationFormat![k as keyof DerivationFormat] !== v)) return erreurStudio('INVALID_SCHEMA', { traceId: ctx.traceId, message: 'La dérivation du format ne correspond plus au devis.' });
     if (d.ok) retenue = d.consigne;
   }
-  const parametres = parametresDepuisConsigne(retenue);
+  const parametres = parametresDepuisConsigne(retenue, CATALOGUE_STYLES_SERVEUR);
   const lu = lireParametresImage(parametres);
   if (!lu.ok) return erreurStudio('INVALID_SCHEMA', { traceId: ctx.traceId, violations: lu.violations.map((raison) => ({ chemin: 'parametres', raison })) });
   return { ok: true, parametres: parametres as unknown as Record<string, unknown> };

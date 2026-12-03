@@ -9,3 +9,5 @@
  * `apps/web/test/styles-hors-baril.test.ts`.
  */
 export * from './catalogue';
+export * from './fige';
+export * from './forme';
