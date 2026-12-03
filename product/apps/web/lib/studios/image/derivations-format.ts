@@ -1,5 +1,6 @@
 import 'server-only';
 import { empreinteConsigne, empreinteContenu, parametresDepuisConsigne, type ConsigneImagePersistee } from '@tiktrends/core';
+import { CATALOGUE_STYLES_SERVEUR } from '../styles';
 
 export const FORMATS_IMAGES_ATTESTES = ['1:1', '4:5', '9:16'] as const;
 export type FormatImageAtteste = typeof FORMATS_IMAGES_ATTESTES[number];
@@ -36,5 +37,5 @@ export function deriverFormat(c: ConsigneImagePersistee, sourceVersionId: string
   });
   if (contradiction) return { ok: false, motif: `La consigne impose un autre cadrage que ${f}. Recompile et relis la consigne avant ce format.` };
   const consigne = { ...c, format: dimensions };
-  return { ok: true, consigne, derivation: { schema: 'studio_image_format/1', format: f, sourceVersionId, sourceHash: empreinteConsigne(c), effectiveHash: empreinteConsigne(consigne), parametresHash: empreinteContenu(parametresDepuisConsigne(consigne)) } };
+  return { ok: true, consigne, derivation: { schema: 'studio_image_format/1', format: f, sourceVersionId, sourceHash: empreinteConsigne(c), effectiveHash: empreinteConsigne(consigne), parametresHash: empreinteContenu(parametresDepuisConsigne(consigne, CATALOGUE_STYLES_SERVEUR)) } };
 }

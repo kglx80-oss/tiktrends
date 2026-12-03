@@ -169,6 +169,8 @@ export * from './studios/image';
 export * from './studios/identites';
 export * from './studios/video';
 export * from './studios/export';
+// La FORME d'un style figé seulement · le catalogue et ce qui le lit restent hors du baril (texte secret, voir studios/styles/index.ts).
+export * from './studios/styles/forme';
 export * from './depense-prudente';
 export * from './studios/ux/projet-etats';
 export * from './studios/ux/projet-focus';
