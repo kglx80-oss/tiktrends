@@ -351,7 +351,7 @@ export function ligneRentabiliteTour(r: RentabiliteForfait): LigneRentabiliteTou
  * et le TTC de chaque formule suivent le MRR HT · ce sont les cellules de la table « TVA » de Revenus
  * (`tableTvaTour`), jamais mêlées au revenu.
  */
-export const COLONNES_RENTABILITE_TOUR = ['Forfait', 'Prix', 'Abonnés', 'MRR HT', 'TVA / mois', 'TTC / mois', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV'] as const;
+export const COLONNES_RENTABILITE_TOUR = ['Forfait', 'Prix', 'Abonnés', 'MRR HT', 'TVA due (estimée) / mois', 'TTC au tarif / mois', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV'] as const;
 export const cellulesRentabiliteTour = (l: LigneRentabiliteTour): string[] => [l.libelle, l.prix, l.abonnes, l.mrr, l.tva, l.ttc, l.coutIa, l.frais, l.margeTexte, l.churn, l.ltv];
 
 /** Une ligne de la table « TVA » (Revenus) · une offre, une de ses formules, ou le total. */
@@ -359,9 +359,9 @@ export interface LigneTvaTour { cle: string; niveau: 'offre' | 'forfait' | 'tota
 
 /**
  * La table « TVA » de Revenus · chaque offre (sa base de vente, HT ou TTC),
- * puis ses formules payantes, puis le total. Le MRR reste HT · la TVA
- * collectée et le TTC encaissé sont à côté, par mois (un annuel ramené au
- * mois). Les cellules d'une formule sont celles de l'export de rentabilité.
+ * puis ses formules payantes, puis le total. Le MRR reste HT · la TVA due
+ * (estimée, taux de référence) et le TTC au tarif (prix catalogue, retards
+ * compris) sont à côté, par mois (un annuel ramené au mois). Les cellules d'une formule sont celles de l'export de rentabilité.
  */
 export function tableTvaTour(parForfait: readonly LigneForfait[]): { lignes: LigneTvaTour[]; notes: string[] } {
   const t = tvaPlateforme(parForfait);

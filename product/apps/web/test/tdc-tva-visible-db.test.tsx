@@ -9,12 +9,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
  * VRAI export, sur pglite (migrations du dépôt).
  *
  * Avant · le MRR était HT (#1163) et la TVA n'apparaissait nulle part · ni le
- * TTC encaissé, ni la TVA collectée, ni la base de vente de chaque offre.
+ * TTC au tarif, ni la TVA due, ni la base de vente de chaque offre.
  *
  * Ce que dit le code de la TVA, lu avant d'écrire :
- *  · offre V2 · prix Stripe « taxe incluse », Stripe Tax activé au Checkout
- *    (`parametresCheckoutAbonnementV2` · `automatic_tax`) · le TTC est le prix,
- *    la TVA y est retirée au taux de référence (20 %, France) ;
+ *  · offre V2 · vendue TTC (prix « taxe incluse ») · la TVA due est
+ *    ESTIMÉE en la retirant du TTC au taux de référence, jamais lue sur une
+ *    facture (un abonné basculé par l'échéancier est facturé sans Stripe Tax) ;
+ *    le TTC est au tarif (prix catalogue, retards compris, codes promo ignorés).
+ *    Le Checkout V2 active `automatic_tax` (`parametresCheckoutAbonnementV2`).
  *  · offre actuelle · vendue HT (CGV), mais `createCheckoutAction` n'active ni
  *    `automatic_tax` ni taux de TVA, et le montant du prix Stripe
  *    (`STRIPE_PRICE_CORE`…) n'est pas lu · « TVA non connue ».
@@ -104,29 +106,32 @@ describe('Tour de contrôle · la TVA visible, jamais mêlée au MRR HT', () => 
     expect([V2_TTC, V2_HT, V2_TVA, MRR_HT]).toEqual([192.3, 160.25, 32.05, 259.25]);
   });
 
-  it('Revenus · la table « TVA » dit, par offre puis par formule, le MRR HT, la TVA collectée et le TTC encaissé', async () => {
+  it('Revenus · la table « TVA » dit, par offre puis par formule, le MRR HT, la TVA due (estimée) et le TTC au tarif', async () => {
     const Page = (await import('../app/(spatial)/sp/admin/finance/page')).default as () => Promise<React.ReactElement>;
     const html = renderToStaticMarkup(avecSpatial(await Page()));
     const t = tableTva(html);
     expect(Object.keys(t), 'la table « TVA » est absente de Revenus').toContain('total');
     // Le MRR reste HT · la tête d'écran ne bouge pas.
     expect(texte(html)).toContain(eur(MRR_HT));
-    // [libellé, vente, abonnés, MRR HT, TVA collectée, TTC encaissé]
+    // [libellé, vente, abonnés, MRR HT, TVA due (estimée), TTC au tarif]
+    expect(html, 'l’en-tête affirme une TVA « collectée » ou un TTC « encaissé »').toContain('<span title="TVA due estimée');
+    expect(texte(html), 'l’en-tête ne dit pas « TVA due (estimée) » et « TTC au tarif »').toMatch(/TVA due \(estimée\) TTC au tarif/);
+    expect(texte(html), 'une TVA « collectée » ou un TTC « encaissé » que le code ne lit sur aucune facture').not.toMatch(/TVA collectée|TTC encaissé/);
     expect(t.actuelle, 'l’offre actuelle · vendue HT, TVA non connue (le paiement n’en ajoute aucune, le prix Stripe n’est pas lu)').toEqual(['Offre actuelle', 'Vendue HT', '1', eur(99), NON, NON]);
     expect(t.core).toEqual(['Core', '99 € HT', '1', eur(99), NON, NON]);
-    expect(t.v2, 'l’offre V2 · vendue TTC, TVA collectée = TTC − HT').toEqual(['Offre V2', 'Vendue TTC', '3', eur(V2_HT), eur(V2_TVA), eur(V2_TTC)]);
+    expect(t.v2, 'l’offre V2 · vendue TTC, TVA due estimée = TTC − HT').toEqual(['Offre V2', 'Vendue TTC', '3', eur(V2_HT), eur(V2_TVA), eur(V2_TTC)]);
     for (const l of V2) expect(t[l.cle]!.slice(3), `formule ${l.cle}`).toEqual([eur(l.ht), eur(l.tva), eur(l.ttc)]);
     expect(t.total, 'le total ne dit pas que la TVA de l’offre actuelle manque').toEqual(['Total', '', '4', eur(MRR_HT), `${eur(V2_TVA)} · offre actuelle : ${NON}`, `${eur(V2_TTC)} · offre actuelle : ${NON}`]);
     // La TVA de référence est une approximation · l'écran le dit.
-    expect(texte(html), 'la TVA de référence n’est pas dite approximative').toMatch(/TVA de référence 20 % \(France\) · approximation : un client hors de France .* autoliquidation/);
+    expect(texte(html), 'la TVA de référence n’est pas dite approximative, ou la note sur les autres pays est inexacte').toContain('TVA due estimée · retirée du TTC au taux de référence 20 % (France), une approximation : un client d’un autre pays paie le même TTC avec la TVA que Stripe Tax y applique (parfois aucune) ; un professionnel de l’UE en autoliquidation n’en paie aucune.');
     expect(texte(html)).toContain('le paiement n’active ni Stripe Tax ni taux de TVA');
   });
 
-  it('export CSV · « TVA / mois » et « TTC / mois » à côté de « MRR HT », mêmes cellules que la table « TVA »', async () => {
+  it('export CSV · « TVA due (estimée) / mois » et « TTC au tarif / mois » à côté de « MRR HT », mêmes cellules que la table « TVA »', async () => {
     const r = await exporterTourAction({ ecran: 'rentabilite' });
     if (!r.ok) throw new Error(r.message);
     const [entete, ...lignes] = relire(r.csv);
-    expect(entete!.slice(3, 6), 'les colonnes TVA et TTC ne suivent pas le MRR HT').toEqual(['MRR HT', 'TVA / mois', 'TTC / mois']);
+    expect(entete!.slice(3, 6), 'les colonnes TVA et TTC ne suivent pas le MRR HT').toEqual(['MRR HT', 'TVA due (estimée) / mois', 'TTC au tarif / mois']);
     const par = Object.fromEntries(lignes.map((l) => [l[0], l.slice(3, 6)]));
     expect(par.Core).toEqual([eur(99), NON, NON]);
     expect(par.Agence).toEqual([eur(107.5), eur(21.5), eur(129)]);

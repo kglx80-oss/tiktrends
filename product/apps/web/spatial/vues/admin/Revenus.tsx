@@ -31,7 +31,7 @@ const COLONNES_TVA = '1.2fr 1fr .7fr 1fr 1.3fr 1.3fr';
 
 /**
  * « TVA » · hors maquette (décision du 03/12) · à côté du MRR HT, la TVA
- * collectée et le TTC encaissé par mois, par offre puis par formule. Règle et
+ * due (estimée) et le TTC au tarif par mois, par offre puis par formule. Règle et
  * textes au noyau (`tableTvaTour`). Absent, rien ne s'affiche.
  */
 export interface PropsTva {
@@ -42,9 +42,9 @@ export interface PropsTva {
 function Tva(p: PropsTva) {
   return (
     <section className="tile sec" data-section="tva">
-      <div className="sech"><h2>TVA · à côté du MRR HT</h2><span className="faint" style={{ fontSize: '12.5px' }}>Par mois · un annuel est ramené au mois · le MRR reste hors taxes</span></div>
+      <div className="sech"><h2>TVA · à côté du MRR HT</h2><span className="faint" style={{ fontSize: '12.5px' }}>Par mois · au prix catalogue, retards compris · un annuel est ramené au mois · le MRR reste hors taxes</span></div>
       <div className="atable" data-table="tva" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.defauts)}>
-        <div className="atr ath" style={{ gridTemplateColumns: COLONNES_TVA }}><span>Offre · formule</span><span>Vente</span><span>Abonnés</span><span>MRR HT</span><span title={p.notes[0]}>TVA collectée</span><span>TTC encaissé</span></div>
+        <div className="atr ath" style={{ gridTemplateColumns: COLONNES_TVA }}><span>Offre · formule</span><span>Vente</span><span>Abonnés</span><span>MRR HT</span><span title={p.notes[0]}>TVA due (estimée)</span><span>TTC au tarif</span></div>
         {p.lignes.map((l) => {
           const fort = l.niveau !== 'forfait';
           return (

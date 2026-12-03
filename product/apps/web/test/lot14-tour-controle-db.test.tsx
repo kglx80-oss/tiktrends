@@ -48,6 +48,7 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
   return { ...actual, db: await pgMemoire(actual.schema as unknown as Record<string, unknown>) };
 });
 
+import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import { celluleSansFuite, parseCsv } from '@tiktrends/core';
@@ -165,18 +166,28 @@ describe('Lot 14 · exports · la table affichée, neutralisée, sans fuite', ()
 
   it('Rentabilité par abonnement · le fichier = la table de Revenus (forfait et prix séparés en deux colonnes)', async () => {
     etat.session = fondateur();
-    const d = await page('finance');
-    const affichees = [...d.querySelectorAll('[data-table="rentabilite"] > .atr:not(.ath)')].map((r) => [...r.children].map((c) => c.textContent ?? ''));
-    expect(affichees.length).toBeGreaterThan(0);
-    const r = await exporterTourAction({ ecran: 'rentabilite' });
-    if (!r.ok) throw new Error(r.message);
-    const [entete, ...lignes] = relire(r.csv);
-    expect(entete).toEqual(['Forfait', 'Prix', 'Abonnés', 'MRR HT', 'TVA / mois', 'TTC / mois', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV']);
-    // La TVA et le TTC de chaque formule (03/12) · les cellules de la table « TVA » de Revenus, à côté du MRR HT.
-    expect(lignes.map(([f, p, ab, mrr, , , ...reste]) => [`${f} ${p}`, ab, mrr, ...reste]), 'l’export n’est pas la table de rentabilité').toEqual(affichees);
-    const tva = Object.fromEntries([...d.querySelectorAll('[data-table="tva"] [data-tva]')].map((r) => [r.children[0]!.textContent, [...r.children].slice(4).map((c) => c.textContent)]));
-    expect(lignes.map(([, , , , t, ttc]) => [t, ttc]), 'la TVA de l’export n’est pas celle de la table « TVA »').toEqual(lignes.map(([f]) => tva[f!]));
-    expect(d.querySelector('[data-export="rentabilite"]')!.textContent).toContain('Exporter (CSV)');
+    // Un abonné V2 (Agence mensuel, 129 € TTC) le temps de ce cas · sans lui, toutes les TVA valent « TVA non connue »
+    // et une TVA et un TTC inversés dans l'export ne se verraient pas. Retiré à la fin · les effectifs des autres cas ne bougent pas.
+    const agence = randomUUID();
+    await db!.insert(schema.workspaces).values({ id: agence, name: 'Agence V2', plan: 'agence', stripeSubscriptionId: 'sub_SECRET_V2', subscriptionStatus: 'active', billingInterval: 'mensuel', createdAt: new Date(Date.UTC(2026, 0, 1)) });
+    try {
+      const d = await page('finance');
+      const affichees = [...d.querySelectorAll('[data-table="rentabilite"] > .atr:not(.ath)')].map((r) => [...r.children].map((c) => c.textContent ?? ''));
+      expect(affichees.length).toBeGreaterThan(0);
+      const r = await exporterTourAction({ ecran: 'rentabilite' });
+      if (!r.ok) throw new Error(r.message);
+      const [entete, ...lignes] = relire(r.csv);
+      expect(entete).toEqual(['Forfait', 'Prix', 'Abonnés', 'MRR HT', 'TVA due (estimée) / mois', 'TTC au tarif / mois', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV']);
+      // La TVA et le TTC de chaque formule (03/12) · les cellules de la table « TVA » de Revenus, à côté du MRR HT.
+      expect(lignes.map(([f, p, ab, mrr, , , ...reste]) => [`${f} ${p}`, ab, mrr, ...reste]), 'l’export n’est pas la table de rentabilité').toEqual(affichees);
+      const tva = Object.fromEntries([...d.querySelectorAll('[data-table="tva"] [data-tva]')].map((r) => [r.children[0]!.textContent, [...r.children].slice(4).map((c) => c.textContent)]));
+      expect(lignes.map(([, , , , t, ttc]) => [t, ttc]), 'la TVA de l’export n’est pas celle de la table « TVA »').toEqual(lignes.map(([f]) => tva[f!]));
+      // L'Agence · 129 € TTC − 107,50 € HT = 21,50 € de TVA due estimée, recalculée à la main.
+      expect(lignes.find(([f]) => f === 'Agence')!.slice(3, 6), 'la TVA et le TTC d’un abonné V2 sont faux ou inversés dans l’export').toEqual(['107,50 €', '21,50 €', '129 €']);
+      expect(d.querySelector('[data-export="rentabilite"]')!.textContent).toContain('Exporter (CSV)');
+    } finally {
+      await db!.delete(schema.workspaces).where(eq(schema.workspaces.id, agence));
+    }
   });
 });
 

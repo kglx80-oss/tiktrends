@@ -69,11 +69,15 @@ export function revenuMensuelHt(forfait: string, prix: number, facturation?: Fac
 }
 
 /**
- * Le montant TTC encaissé par mois pour un abonnement, quand le code le connaît.
+ * Le TTC d'un mois d'abonnement AU TARIF, quand le code le connaît · le prix
+ * catalogue (retards de paiement compris, codes promo ignorés), jamais un
+ * montant lu sur une facture.
  *
- *  · Offre V2 · vendue TTC (prix Stripe « taxe incluse », Stripe Tax activé au
- *    Checkout · `parametresCheckoutAbonnementV2`) · le prix mensuel, ou
- *    l'échéance annuelle remisée ramenée au mois, au centime.
+ *  · Offre V2 · vendue TTC (CGV, prix « taxe incluse ») · le prix mensuel, ou
+ *    l'échéance annuelle remisée ramenée au mois, au centime. La TVA en est
+ *    RETIRÉE au taux de référence (`TVA_REFERENCE`) · une estimation de la TVA
+ *    due, pas la TVA collectée · rien ne dit qu'une facture la porte (un
+ *    abonné basculé par l'échéancier, par exemple, est facturé sans Stripe Tax).
  *  · Offre actuelle · vendue HT (CGV · « la TVA applicable (20 %) est ajoutée
  *    le cas échéant »), mais son Checkout (`createCheckoutAction`) n'active ni
  *    Stripe Tax (`automatic_tax`) ni taux de TVA · le code n'ajoute donc
@@ -93,7 +97,7 @@ export const LIBELLE_TVA_NON_CONNUE = 'TVA non connue';
  * La TVA de l'offre V2 est retirée au taux de référence (`TVA_REFERENCE`,
  * France) · une APPROXIMATION, dite à l'écran à côté de chaque montant de TVA.
  */
-export const NOTE_TVA_REFERENCE = `TVA de référence ${Math.round(TVA_REFERENCE * 100)} % (France) · approximation : un client hors de France paie le même TTC avec la TVA de son pays, un client professionnel de l’UE en autoliquidation n’en paie aucune.`;
+export const NOTE_TVA_REFERENCE = `TVA due estimée · retirée du TTC au taux de référence ${Math.round(TVA_REFERENCE * 100)} % (France), une approximation : un client d’un autre pays paie le même TTC avec la TVA que Stripe Tax y applique (parfois aucune) ; un professionnel de l’UE en autoliquidation n’en paie aucune.`;
 
 /** Pourquoi la TVA de l'offre actuelle n'est pas connue · dit à l'écran (`ttcMensuel`). */
 export const NOTE_TVA_OFFRE_ACTUELLE = 'Offre actuelle · vendue HT (CGV), mais le paiement n’active ni Stripe Tax ni taux de TVA, et le montant du prix Stripe n’est pas lu par l’outil · TVA non connue.';
@@ -167,9 +171,9 @@ export interface LigneForfait {
   credits: number; abonnes: number;
   /** Revenu mensuel HT des abonnés de la formule (annuels remisés compris). */
   mrr: number;
-  /** TTC encaissé par mois par les abonnés de la formule · `null` quand la TVA n'est pas connue (offre actuelle, `ttcMensuel`). */
+  /** TTC au tarif, par mois, des abonnés de la formule (prix catalogue, retards compris) · `null` quand la TVA n'est pas connue (offre actuelle, `ttcMensuel`). */
   ttc?: number | null;
-  /** TVA collectée par mois (TTC − HT) · `null` quand elle n'est pas connue. */
+  /** TVA due estimée par mois (TTC au tarif − HT, taux de référence) · `null` quand elle n'est pas connue. */
   tva?: number | null;
 }
 
