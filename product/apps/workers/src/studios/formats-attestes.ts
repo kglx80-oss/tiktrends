@@ -1,5 +1,6 @@
 import { schema, and, eq } from '@tiktrends/db';
-import { empreinteContenu, empreinteConsigne, consigneDuContenu, parametresDepuisConsigne, lireParametresImage, type ContenuVersion, type SnapshotJob } from '@tiktrends/core';
+import { empreinteContenu, empreinteConsigne, consigneDuContenu, parametresDepuisConsigne, lireParametresImage, ErreurStyleNonRecalculable, type ContenuVersion, type SnapshotJob } from '@tiktrends/core';
+import { CATALOGUE_STYLES_SERVEUR } from '@tiktrends/core/src/studios/styles/fige';
 import type { BaseStudio, JobStudio } from './types';
 /** Relecture sans écriture avant toute réservation/appel fournisseur. */
 export async function refusDerivationFormat(base: BaseStudio, job: JobStudio, snap: SnapshotJob): Promise<string | null> {
@@ -23,7 +24,14 @@ export async function refusDerivationFormat(base: BaseStudio, job: JobStudio, sn
   const parametres = lireParametresImage(snap.parametres);
   if (!source || !parametres.ok || empreinteConsigne(source) !== d.derivationFormat.sourceHash) return 'Source de la dérivation altérée.';
   const effective = { ...source, format: parametres.parametres.format };
-  if (empreinteConsigne(effective) !== d.derivationFormat.effectiveHash || empreinteContenu(parametresDepuisConsigne(effective)) !== d.derivationFormat.parametresHash) return 'Paramètres de format différents de la consigne source.';
+  let parametresEffectifs: unknown;
+  try {
+    parametresEffectifs = parametresDepuisConsigne(effective, CATALOGUE_STYLES_SERVEUR);
+  } catch (err) {
+    if (err instanceof ErreurStyleNonRecalculable) return `Style de la consigne source non recalculable · ${err.message}.`;
+    throw err;
+  }
+  if (empreinteConsigne(effective) !== d.derivationFormat.effectiveHash || empreinteContenu(parametresEffectifs) !== d.derivationFormat.parametresHash) return 'Paramètres de format différents de la consigne source.';
   if (q.promptReleaseId) {
     const [r]=await base.select().from(schema.studioPromptReleases).where(eq(schema.studioPromptReleases.id,q.promptReleaseId)).limit(1);
     const revocation=(r?.evaluation as {revocation?:{motif?:unknown}} | null)?.revocation?.motif;

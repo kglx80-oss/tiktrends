@@ -62,7 +62,7 @@ export async function preparerCompilationPour(ctx: ContexteStudio, e: { projectI
 }
 
 export type ResultatCompilation =
-  | { ok: true; statut: 'compilee'; consigne: ConsigneImage; runId: string; preparation: PreparationCompilation; projectVersionId: string; pubEntiere: PubEntiere | null }
+  | { ok: true; statut: 'compilee'; consigne: ConsigneImage; runId: string; preparation: PreparationCompilation; projectVersionId: string; pubEntiere: PubEntiere | null; directionReconnue: string | null }
   | { ok: true; statut: 'questions'; questions: string[]; runId: string | null; preparation: PreparationCompilation; projectVersionId: string }
   | ErreurStudio;
 
@@ -101,8 +101,9 @@ export async function compilerConsigneImagePour(
   }
   if (!o.adaptateur) return erreurStudio('UNSUPPORTED_CAPABILITY', { traceId: ctx.traceId, message: MESSAGE_COMPILATION_SANS_FOURNISSEUR });
 
+  const idee = await ideeDuBriefPour(ctx, cat.projet.brandId, cat.brief);
   const entree = entreeCompilation({
-    prep, brief: cat.brief, versionId: cat.version.id, mode, idee: await ideeDuBriefPour(ctx, cat.projet.brandId, cat.brief),
+    prep, brief: cat.brief, versionId: cat.version.id, mode, idee,
     largeur: typeof e.largeur === 'number' ? e.largeur : 1080, hauteur: typeof e.hauteur === 'number' ? e.hauteur : 1350,
     ...(typographie === 'entiere' ? { typographie } : {}),
   });
@@ -137,5 +138,6 @@ export async function compilerConsigneImagePour(
   if (violations.length) {
     return erreurStudio('INVALID_SCHEMA', { traceId: ctx.traceId, violations, message: 'La consigne reçue attribue un rôle non choisi, nomme ou recopie le concurrent, ou ne protège pas un composant · rien n’a été retenu.' });
   }
-  return { ok: true, statut: 'compilee', consigne: consigneFinale(sortie.result, prep), runId: r.runId, preparation: prep, projectVersionId: cat.version.id, pubEntiere };
+  // La direction RECONNUE par la règle existante (`choisirDirection`) · figée ensuite comme style du catalogue (L3).
+  return { ok: true, statut: 'compilee', consigne: consigneFinale(sortie.result, prep), runId: r.runId, preparation: prep, projectVersionId: cat.version.id, pubEntiere, directionReconnue: idee.direction?.cle ?? null };
 }

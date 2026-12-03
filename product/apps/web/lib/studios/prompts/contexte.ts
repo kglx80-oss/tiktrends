@@ -25,7 +25,7 @@
 
 import { and, eq } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
-import { extraitDaMarque, versionsApplicables, type ExtraitDaMarque, type TypeConnaissance } from '@tiktrends/core';
+import { extraitDaMarque, versionsApplicables, type ExtraitDaMarque, type MarqueDaBrute, type TypeConnaissance } from '@tiktrends/core';
 import { listerConnaissances } from '../../jarvis-connaissances';
 import type { ContexteTache, Extrait } from './noyau';
 
@@ -61,6 +61,12 @@ export interface SourceSnapshot {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function lireDaMarque(portee: { workspaceId: string; brandId: string }): Promise<ExtraitDaMarque | null> {
+  const m = await lireMarqueDaBrute(portee);
+  return m ? extraitDaMarque(portee.brandId, m) : null;
+}
+
+/** La ligne de marque qui porte la DA, relue dans SA portée · `null` sans marque (ou portée synthétique du banc). */
+export async function lireMarqueDaBrute(portee: { workspaceId: string; brandId: string }): Promise<MarqueDaBrute | null> {
   // Portée synthétique (banc d'évaluation) · aucune marque en base à relire.
   if (!UUID.test(portee.brandId) || !UUID.test(portee.workspaceId)) return null;
   const B = schema.brands;
@@ -69,7 +75,7 @@ export async function lireDaMarque(portee: { workspaceId: string; brandId: strin
     audience: B.audience, tone: B.tone, category: B.category, colors: B.colors, fonts: B.fonts,
     preferredWords: B.preferredWords, avoidWords: B.avoidWords,
   }).from(B).where(and(eq(B.id, portee.brandId), eq(B.workspaceId, portee.workspaceId))).limit(1);
-  return m ? extraitDaMarque(portee.brandId, m) : null;
+  return m ?? null;
 }
 
 export async function construireContexte(portee: { workspaceId: string; brandId: string }, e: EntreeContexte): Promise<{ contexte: ContexteTache; sources: SourceSnapshot[] }> {

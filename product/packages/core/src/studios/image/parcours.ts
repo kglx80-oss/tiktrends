@@ -44,6 +44,8 @@ import { violationsPubEntiere, selectionReferencesPubEntiere, moteurEnvoye, REFE
 import { ratioFal, ratioServi } from '../fournisseurs/fal-image';
 import { LIBELLES_ROLE } from '../produit/references';
 import type { RoleReference } from '../brief';
+import { refStyleDe, violationsRefStyle, ErreurStyleNonRecalculable, type CatalogueStyles, type RefStyleConsigne, type StyleFige } from '../styles/forme';
+import type { ModeStyle } from '../styles/catalogue';
 
 export const SCHEMA_CONSIGNE_IMAGE = 'consigne_image/1' as const;
 /** Le plan unique du studio Image · son image clé est la génération payante. */
@@ -76,7 +78,17 @@ export interface ConsigneImagePersistee {
    * paramètres du job restent exactement ceux d'avant.
    */
   pubEntiere?: PubEntiere;
+  /**
+   * Style du catalogue reconnu ou passé à la compilation (L3) · sa référence
+   * (id, version, empreinte, choix, charte de la marque), JAMAIS son texte ·
+   * cette consigne revient au navigateur. ABSENT sans style : consigne,
+   * empreinte et paramètres du job restent exactement ceux d'avant.
+   */
+  style?: RefStyleConsigne;
 }
+
+/** Le mode de style d'une consigne · entière si la pub est dessinée, sinon calques. */
+export const modeStyleConsigne = (c: Pick<ConsigneImagePersistee, 'pubEntiere'>): ModeStyle => (c.pubEntiere ? 'entiere' : 'calques');
 
 const estObjet = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
@@ -90,8 +102,28 @@ export function empreinteConsigne(c: ConsigneImagePersistee): string {
 }
 
 /** Les paramètres de l'instantané du job (`studio_image/1`) · ceux que le worker relit. */
-export function parametresDepuisConsigne(c: ConsigneImagePersistee): ParametresImageSnapshot {
-  return parametresImageDuDevis({ consigne: c.consigne, references: c.references, largeur: c.format.largeur, hauteur: c.format.hauteur, promptRunId: c.runId, pubEntiere: c.pubEntiere ?? null });
+/**
+ * Les paramètres de l'instantané du job (`studio_image/1`) · ceux que le worker relit.
+ *
+ * Une consigne qui porte un style exige le catalogue des styles, INJECTÉ par le
+ * serveur (`CATALOGUE_STYLES_SERVEUR`, hors du baril) · sans lui, ou si le
+ * style ne se recalcule plus, `ErreurStyleNonRecalculable` · jamais de bloc
+ * vide ni de substitution. Sans style, le catalogue n'est pas lu.
+ */
+export function parametresDepuisConsigne(c: ConsigneImagePersistee, styles?: CatalogueStyles | null): ParametresImageSnapshot {
+  let style: StyleFige | null = null;
+  if (c.style) {
+    if (!styles) throw new ErreurStyleNonRecalculable(c.style.id, 'catalogue des styles non fourni');
+    style = styles.figerRef(c.style, modeStyleConsigne(c));
+  }
+  return parametresAvecStyle(c, style);
+}
+
+function parametresAvecStyle(c: ConsigneImagePersistee, style: StyleFige | null): ParametresImageSnapshot {
+  return parametresImageDuDevis({
+    consigne: c.consigne, references: c.references, largeur: c.format.largeur, hauteur: c.format.hauteur, promptRunId: c.runId, pubEntiere: c.pubEntiere ?? null,
+    ...(style ? { style } : {}),
+  });
 }
 
 export type ConstructionConsigne = { ok: true; consigne: ConsigneImagePersistee; empreinte: string } | { ok: false; violations: string[] };
@@ -113,6 +145,13 @@ export function construireConsignePersistee(e: {
   compileeLe: Date;
   /** Pub entière · absente (ou `null`) en mode calques. */
   pubEntiere?: PubEntiere | null;
+  /**
+   * Style du catalogue DÉJÀ FIGÉ par le serveur (L3, `figerStyle` · hors du
+   * baril) pour le mode de cette consigne, reconnu par `choisirDirection` ou
+   * passé explicitement, avec la charte visuelle de la marque (prioritaire).
+   * Seule sa référence est gardée dans la consigne. Absent : rien ne change.
+   */
+  style?: StyleFige | null;
 }): ConstructionConsigne {
   const violations: string[] = [];
   const ids: string[] = [];
@@ -138,7 +177,8 @@ export function construireConsignePersistee(e: {
     if (vp.length) return { ok: false, violations: vp };
     consigne.pubEntiere = pe;
   }
-  const lu = lireParametresImage(parametresDepuisConsigne(consigne));
+  if (e.style) consigne.style = refStyleDe(e.style);
+  const lu = lireParametresImage(parametresAvecStyle(consigne, e.style ?? null));
   if (!lu.ok) return { ok: false, violations: lu.violations };
   return { ok: true, consigne, empreinte: empreinteConsigne(consigne) };
 }
@@ -180,7 +220,8 @@ export function lireConsignePersistee(x: unknown): ConsigneImagePersistee | null
   if (!estObjet(f)) return null;
   const lu = lireParametresImage({ schema: 'studio_image/1', consigne: x.consigne, references: x.references, format: f, promptRunId: x.runId, ...('pubEntiere' in x ? { pubEntiere: x.pubEntiere } : {}) });
   if (!lu.ok) return null;
-  const cles = Object.keys(x).filter((k) => k !== 'pubEntiere').sort().join(',');
+  if ('style' in x && violationsRefStyle(x.style).length) return null;
+  const cles = Object.keys(x).filter((k) => k !== 'pubEntiere' && k !== 'style').sort().join(',');
   if (cles !== 'compileeLe,consigne,entrees,format,mode,references,runId,schema,sourceVersionId') return null;
   return x as unknown as ConsigneImagePersistee;
 }
@@ -259,7 +300,7 @@ export type ResolutionReference =
   /** Source concurrente ou identifiant hors catalogue · aucun média que le fournisseur puisse recevoir. */
   | { etat: 'sans_media' };
 
-export type CauseRefusConsigne = 'absente' | 'non_attestee' | 'perimee' | 'reference_retiree' | 'reference_modifiee' | 'non_transmissible';
+export type CauseRefusConsigne = 'absente' | 'non_attestee' | 'perimee' | 'reference_retiree' | 'reference_modifiee' | 'non_transmissible' | 'style_modifie';
 
 export type VerdictConsigne =
   | { ok: true }
@@ -279,11 +320,23 @@ export function verdictConsigne(e: {
   attestee: boolean;
   entreesCourantes: string;
   resolutions: ReadonlyMap<string, ResolutionReference>;
+  /** Catalogue des styles injecté par le serveur · requis si la consigne porte un style. */
+  styles?: CatalogueStyles | null;
 }): VerdictConsigne {
   const c = e.consigne;
   if (!c) return { ok: false, cause: 'absente', code: 'MISSING_REFERENCE', cibles: [], motif: 'Aucune consigne image retenue dans la version courante · compile la consigne puis retiens-la avant de demander un devis.' };
   if (!e.attestee) return { ok: false, cause: 'non_attestee', code: 'INVALID_SCHEMA', cibles: [], motif: 'La consigne de cette version ne vient pas d’une compilation validée par le serveur · recompile-la, rien n’est parti.' };
   if (c.entrees !== e.entreesCourantes) return { ok: false, cause: 'perimee', code: 'VERSION_CONFLICT', cibles: [], motif: 'Le brief ou le produit épinglé a changé depuis la compilation · recompile la consigne.' };
+  // Le style figé à la compilation doit se recalculer à l'identique · un style retouché au catalogue depuis bloque, sans substitution.
+  if (c.style) {
+    try {
+      if (!e.styles) throw new ErreurStyleNonRecalculable(c.style.id, 'catalogue des styles non fourni');
+      e.styles.figerRef(c.style, modeStyleConsigne(c));
+    } catch (err) {
+      if (!(err instanceof ErreurStyleNonRecalculable)) throw err;
+      return { ok: false, cause: 'style_modifie', code: 'VERSION_CONFLICT', cibles: [c.style.id], motif: `Le style « ${c.style.id} » ne se recalcule plus depuis le catalogue (${err.motif}) · recompile la consigne. Rien n’est substitué.` };
+    }
+  }
   const retirees: string[] = [];
   const modifiees: string[] = [];
   const bloquees: string[] = [];
