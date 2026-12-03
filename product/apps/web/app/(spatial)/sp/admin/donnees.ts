@@ -1,7 +1,7 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
 import { and, asc, count, desc, eq, gte, inArray, isNull, like, notInArray, or, sql } from 'drizzle-orm';
-import { db, schema } from '@tiktrends/db';
+import { db, schema, montantRetenuSql } from '@tiktrends/db';
 import {
   ACTIONS_SENSIBLES, ACTION_RAPPROCHEMENT_DEPENSE, ETATS_JOB_TERMINAUX, ORDRE_FORFAITS_PLATEFORME, PREFIXE_AUDIT_PLATEFORME,
   attendReponse, entreesAdminOuvertes, ligneRentabiliteTour, mrrPlateforme, nomEquipePlateforme, rentabiliteForfaits,
@@ -155,17 +155,25 @@ export async function bandeauSeul(): Promise<BandeauAdmin> {
   return bandeau(espaces, tarifs, nav);
 }
 
-/** La dépense IA réelle sur 30 jours, par fournisseur et par modèle (`ai_spend`). */
+/**
+ * La dépense IA réelle sur 30 jours, par fournisseur et par modèle (`ai_spend`).
+ * Chaque ligne compte pour son montant RETENU (`montantRetenuSql`) · le facturé
+ * d'une ligne réconciliée, `actual_usd` sinon · la MÊME somme que le plafond
+ * (`depenseDepuis`) et que « Où part l'argent » (`spendByAction`). Sommer
+ * `actual_usd` seul gardait le maximum réservé d'une ligne déjà rapprochée de
+ * la facture · le tableau des fournisseurs ne recoupait plus la tuile.
+ */
 export async function chargerDepenseParFournisseur(maintenant: Date): Promise<{
   fournisseurs: Array<{ fournisseur: string; usd: number; appels: number }>;
   modeles: Array<{ fournisseur: string; modele: string; usd: number; appels: number; poste: string | null }>;
 }> {
   if (!db) return { fournisseurs: [], modeles: [] };
-  const S = schema.aiSpend;
+  const S = schema.aiSpend, R = schema.aiSpendReconciliations;
   const depuis = new Date(maintenant.getTime() - 30 * JOUR);
+  const retenu = montantRetenuSql();
   const [f, m, postes] = await Promise.all([
-    db.select({ fournisseur: S.provider, usd: sql<number>`coalesce(sum(${S.actualUsd}), 0)`, appels: count() }).from(S).where(gte(S.createdAt, depuis)).groupBy(S.provider),
-    db.select({ fournisseur: S.provider, modele: S.model, usd: sql<number>`coalesce(sum(${S.actualUsd}), 0)`, appels: count() }).from(S).where(gte(S.createdAt, depuis)).groupBy(S.provider, S.model),
+    db.select({ fournisseur: S.provider, usd: sql<number>`coalesce(sum(${retenu}), 0)`, appels: count() }).from(S).leftJoin(R, eq(R.aiSpendId, S.id)).where(gte(S.createdAt, depuis)).groupBy(S.provider),
+    db.select({ fournisseur: S.provider, modele: S.model, usd: sql<number>`coalesce(sum(${retenu}), 0)`, appels: count() }).from(S).leftJoin(R, eq(R.aiSpendId, S.id)).where(gte(S.createdAt, depuis)).groupBy(S.provider, S.model),
     db.select({ modele: S.model, action: S.action, n: count() }).from(S).where(gte(S.createdAt, depuis)).groupBy(S.model, S.action),
   ]);
   const posteDe = new Map<string, { action: string; n: number }>();

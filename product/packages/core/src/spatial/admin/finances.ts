@@ -21,11 +21,26 @@ import { MARGE_CIBLE } from '../../offre/marges';
  */
 export const MARGE_CIBLE_PCT = Math.round(MARGE_CIBLE * 100);
 
+/**
+ * Ce que dit la marge brute de `rentabiliteForfaits` · toute l'allocation
+ * consommée, chaque crédit coûtant sa valeur divisée par le markup cible
+ * (`crédits × CREDIT_EUR ÷ creditMarkup()`, `analyzePlanNet`). Ce calcul ne
+ * lit PAS le barème (`CREDIT_COSTS` / `COST_MODEL`) et n'est pas une moyenne ·
+ * c'est le coût que le markup cible SUPPOSE. Le libellé ne porte pas la valeur
+ * du markup · elle vient de `CREDIT_MARKUP` (variable serveur).
+ *
+ * Ce n'est pas non plus le pire cas · le pire cas met toute l'allocation sur
+ * l'action la moins margée (`analyzePlanRisk`) et donne une marge plus basse
+ * (Core · 61,4 % contre 63,1 %, frais compris). L'écran disait « Pire cas » ·
+ * il promettait un plancher qu'il ne calculait pas.
+ */
+export const BASE_MARGE_BRUTE = 'Allocation pleine · coût au markup cible';
+
 export interface RentabiliteForfait extends LigneForfait {
-  /** Coût IA par abonné si toute l'allocation est consommée (pire cas, €). */
+  /** Coût IA par abonné si toute l'allocation est consommée, au markup cible (€) · nom historique, ce n'est PAS un pire cas (`BASE_MARGE_BRUTE`). */
   coutIaPireCas: number;
   fraisPaiement: number;
-  /** Marge brute en pourcents · prix − coût IA pire cas − frais de paiement. */
+  /** Marge brute en pourcents · revenu HT par abonné − coût IA (allocation pleine, markup cible) − frais de paiement. */
   margePct: number;
 }
 
@@ -57,6 +72,32 @@ export function coutsParFournisseur(lignes: ReadonlyArray<{ fournisseur: string;
   return [...lignes]
     .sort((a, b) => b.usd - a.usd)
     .map((l) => ({ ...l, part: total > 0 ? (l.usd / total) * 100 : 0, largeur: max > 0 ? (l.usd / max) * 100 : 0 }));
+}
+
+export interface PosteDepense { poste: string; usd: number; appels: number; part: number; reste: boolean }
+
+/** Le libellé de la ligne qui réunit les postes non listés. */
+export const LIBELLE_AUTRES_POSTES = 'Autres postes';
+
+/**
+ * « Où part l'argent » · les postes lus (les plus gros, liste bornée), puis UNE
+ * ligne « Autres postes » pour ce que la borne laisse dehors · la colonne se
+ * recoupe avec la tuile « Coûts IA · 30 j » (même montant retenu, même
+ * fenêtre). Sans cette ligne, un treizième poste disparaissait sans le dire et
+ * la liste ne sommait plus au total. Le reste n'apparaît que s'il porte un
+ * montant ou des appels (au dixième de millième de dollar près, l'arrondi des
+ * sommes SQL). Part en pourcents du total.
+ */
+export function postesDepense(
+  postes: ReadonlyArray<{ action: string; usd: number; calls: number }>,
+  total: { usd: number; appels: number },
+): PosteDepense[] {
+  const part = (usd: number) => (total.usd > 0 ? (usd / total.usd) * 100 : 0);
+  const lignes: PosteDepense[] = postes.map((p) => ({ poste: p.action, usd: p.usd, appels: p.calls, part: part(p.usd), reste: false }));
+  const usd = total.usd - lignes.reduce((s, l) => s + l.usd, 0);
+  const appels = total.appels - lignes.reduce((s, l) => s + l.appels, 0);
+  if (usd > 1e-4 || appels > 0) lignes.push({ poste: LIBELLE_AUTRES_POSTES, usd: Math.max(0, usd), appels: Math.max(0, appels), part: part(Math.max(0, usd)), reste: true });
+  return lignes;
 }
 
 export interface MargeOperation { action: string; libelle: string; credits: number; revenuEur: number; coutEur: number; margePct: number; aRevoir: boolean }

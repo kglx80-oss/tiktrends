@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { desc } from 'drizzle-orm';
-import { db, schema } from '@tiktrends/db';
+import { desc, eq } from 'drizzle-orm';
+import { db, schema, montantRetenuSql } from '@tiktrends/db';
 import {
   VALEUR_ABSENTE, ecranReconciliation, type EcranReconciliation, type EcranReconciliees,
   adminDateHeure, adminDollars, adminEuros, adminNombre, adminPluriel, adminPourcent, coutsParFournisseur, margeBrutePonderee, margesOperations,
-  mrrPlateforme, rentabiliteForfaits, VALEUR_CREDIT_EUR,
+  mrrPlateforme, rentabiliteForfaits, postesDepense, BASE_MARGE_BRUTE, MARGE_CIBLE_PCT, VALEUR_CREDIT_EUR,
 } from '@tiktrends/core';
 import { spendStatus, spendByAction, depensesAReconcilier, depensesReconciliees } from '../../../../../lib/spend-guard';
 import { Couts } from '../../../../../spatial/vues/admin/Couts';
@@ -29,13 +29,20 @@ export default async function CoutsSpatial({ searchParams }: { searchParams?: Pr
     lire<EcranReconciliation>(async () => ecranReconciliation(await depensesAReconcilier()), 'lignes à réconcilier'),
     lire<EcranReconciliees>(() => depensesReconciliees(), 'réconciliations'),
     spendByAction(12),
-    db ? db.select().from(schema.aiSpend).orderBy(desc(schema.aiSpend.createdAt)).limit(25) : Promise.resolve([]),
+    // Le coût d'un appel · son montant RETENU (le facturé d'une ligne réconciliée), comme le plafond et les totaux.
+    db ? db.select({ ...colonnesAppel(), retenu: montantRetenuSql() }).from(schema.aiSpend)
+      .leftJoin(schema.aiSpendReconciliations, eq(schema.aiSpendReconciliations.aiSpendId, schema.aiSpend.id))
+      .orderBy(desc(schema.aiSpend.createdAt)).limit(25) : Promise.resolve([]),
   ]);
   const espaces = await chargerEspaces(maintenant, []);
   const m = mrrPlateforme(espaces, tarifs);
   const marge = margeBrutePonderee(rentabiliteForfaits(m.parForfait));
   const part = depense.capUsd > 0 ? (depense.spentUsd / depense.capUsd) * 100 : 100;
   const appels = parFournisseur.fournisseurs.reduce((s, f) => s + f.appels, 0);
+  // Le total des postes · la somme LUE (montant retenu, même fenêtre que le plafond), jamais `depense.spentUsd` :
+  // si la lecture du compteur échoue, `spendStatus` se replie sur le plafond, et le reste devenait un poste fictif
+  // « Autres postes » allant jusqu'à 10 $ pour 0 appel.
+  const totalLu = parFournisseur.fournisseurs.reduce((s, f) => s + f.usd, 0);
 
   return (
     <Couts
@@ -44,16 +51,17 @@ export default async function CoutsSpatial({ searchParams }: { searchParams?: Pr
         { lbl: 'Coûts IA · 30 j', v: adminDollars(depense.spentUsd), d: adminPluriel(appels, 'appel') },
         { lbl: 'Part du plafond', v: adminPourcent(part), d: `plafond ${adminDollars(depense.capUsd)}`, c: part >= 80 ? 'w' : 'up' },
         { lbl: 'Coût par abonné', v: m.payants ? adminDollars(depense.spentUsd / m.payants) : adminDollars(null), d: 'dépense ÷ comptes payants' },
-        { lbl: 'Marge brute', v: adminPourcent(marge), d: 'Pire cas · allocation pleine' },
+        { lbl: 'Marge brute', v: adminPourcent(marge), d: BASE_MARGE_BRUTE },
       ]}
       fournisseurs={coutsParFournisseur(parFournisseur.fournisseurs).map((f) => ({ cle: f.fournisseur, montant: adminDollars(f.usd), appels: adminPluriel(f.appels, 'appel'), largeur: f.largeur, part: adminPourcent(f.part) }))}
       budget={{
         part: Math.min(100, part), titre: `${adminDollars(depense.spentUsd)} sur ${adminDollars(depense.capUsd)}`,
         detail: `${depense.summary} · plafond réglé sur le serveur (AI_SPEND_CAP_USD)`, detailHref: '#appels',
       }}
-      legendeOperations={`Valeur d’un crédit : ${adminEuros(VALEUR_CREDIT_EUR, 2)} · coûts fournisseurs estimés`}
+      // Trois décimales · un crédit vaut 0,005 € ; au centime, la légende disait « 0,01 € », le double du revenu calculé dessous.
+      legendeOperations={`Valeur d’un crédit : ${adminEuros(VALEUR_CREDIT_EUR, 3)} · coûts fournisseurs estimés`}
       operations={margesOperations().map((o) => ({ libelle: o.libelle, credits: adminNombre(o.credits), revenu: adminEuros(o.revenuEur, 3), cout: adminEuros(o.coutEur, 3), marge: o.margePct, margeTexte: adminPourcent(o.margePct), aRevoir: o.aRevoir }))}
-      note="Revenu = crédits débités × valeur d’un crédit. Coût = estimation du modèle économique (packages/core/economics.ts), à rapprocher des factures. « À revoir » sous 70 % de marge, la cible unique de la plateforme."
+      note={`Revenu = crédits débités × valeur d’un crédit. Coût = estimation du modèle économique (packages/core/economics.ts), à rapprocher des factures. « À revoir » sous ${MARGE_CIBLE_PCT} % de marge, la cible unique de la plateforme.`}
       aReconcilier={{
         erreur: reconciliation.erreur, resume: reconciliation.ecran?.resume ?? '', consigne: reconciliation.ecran?.consigne ?? '',
         parFournisseur: reconciliation.ecran?.parFournisseur ?? [],
@@ -64,14 +72,20 @@ export default async function CoutsSpatial({ searchParams }: { searchParams?: Pr
         erreur: historique.erreur, resume: historique.ecran?.resume ?? '', lignes: historique.ecran?.lignes ?? [],
         recente: typeof q.reconciliee === 'string' ? q.reconciliee : null, deja: q.deja === '1',
       }}
-      parPoste={parAction.map((a) => ({ poste: a.action, montant: adminDollars(a.usd), appels: adminPluriel(a.calls, 'appel'), part: depense.spentUsd > 0 ? (a.usd / depense.spentUsd) * 100 : 0 }))}
+      parPoste={postesDepense(parAction, { usd: totalLu, appels }).map((a) => ({ poste: a.poste, montant: adminDollars(a.usd), appels: adminPluriel(a.appels, 'appel'), part: a.part }))}
       appels={recentes.map((r) => ({
         id: r.id, quand: adminDateHeure(r.createdAt as Date), fournisseur: r.provider, modele: r.model ?? VALEUR_ABSENTE, poste: r.action,
-        jetons: r.inputTokens !== null ? `${r.inputTokens} → ${r.outputTokens ?? 0}` : VALEUR_ABSENTE, cout: adminDollars(r.actualUsd),
+        jetons: r.inputTokens !== null ? `${r.inputTokens} → ${r.outputTokens ?? 0}` : VALEUR_ABSENTE, cout: adminDollars(Number(r.retenu)),
       }))}
     />
   );
 }
+
+/** Les colonnes d'un appel affiché dans « Derniers appels ». */
+const colonnesAppel = () => {
+  const S = schema.aiSpend;
+  return { id: S.id, createdAt: S.createdAt, provider: S.provider, model: S.model, action: S.action, inputTokens: S.inputTokens, outputTokens: S.outputTokens };
+};
 
 /** Une lecture qui échoue se DIT (état « lecture impossible ») · elle ne casse pas l'écran. */
 async function lire<T>(f: () => Promise<T>, quoi: string): Promise<{ ecran: T | null; erreur: string | null }> {

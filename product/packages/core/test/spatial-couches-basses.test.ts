@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin } from '../src';
+import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '../src';
 
 /**
  * Évalue une valeur CSS de `couches-basses` à une largeur d'écran donnée · le
@@ -96,6 +96,52 @@ describe('Spatial · couches basses de la coquille (rail, orbe, barre d’action
       const haut = vh - C.sheetBas - Math.min(10_000, vh - Number(m![1]));
       expect(haut, `à ${vh} px de haut, la feuille déborde par le haut`).toBeGreaterThanOrEqual(C.sheetMargeHaut);
     }
+  });
+
+  it('au téléphone, la cloche et le profil prennent la marge de l’application · la cloche centrée jusqu’à 454 px, le profil jusqu’à 384, alignés à droite au-delà', () => {
+    const p = panneauTelephone();
+    // `.notif{width:min(430px,calc(100vw - 24px))}` et `.memenu{width:min(360px,…)}` · les largeurs de la feuille, inchangées.
+    const largeurs = { cloche: (vw: number) => Math.min(430, vw - C.panneauRetraitLargeur), profil: (vw: number) => Math.min(C.profilLargeurMax, vw - C.panneauRetraitLargeur) };
+    for (const vw of [320, 360, 384, 390, 430, 454]) {
+      const droite = resoudre(p.right, vw);
+      expect(droite, `à ${vw} px, la marge droite n’est plus celle de l’application au téléphone`).toBe(C.appMargeTelephone);
+      const gaucheCloche = vw - droite - largeurs.cloche(vw);
+      expect([vw, gaucheCloche], `à ${vw} px, la cloche est décalée · ${gaucheCloche} px à gauche, ${droite} à droite`).toEqual([vw, droite]);
+      const gaucheProfil = vw - droite - largeurs.profil(vw);
+      if (vw <= C.profilLargeurMax + C.panneauRetraitLargeur) expect([vw, gaucheProfil], `à ${vw} px, le profil est décalé · ${gaucheProfil} px à gauche`).toEqual([vw, droite]);
+      else expect(gaucheProfil, `à ${vw} px, le profil déborde à gauche`).toBeGreaterThan(droite);
+    }
+  });
+
+  /** `max(calc(100svh - A - zones), min(P, calc(100vh - B)))` résolu à une hauteur d'écran (zones sûres à 0). */
+  const hauteurPanneau = (vh: number) => {
+    const m = /^max\(calc\(100svh - (\d+)px - env\(safe-area-inset-top, 0px\) - env\(safe-area-inset-bottom, 0px\)\), min\((\d+)px, calc\(100vh - (\d+)px\)\)\)$/.exec(panneauTelephone().maxHeight);
+    expect(m, `hauteur maximale inattendue · ${panneauTelephone().maxHeight}`).not.toBeNull();
+    const [a, plancher, b] = [Number(m![1]), Number(m![2]), Number(m![3])];
+    return Math.max(vh - a, Math.min(plancher, vh - b));
+  };
+
+  it('au téléphone, en portrait, la cloche et le profil s’arrêtent au-dessus du rail, d’un écart · même sur un iPhone SE', () => {
+    for (const vh of [548, 664, 740]) {
+      const bas = C.panneauHaut + hauteurPanneau(vh);
+      const hautRail = vh - C.railBas - C.railHauteur;
+      expect(bas, `à ${vh} px de haut, le panneau descend sous le rail (bas ${bas}, rail ${hautRail})`).toBeLessThanOrEqual(hautRail - C.ecart);
+      expect(hauteurPanneau(vh) - C.panneauChassis, `à ${vh} px de haut, la liste ne montre plus deux notifications courtes`).toBeGreaterThanOrEqual(2 * C.notifCourte + C.notifEcart + C.notifGroupe);
+    }
+  });
+
+  it('en paysage (375 et 360 px de haut), la liste ne disparaît plus · jamais moins que la maquette, deux notifications courtes dès que l’écran le permet', () => {
+    expect(PLANCHER_PANNEAU_TELEPHONE, 'le plancher n’est plus « deux notifications courtes » sous l’en-tête et les filtres').toBe(C.panneauChassis + C.notifGroupe + 2 * C.notifCourte + C.notifEcart);
+    // Relevé de la relecture (Chrome) · sans plancher, 7 px à 667 × 375 et 0 px à 740 × 360 ; la maquette en donnait 72 et 57.
+    for (const vh of [320, 360, 375, 414, 480, 500]) {
+      const liste = hauteurPanneau(vh) - C.panneauChassis;
+      const maquette = vh - C.panneauRetraitMaquette - C.panneauChassis;
+      const deuxCourtes = 2 * C.notifCourte + C.notifEcart + C.notifGroupe;
+      expect(liste, `à ${vh} px de haut, la liste tombe à ${liste} px · la maquette en laissait ${maquette}`).toBeGreaterThanOrEqual(Math.min(deuxCourtes, maquette));
+      expect(C.panneauHaut + hauteurPanneau(vh), `à ${vh} px de haut, le panneau sort de l’écran`).toBeLessThanOrEqual(vh);
+    }
+    expect(hauteurPanneau(375) - C.panneauChassis, 'à 667 × 375, la liste ne garde pas la place de la maquette').toBe(74);
+    expect(hauteurPanneau(360) - C.panneauChassis, 'à 740 × 360, la liste ne garde pas la place de la maquette').toBe(59);
   });
 
   it('une feuille ancrée sous son déclencheur · juste dessous, alignée à gauche, jamais plus haute que l’écran', () => {

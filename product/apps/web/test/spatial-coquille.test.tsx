@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { entreesRail, entreesRailEspace, modulesMobiles, type GroupePalette } from '@tiktrends/core';
-import { squelette, fragmentReference, parite, type CorrectifParite } from './spatial/parite';
+import { corriger, squelette, fragmentReference, parite, type CorrectifParite } from './spatial/parite';
 import { attendreEtat, pasDansAct, SONDAGES_ABSENCE } from './helpers/attendre-etat';
 
 /**
@@ -126,12 +126,18 @@ const vueNotifs = (items: NotifItem[], filtre: 'tout' | 'veille' = 'tout') => re
 );
 // La maquette simule · préférences, suppression, étiquette « Nouveauté », et deux filtres sans émetteur réel.
 const REF_NOTIFS: Retrait[] = ['#nprefs', 'button.nx', '.nmeta .pill', '[data-nf="result"]', '[data-nf="update"]'];
+// Relevé G10 (banc, main a6e8372b) · écarts de mise en page déclarés, portés en ligne par `VueNotifications`.
+const CORRECTIFS_NOTIFS: CorrectifParite[] = [
+  { selecteur: 'header.nhd', style: ['flex-wrap'], motif: 'titre, pastille, « Mes mentions » et « Tout lire » ne tiennent pas sur une rangée · « Tout lire » sortait du panneau (1440, 390 et 360 px)' },
+  { selecteur: 'header.nhd > span[style*="margin-left"]', style: ['flex-wrap'], motif: 'sous 300 px utiles, les deux boutons passent à la ligne au lieu d’être coupés' },
+  { selecteur: '.seg.nseg', style: ['flex-shrink'], motif: 'la rangée de filtres défile de côté, sa hauteur minimale tombe à 0 · rognée à 30 px sur 50 au téléphone' },
+];
 
 describe('Spatial · surcouches · parité avec la maquette', () => {
   // Ajout réel, hors maquette · le lien « Mes mentions » de l'en-tête (`/studio/mentions`) · le SEUL retiré du rendu avec le filtre Support.
   const MES_MENTIONS = 'a[data-mes-mentions][href="/studio/mentions"]';
   it('Notifications · liste, groupes, non lues, filtres réels', () => {
-    egal(neutraliser(retirer(vueNotifs(NOTIFS), ['[data-nf="support"]', MES_MENTIONS]), '.nic'), neutraliser(ref('_notifications', REF_NOTIFS), '.nic'));
+    egal(neutraliser(retirer(vueNotifs(NOTIFS), ['[data-nf="support"]', MES_MENTIONS]), '.nic'), neutraliser(corriger(ref('_notifications', REF_NOTIFS), CORRECTIFS_NOTIFS), '.nic'));
   });
 
   it('Notifications · « Mes mentions » · un lien de l’en-tête, à côté de « Tout lire », rien d’autre', () => {

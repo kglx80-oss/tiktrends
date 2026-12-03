@@ -11,7 +11,8 @@ const COLONNES_RENTABILITE = '1.3fr .8fr 1fr 1.2fr 1fr 1.4fr .8fr 1fr';
  * « Revenus & MRR » · `docs/spatial/reference/a-revenus.html`. PRÉSENTATIONNEL.
  *
  * Réel · le MRR des abonnements Stripe actifs, l'ARPU, la répartition par
- * formule, la rentabilité par formule (modèle économique du code, pire cas).
+ * formule, la rentabilité par formule (modèle économique du code, allocation
+ * pleine au markup cible · ce n'est pas un pire cas).
  * Sans source · l'historique du MRR (aucun relevé mensuel n'est enregistré),
  * ses mouvements (nouveaux, expansion, contraction, churn), la rétention par
  * cohorte, le NRR et le CAC · l'écran le dit.

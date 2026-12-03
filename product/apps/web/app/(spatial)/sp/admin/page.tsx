@@ -1,6 +1,6 @@
 import {
   adminDollars, adminEuros, adminMois, adminNombre, adminPluriel, adminPourcent, alertesPlateforme, comptesARisque,
-  enDefautDePaiement, estPayant, fluxDirect, indicateursSav, initialesEspace, libellePrixForfait, margeBrutePonderee, mrrARisque, mrrEspace, mrrPlateforme,
+  BASE_MARGE_BRUTE, enDefautDePaiement, estPayant, fluxDirect, indicateursSav, initialesEspace, libellePrixForfait, margeBrutePonderee, mrrARisque, mrrEspace, mrrPlateforme,
   rentabiliteForfaits, resiliationsParMois, tauxChurn30, PASTILLE_TYPE_TICKET, type EvenementPlateforme,
 } from '@tiktrends/core';
 import { spendStatus, depensesAReconcilier } from '../../../../lib/spend-guard';
@@ -54,7 +54,7 @@ export default async function TourDeControleSpatial() {
         { lbl: 'MRR', v: adminEuros(m.mrr), d: `HT · ARR ${adminEuros(m.arr)}` },
         { lbl: 'Abonnés payants', v: adminNombre(m.payants), d: `sur ${adminPluriel(espaces.length, 'espace')}` },
         { lbl: 'Churn · 30 j', v: adminPourcent(churn), d: adminPluriel(r30, 'résiliation'), c: r30 > 0 ? 'dn' : '' },
-        { lbl: 'Marge brute', v: adminPourcent(marge), d: 'Pire cas · allocation pleine' },
+        { lbl: 'Marge brute', v: adminPourcent(marge), d: BASE_MARGE_BRUTE },
         { lbl: 'Coûts IA · 30 j', v: adminDollars(depense.spentUsd), d: `${adminPourcent(depensePct, 0)} du plafond`, c: depensePct >= 80 ? 'w' : '' },
         { lbl: 'Tickets ouverts', v: adminNombre(sav.ouverts), d: sav.sansReponse ? `${adminNombre(sav.sansReponse)} sans réponse` : 'Tous ont une réponse', c: sav.sansReponse ? 'dn' : 'up' },
       ]}
