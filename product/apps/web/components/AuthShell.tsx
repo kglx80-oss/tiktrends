@@ -125,15 +125,15 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           {children}
         </section>
 
-        {/* Panneau de pitch · une tuile de verre de l'outil, à la hauteur de la carte quand ils sont côte à côte. */}
+        {/* Panneau de pitch · une tuile de verre de l'outil, à la hauteur de la carte quand ils sont côte à côte.
+            L'accroche · le cap produit (créer des créatives winneuses, itérer par hypothèses), choisie le 03/12. */}
         <section style={pitch}>
           <div style={{ marginBlock: 'auto', display: 'grid', gap: 14 }}>
             <h2 style={{ margin: 0, fontFamily: AERO_FEUILLE.policeTitre, fontSize: 'clamp(26px, 3.4vw, 32px)', fontWeight: 600, lineHeight: 1.12, letterSpacing: '-.02em' }}>
-              Creative Intelligence, <span style={{ color: 'var(--accent-strong)' }}>TikTok-first</span>, pour agences.
+              Des créatives <span style={{ color: 'var(--accent-strong)' }}>qui gagnent</span>, en statique comme en vidéo.
             </h2>
             <p style={{ color: 'var(--ink-2)', fontSize: 14, lineHeight: 1.6 }}>
-              Radar prescriptif, tagging IA, veille concurrentielle et gestion multi-marques,
-              avec des droits par équipe et par client.
+              Chaque pub devient une hypothèse · Jarvis analyse les résultats, tu itères, tu gardes ce qui gagne.
             </p>
           </div>
           <p style={{ fontSize: 12, color: 'var(--muted)' }}>

@@ -129,7 +129,7 @@ describe('Connexion Aero · la coquille ne peut pas déborder (rendu)', () => {
     for (const [nom, html] of await ecrans()) {
       const { carte, pitch } = coquille(html);
       expect(carte?.querySelector('h1'), `${nom} · le titre h1 n'est pas dans le premier panneau`).toBeTruthy();
-      expect(pitch?.querySelector('h2')?.textContent, `${nom} · le pitch n'est pas le second panneau`).toContain('Creative Intelligence');
+      expect(pitch?.querySelector('h2'), `${nom} · le pitch n'est pas le second panneau`).toBeTruthy();
       expect(pitch?.querySelector('input,button,a,select,textarea'), `${nom} · le pitch porte un contrôle · il passerait avant le formulaire visuellement`).toBeNull();
     }
   });
@@ -152,9 +152,32 @@ describe('Connexion Aero · la coquille ne peut pas déborder (rendu)', () => {
     expect(style(main)).toContain('color-scheme:dark');
   });
 
-  it('le texte · « veille » en minuscule dans la phrase, aucun tiret cadratin, marque blanche', async () => {
+  it('l’accroche du 03/12 · le titre, son accent sur « qui gagnent », le paragraphe et le pied, au mot près', async () => {
     for (const [nom, html] of await ecrans()) {
-      expect(html, `${nom} · « Veille » garde sa majuscule en milieu de phrase`).toContain('tagging IA, veille concurrentielle');
+      const { pitch } = coquille(html);
+      const h2 = pitch?.querySelector('h2');
+      expect(h2?.textContent, `${nom} · le titre du pitch n’est pas l’accroche retenue`).toBe('Des créatives qui gagnent, en statique comme en vidéo.');
+      const accent = h2?.querySelector('span');
+      expect(accent?.textContent, `${nom} · la couleur d’accent ne porte pas « qui gagnent »`).toBe('qui gagnent');
+      expect(style(accent), `${nom} · « qui gagnent » n’est pas en couleur d’accent`).toContain('color:var(--accent-strong)');
+      const textes = [...(pitch?.querySelectorAll('p') ?? [])].map((p) => p.textContent?.trim());
+      expect(textes, `${nom} · le paragraphe ou le pied du pitch a changé`).toEqual([
+        'Chaque pub devient une hypothèse · Jarvis analyse les résultats, tu itères, tu gardes ce qui gagne.',
+        'Hébergé en Europe · RGPD · souverain',
+      ]);
+    }
+  });
+
+  it('l’ancienne accroche ne revient pas · ni « Creative Intelligence », ni « TikTok-first », ni sa liste de fonctions', async () => {
+    for (const [nom, html] of await ecrans()) {
+      for (const ancien of ['Creative Intelligence', 'TikTok-first', 'pour agences', 'Radar prescriptif', 'tagging IA']) {
+        expect(html, `${nom} · l’ancienne accroche réapparaît (« ${ancien} »)`).not.toContain(ancien);
+      }
+    }
+  });
+
+  it('le texte · aucun tiret cadratin, marque blanche', async () => {
+    for (const [nom, html] of await ecrans()) {
       expect(html, `${nom} · tiret cadratin`).not.toContain('—');
       expect(html.toLowerCase(), `${nom} · marque blanche`).not.toContain('trendtrack');
     }
