@@ -391,3 +391,46 @@ describe('Spatial · couches basses · « Tous les modules » garde ce que le ra
     expect(document.querySelectorAll('#sheet [data-pastille-module], #sheet a[aria-label]')).toHaveLength(0);
   });
 });
+
+/**
+ * « Tous les modules » au téléphone · aucune pastille sans signal. Relevé au
+ * banc (main 52aab636, Playwright, 390 × 844 et 360 × 740) · sans marque active
+ * (connexion fraîche, le cookie de marque n'est posé qu'au premier choix),
+ * l'entrée « Changer de marque » portait un disque « ? » sur le dégradé
+ * rose-orangé de l'accent, `aria-hidden` · une pastille d'alerte qui ne
+ * signalait rien. Un nom vide dessinait un disque vide.
+ *
+ * RÉSULTAT lu sur la coquille montée, feuille ouverte · chaque disque ou
+ * compteur de la feuille porte un vrai texte (une initiale, un nombre), jamais
+ * « ? » ni rien ; l'absence de marque est dite en mots dans l'entrée.
+ */
+describe('Spatial · couches basses · « Tous les modules » ne montre aucune pastille sans signal', () => {
+  /** Les disques et compteurs de la feuille · un `span` rond (rayon 50 %) ou un compteur du rail (`rbadge`). */
+  const pastilles = () => [...document.querySelectorAll<HTMLElement>('#sheet span')].filter((s) => s.style.borderRadius === '50%' || s.classList.contains('rbadge'));
+  const ouvrir = async (marque: Donnees['marque']) => {
+    telephone = true;
+    await monter(<Coquille donnees={{ ...DONNEES, marque }}><div className="view" /></Coquille>);
+    await cliquer($('#morebtn'), '« Plus de modules »');
+    return $('#sheet [data-ouvre-marques]')!;
+  };
+
+  for (const [quoi, marque] of [['sans marque active', null], ['marque au nom vide', { id: 'b0', nom: '  ', logoUrl: null, imageUrl: null }]] as const) {
+    it(`${quoi} · ni « ? » ni disque vide, et l’absence est dite en mots`, async () => {
+      const entree = await ouvrir(marque);
+      for (const p of pastilles()) {
+        const t = (p.textContent ?? '').trim();
+        expect(t, `une pastille sans signal dans « Tous les modules » · ${p.outerHTML.slice(0, 120)}`).not.toBe('');
+        expect(t, `une pastille « ? » dans « Tous les modules » · elle ne signale rien · ${p.outerHTML.slice(0, 120)}`).not.toBe('?');
+      }
+      expect(entree.querySelector('[data-initiale-marque]'), 'le disque de l’initiale est dessiné sans marque').toBeNull();
+      expect(entree.textContent, 'l’entrée ne dit pas qu’aucune marque n’est active').toBe('Changer de marqueAucune marque active');
+    });
+  }
+
+  it('avec une marque active · l’initiale reste, le nom est dit, le compteur du rail aussi', async () => {
+    const entree = await ouvrir(DONNEES.marque);
+    expect(entree.querySelector('[data-initiale-marque]')?.textContent).toBe('N');
+    expect(entree.textContent).toBe('NChanger de marqueNeva');
+    for (const p of pastilles()) expect((p.textContent ?? '').trim(), p.outerHTML.slice(0, 120)).not.toMatch(/^\??$/);
+  });
+});

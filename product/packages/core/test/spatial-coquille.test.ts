@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   presentationNotif, FILTRES_NOTIF, TYPES_NOTIF_CONNUS, notifDansFiltre, nonLuesParFiltre, grouperNotifs, quandNotif, libelleNonLues,
-  groupesPalette, entreesTheme, filtrerPalette, selectionVoisine, modulesMobiles, destinationExiste, typeEntreePalette, entreesRail, entreesRailEspace, pastilleAImporter,
+  groupesPalette, entreesTheme, filtrerPalette, selectionVoisine, modulesMobiles, entreeChangerMarque, destinationExiste, typeEntreePalette, entreesRail, entreesRailEspace, pastilleAImporter,
   sousTitreTiroirJarvis, suggestionsTiroirJarvis, brouillonAvecSuggestion, texteTourJarvis,
   etapesParcours, progressionParcours, libelleEtapeParcours, reponsesParcours, basculerObjectif, texteBienvenueParcours,
   boutonPrincipalParcours, marqueSaisieValide, lignesOffreParcours, PROFILS_PARCOURS, OBJECTIFS_PARCOURS,
@@ -218,5 +218,16 @@ describe('Spatial · coquille · parcours d’accueil', () => {
   it('une formule · ses crédits réels puis ce qu’elle débloque, quatre lignes au plus', () => {
     expect(lignesOffreParcours(2000, ['Studios', 'Veille', 'Jarvis', 'Bibliothèque'])).toEqual([`${(2000).toLocaleString('fr-FR')} crédits / mois`, 'Débloque Studios', 'Débloque Veille', 'Débloque Jarvis']);
     expect(lignesOffreParcours(24000, [])).toEqual([`${(24000).toLocaleString('fr-FR')} crédits / mois`]);
+  });
+});
+
+describe('Spatial · « Changer de marque » de « Tous les modules » · une initiale, ou l’absence dite en mots', () => {
+  it('une marque · son initiale (majuscule, premier caractère entier) et son nom', () => {
+    expect(entreeChangerMarque('neva')).toEqual({ initiale: 'N', detail: 'neva' });
+    expect(entreeChangerMarque('  Maison Solène ')).toEqual({ initiale: 'M', detail: 'Maison Solène' });
+    expect(entreeChangerMarque('🌿 Herbier').initiale, 'un caractère hors plan de base est coupé en deux').toBe('🌿');
+  });
+  it('sans marque, ou un nom vide · rien à dessiner (ni « ? » ni disque vide), « Aucune marque active »', () => {
+    for (const nom of [null, undefined, '', '   ']) expect(entreeChangerMarque(nom), String(nom)).toEqual({ initiale: null, detail: 'Aucune marque active' });
   });
 });

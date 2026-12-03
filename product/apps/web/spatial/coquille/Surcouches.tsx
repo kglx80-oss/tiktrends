@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { ATTRIBUT_PREFERENCE_THEME, COULEUR_BARRE_SPATIALE, PREFERENCES_THEME, creditsDansMenuProfil, filtrerPalette, indicationPalette, selectionVoisine, typeEntreePalette, type EntreeModule, type EntreePalette, type GroupePalette, type PreferenceTheme, type SignalLogoAReimporter } from '@tiktrends/core';
+import { ATTRIBUT_PREFERENCE_THEME, COULEUR_BARRE_SPATIALE, PREFERENCES_THEME, creditsDansMenuProfil, entreeChangerMarque, filtrerPalette, indicationPalette, selectionVoisine, typeEntreePalette, type EntreeModule, type EntreePalette, type GroupePalette, type PreferenceTheme, type SignalLogoAReimporter } from '@tiktrends/core';
 import { appliquerTheme, preferenceCourante } from '../../lib/theme-preference';
 import { Ic, Lien } from '../communs/base';
 import { PastilleCredits, useTelephone } from '../communs/client';
@@ -240,6 +240,7 @@ const FOND_SURVOL_FEUILLE = '#ffffff26';
  * navigue pas), dessiné comme les liens de la feuille (`.sheet a`, survol compris).
  */
 export function FeuilleModules({ modules, marque }: { modules: EntreeModule[]; marque?: { nom: string | null; onOuvrir: () => void } }) {
+  const entree = entreeChangerMarque(marque?.nom);
   return (
     <>
       <strong>Tous les modules</strong>
@@ -247,9 +248,12 @@ export function FeuilleModules({ modules, marque }: { modules: EntreeModule[]; m
         <button type="button" data-ouvre-marques="" aria-haspopup="dialog" aria-controls="sheet" onClick={marque.onOuvrir}
           onMouseEnter={(e) => { e.currentTarget.style.background = FOND_SURVOL_FEUILLE; }} onMouseLeave={(e) => { e.currentTarget.style.background = FOND_FEUILLE; }}
           style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 18, background: FOND_FEUILLE, border: '1px solid var(--edge2)', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', width: '100%' }}>
-          {/* L'initiale de la marque active, comme le sélecteur du rail · distincte de l'icône de « Marque » (la fiche). */}
-          <span aria-hidden="true" data-initiale-marque="" style={{ width: 22, height: 22, flexShrink: 0, borderRadius: '50%', display: 'grid', placeContent: 'center', font: '700 11.5px/1 var(--sfd)', background: 'linear-gradient(135deg,#f43f73,#ff8a3d)', color: '#fff' }}>{(marque.nom ?? '?').slice(0, 1).toUpperCase()}</span>
-          <span style={{ display: 'grid', minWidth: 0 }}><span>Changer de marque</span>{marque.nom && <small className="faint" style={{ overflowWrap: 'anywhere' }}>{marque.nom}</small>}</span>
+          {/* L'initiale de la marque active, comme le sélecteur du rail · distincte de l'icône de « Marque » (la fiche).
+              Sans marque active, ni « ? » ni disque vide · l'icône des marques, et l'absence dite en mots (`entreeChangerMarque`). */}
+          {entree.initiale
+            ? <span aria-hidden="true" data-initiale-marque="" style={{ width: 22, height: 22, flexShrink: 0, borderRadius: '50%', display: 'grid', placeContent: 'center', font: '700 11.5px/1 var(--sfd)', background: 'linear-gradient(135deg,#f43f73,#ff8a3d)', color: '#fff' }}>{entree.initiale}</span>
+            : <Ic n="tag" />}
+          <span style={{ display: 'grid', minWidth: 0 }}><span>Changer de marque</span><small className="faint" style={{ overflowWrap: 'anywhere' }}>{entree.detail}</small></span>
         </button>
       )}
       {/* Le compteur du rail du bureau (`rbadge`, même classe), posé dans la ligne · le nom du lien le dit en mots. */}
