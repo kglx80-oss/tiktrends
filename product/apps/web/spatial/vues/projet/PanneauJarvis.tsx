@@ -11,6 +11,7 @@ import { chatThreadAction } from '../../../app/actions/jarvis-chat';
 import { proposerPatch } from '../../../app/actions/studios/propositions';
 import { useSpatial } from '../../coquille/contexte';
 import { Ic, Lien } from '../../communs';
+import { STYLE_QUESTION_JARVIS } from '../../communs/message-jarvis';
 import { Ad, Message } from './briques';
 import { boutonAction, replacerFocus } from './action-serveur';
 import { useNaviguer } from './naviguer';
@@ -211,7 +212,9 @@ export function PanneauJarvis(p: PropsJarvisProjet & { ouvrirBrief: () => void }
             {tours.length === 0 && !partiel && <p className="faint" style={{ fontSize: '12.5px' }}>Décris ce que tu veux créer pour {p.marque || 'ta marque'} · Jarvis t’aide à cadrer le concept, chaque proposition reste à valider.</p>}
             {tours.map((t) => (
               <Fragment key={t.id}>
-                <div className={`msg ${t.role === 'user' ? 'me' : ''}`}><div className="bub" style={{ fontSize: 13 }}>{t.texte}</div></div>
+                {/* La question (`.msg.me`) reprenait l'avatar `.me` de la feuille · boîte de 38 px, cadre
+                    et fond · sa bulle débordait et recouvrait la réponse (98 px à 390, 40 au bureau). */}
+                <div className={`msg ${t.role === 'user' ? 'me' : ''}`} style={t.role === 'user' ? STYLE_QUESTION_JARVIS : undefined}><div className="bub" style={{ fontSize: 13 }}>{t.texte}</div></div>
                 {t === derniere && !partiel && geste}
               </Fragment>
             ))}
