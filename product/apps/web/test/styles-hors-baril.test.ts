@@ -14,6 +14,8 @@ import { join, relative, resolve } from 'node:path';
 const INTERDITS = [
   'CATALOGUE_STYLES', 'RECETTES_STYLE_PACK', 'blocStyle', 'styleParId', 'empreinteStyle', 'styleAdmis',
   'violationsCatalogueStyles', 'VERSIONS_DIRECTIONS', 'FORMAT_BLOC_STYLE', 'MODES_STYLE',
+  // L3 · ce qui lit le catalogue pour figer, recalculer ou choisir un style.
+  'figerStyle', 'figerRef', 'motifStyleNonRecalcule', 'styleAFiger', 'CATALOGUE_STYLES_SERVEUR',
   // Le texte des 14 directions artistiques (`ad-directions.ts`).
   'AD_DIRECTIONS', 'directionByKey',
 ];
@@ -43,8 +45,12 @@ function sources(dossier: string): string[] {
   return out;
 }
 const APPS = resolve(process.cwd(), '..');
-/** Les seules sources autorisées à atteindre le catalogue par chemin profond · serveur seulement. */
-const AUTORISES = ['web/lib/studios/styles.ts'];
+/**
+ * Les seules sources autorisées à atteindre le catalogue par chemin profond ·
+ * serveur seulement : le module `server-only` du web, et le worker (processus
+ * Node, jamais empaqueté pour le navigateur), qui injecte le catalogue (L3).
+ */
+const AUTORISES = ['web/lib/studios/styles.ts', 'workers/src/studios/fournisseurs.ts', 'workers/src/studios/formats-attestes.ts'];
 /**
  * Le chemin profond, écrit en morceaux pour que ce test ne se dénonce pas
  * lui-même · par le paquet (`@tiktrends/core/src/…`) OU par chemin relatif
@@ -56,7 +62,7 @@ const PROFOND = new RegExp(RACINE_CORE + ['studios', 'styles'].join('/'));
 const code = (p: string): string => readFileSync(join(APPS, p), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 describe('L1 · le catalogue n’est atteint par chemin profond que depuis le module serveur', () => {
-  it('aucune source de apps/ n’importe le catalogue par chemin profond, sauf lib/studios/styles.ts (server-only)', () => {
+  it('aucune source de apps/ n’importe le catalogue par chemin profond, sauf lib/studios/styles.ts (server-only) et le worker', () => {
     const toutes = sources(APPS).map((p) => relative(APPS, p));
     expect(toutes.length, 'aucune source lue · le parcours de apps/ est cassé').toBeGreaterThan(500);
     const fautifs = toutes.filter((p) => PROFOND.test(code(p)) && !AUTORISES.includes(p));
