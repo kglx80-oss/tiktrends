@@ -15,7 +15,7 @@ import { blocsMarkdown, questionLisible, type LigneMd } from '@tiktrends/core';
  *    suivante la recouvrait. La feuille est figée · la correction est en ligne.
  */
 
-/** Ce que `.me` (avatar) imposait à la bulle `.jm.me` · hauteur, cadre, fond. */
+/** Ce que `.me` (avatar) imposait à la bulle `.jm.me` · hauteur, cadre, fond. Même neutralisation pour `.msg.me` (fil Jarvis du projet). */
 export const STYLE_QUESTION_JARVIS: CSSProperties = { height: 'auto', border: 0, background: 'none' };
 
 const JOINT: CSSProperties = { display: 'block', marginTop: 8, paddingTop: 2, borderTop: '1px solid color-mix(in srgb,currentColor 25%,transparent)', fontSize: 12.5 };
