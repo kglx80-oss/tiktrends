@@ -55,7 +55,7 @@ const rendre = async (chemin: string, props: Record<string, unknown> = {}) => {
 };
 // Depuis le 03/12, la tuile affiche le pire cas frais compris, puis la marge au markup cible en second (`tdc-marge-plancher-db`).
 const MARGE = /Marge brute (\d+,\d) % (.+?) au markup cible : (\d+,\d) %/;
-const BASE_PIRE_CAS = 'Pire cas · toute l’allocation sur l’action la moins margée, frais compris';
+const BASE_PIRE_CAS = 'Pire cas · allocation du mois seule, sur l’action débitée la moins margée, frais de traitement seuls';
 
 beforeAll(async () => {
   process.env.AI_SPEND_CAP_USD = '10';
@@ -70,19 +70,19 @@ beforeAll(async () => {
 afterAll(() => { if (env.cap === undefined) delete process.env.AI_SPEND_CAP_USD; else process.env.AI_SPEND_CAP_USD = env.cap; });
 
 describe('Libellés de trésorerie · le mot dit le calcul', () => {
-  it('le vrai pire cas Core, frais compris, est sous la marge au markup cible', () => {
-    // Le fait qui rend l'ancien libellé faux, mesuré sur le barème du code.
+  it('le pire cas Core, frais compris, dollars convertis en euros', () => {
+    // `COST_MODEL.realEur` porte des DOLLARS (audit du 29/10) · converti à 0,92 €, le pire cas Core vaut 64,3 % (61,4 % sans conversion).
     const r = analyzePlanRisk('Core', 99, 20000);
-    const pireAvecFrais = ((99 - r.worstRealCostEur - (99 * PAYMENT_FEE_PCT + PAYMENT_FEE_FIXED_EUR)) / 99) * 100;
-    expect(Math.round(pireAvecFrais * 10) / 10).toBe(61.4);
+    const pireAvecFrais = ((99 - r.worstRealCostEur * 0.92 - (99 * PAYMENT_FEE_PCT + PAYMENT_FEE_FIXED_EUR)) / 99) * 100;
+    expect(Math.round(pireAvecFrais * 10) / 10).toBe(64.3);
   });
 
   it('vue d’ensemble · « Marge brute » dit sa base · le pire cas frais compris, le markup cible en second', async () => {
     const t = await rendre('admin');
     const m = MARGE.exec(t);
     expect(m, 'tuile « Marge brute » absente').not.toBeNull();
-    expect(m![1]).toBe('61,4');
-    expect(m![2]!.trim(), 'la tuile ne dit pas la base exacte du calcul (pire cas, frais compris)').toBe(BASE_PIRE_CAS);
+    expect(m![1]).toBe('64,3');
+    expect(m![2]!.trim(), 'la tuile ne dit pas la base exacte du calcul (pire cas sous hypothèse)').toBe(BASE_PIRE_CAS);
     expect(m![3]).toBe('63,1');
     expect(t).not.toMatch(/Pire cas · allocation pleine/);
     expect(t, 'un « coût moyen du barème » que `analyzePlanNet` ne calcule pas').not.toMatch(/coût moyen/);
@@ -90,7 +90,7 @@ describe('Libellés de trésorerie · le mot dit le calcul', () => {
 
   it('Coûts IA & marges · même tuile, même base dite', async () => {
     const t = await rendre('admin/depenses', { searchParams: Promise.resolve({}) });
-    expect(MARGE.exec(t)?.[2]?.trim(), 'la tuile ne dit pas la base exacte du calcul (pire cas, frais compris)').toBe(BASE_PIRE_CAS);
+    expect(MARGE.exec(t)?.[2]?.trim(), 'la tuile ne dit pas la base exacte du calcul (pire cas sous hypothèse)').toBe(BASE_PIRE_CAS);
     expect(t, 'un « coût moyen du barème » que `analyzePlanNet` ne calcule pas').not.toMatch(/coût moyen/);
   });
 

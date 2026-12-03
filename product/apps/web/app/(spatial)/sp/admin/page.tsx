@@ -1,7 +1,7 @@
 import {
   adminDollars, adminEuros, adminMois, adminNombre, adminPluriel, adminPourcent, alertesPlateforme, comptesARisque,
   enDefautDePaiement, estPayant, fluxDirect, indicateursSav, initialesEspace, libellePrixForfait, margeBruteTuile, mrrARisque, mrrEspace, mrrPlateforme,
-  rentabiliteForfaits, resiliationsParMois, tauxChurn30, PASTILLE_TYPE_TICKET, type EvenementPlateforme,
+  rentabiliteForfaits, resiliationsParMois, tarifsV2Actifs, tauxChurn30, PASTILLE_TYPE_TICKET, type EvenementPlateforme,
 } from '@tiktrends/core';
 import { spendStatus, depensesAReconcilier } from '../../../../lib/spend-guard';
 import { TourDeControle } from '../../../../spatial/vues/admin/TourDeControle';
@@ -22,7 +22,8 @@ export default async function TourDeControleSpatial() {
   const m = mrrPlateforme(espaces, tarifs);
   const r30 = resiliationsSur30j(resiliations, maintenant);
   const churn = tauxChurn30(r30, m.payants);
-  const rentab = rentabiliteForfaits(m.parForfait);
+  // `TARIFS_V2` décide du barème d'une formule V2 · le pire cas de la tuile le lit (`regimeTarifaire`).
+  const rentab = rentabiliteForfaits(m.parForfait, undefined, { tarifsV2: tarifsV2Actifs(process.env) });
   // Pire cas frais compris en valeur principale, markup cible en second (décision du 03/12).
   const marge = margeBruteTuile(rentab);
   const sav = indicateursSav(tickets, maintenant);

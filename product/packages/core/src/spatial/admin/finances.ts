@@ -14,6 +14,8 @@ import { analyzePlanNet, analyzePlanRisk, COST_MODEL, CREDIT_EUR } from '../../e
 import { CREDIT_COSTS } from '../../credits';
 import type { LigneForfait } from './plateforme';
 import { MARGE_CIBLE } from '../../offre/marges';
+import { BAREME_V2, TAUX_USD_EUR } from '../../offre/bareme';
+import { regimeTarifaire, type RegimeTarifaire } from '../../offre/regime';
 import { adminPourcent } from './format';
 
 /**
@@ -23,23 +25,34 @@ import { adminPourcent } from './format';
 export const MARGE_CIBLE_PCT = Math.round(MARGE_CIBLE * 100);
 
 /**
- * La base de la tuile « Marge brute » (vue d'ensemble, Coûts IA) · le PIRE CAS,
+ * La base de la tuile « Marge brute » (vue d'ensemble, Coûts IA) · un PIRE CAS
  * frais compris (décision du 03/12 · « au plus réel, et au plus prudent pour
- * décider des prix »). Toute l'allocation du mois est consommée sur l'action
- * la moins margée du barème (`analyzePlanRisk` · coût fournisseur estimé
- * `COST_MODEL` ÷ crédits débités `CREDIT_COSTS`), puis les frais de paiement
- * sont déduits. Le revenu est le revenu HT RÉEL d'un abonné (MRR de la
- * formule ÷ ses abonnés · annuel remisé, TVA retirée), comme le reste de la
- * rentabilité. Pondérée par le MRR de chaque formule.
+ * décider des prix »), SOUS HYPOTHÈSE · ce n'est pas un plancher absolu.
  *
- * C'est un plancher · aucun abonné ne peut faire tomber la marge plus bas avec
- * le barème actuel. Avant le 03/12, la tuile affichait la marge au markup cible
- * (`crédits × CREDIT_EUR ÷ creditMarkup()`, `analyzePlanNet`) · plus haute
- * (Core · 63,1 % contre 61,4 %), elle suppose que chaque crédit coûte sa valeur
- * divisée par le markup, ce que le barème ne garantit pas. Elle reste dite en
- * second (`margeBruteTuile`).
+ *  · Allocation mensuelle seule · toute la dotation du mois est consommée sur
+ *    l'action débitée la moins margée. Le report (25 %) et les recharges ne
+ *    sont pas comptés.
+ *  · Actions débitées seules · en régime actuel, des appels IA restent inclus
+ *    sans débit (textes des Studios, Jarvis, contrôle visuel, radar) · leur
+ *    coût n'entre pas ici.
+ *  · Frais de traitement seuls · 2,9 % + 0,30 € (`PAYMENT_FEE_*`) · Stripe
+ *    Billing et Stripe Tax ne sont pas comptés.
+ *
+ * Le coût par crédit suit le barème du RÉGIME de la formule
+ * (`regimeTarifaire` · `BAREME_V2` pour une formule V2 quand `TARIFS_V2` est
+ * posé, le barème actuel `CREDIT_COSTS` sinon), et le coût fournisseur
+ * (`COST_MODEL.realEur`, en DOLLARS malgré son nom · `offre/bareme.ts`, audit
+ * du 29/10) est converti en euros à `TAUX_USD_EUR`. Le revenu est le revenu HT
+ * RÉEL d'un abonné (MRR de la formule ÷ ses abonnés · annuel remisé, TVA
+ * retirée). Pondéré par le MRR de chaque formule.
+ *
+ * Avant le 03/12, la tuile affichait la marge au markup cible
+ * (`crédits × CREDIT_EUR ÷ creditMarkup()`, `analyzePlanNet`). Elle reste dite
+ * en second (`margeBruteTuile`) · elle repose sur le même mélange dollars et
+ * euros (le barème suppose `crédits × 0,005 € ÷ markup` = coût en dollars),
+ * non corrigé ici.
  */
-export const BASE_MARGE_BRUTE = 'Pire cas · toute l’allocation sur l’action la moins margée, frais compris';
+export const BASE_MARGE_BRUTE = 'Pire cas · allocation du mois seule, sur l’action débitée la moins margée, frais de traitement seuls';
 
 export interface RentabiliteForfait extends LigneForfait {
   /** Coût IA par abonné si toute l'allocation est consommée, au markup cible (€) · nom historique, ce n'est PAS un pire cas. */
@@ -47,21 +60,36 @@ export interface RentabiliteForfait extends LigneForfait {
   fraisPaiement: number;
   /** Marge brute en pourcents · revenu HT par abonné − coût IA (allocation pleine, markup cible) − frais de paiement. */
   margePct: number;
-  /** Coût IA par abonné au PIRE CAS · toute l'allocation sur l'action la moins margée (`analyzePlanRisk`), en euros. */
+  /** Coût IA par abonné au pire cas (`BASE_MARGE_BRUTE`), en EUROS · barème du régime, dollars convertis. */
   coutIaPlancher: number;
-  /** Marge brute au pire cas, frais compris, en pourcents · revenu HT par abonné − `coutIaPlancher` − frais de paiement (`BASE_MARGE_BRUTE`). */
+  /** Marge brute au pire cas, frais de traitement compris, en pourcents · revenu HT par abonné − `coutIaPlancher` − frais. */
   margePlancherPct: number;
 }
 
-/** La rentabilité par formule payante · `analyzePlanNet` (markup cible) et `analyzePlanRisk` (pire cas), modèle économique du code. */
-export function rentabiliteForfaits(lignes: readonly LigneForfait[], markup?: number): RentabiliteForfait[] {
+/**
+ * Le coût fournisseur, en euros, d'une dotation entière dépensée sur l'action
+ * débitée la moins margée, selon le régime. Actuel · `analyzePlanRisk` (barème
+ * `CREDIT_COSTS`), converti. V2 · le même calcul sur `BAREME_V2` (la vidéo y
+ * coûte 325 crédits, 200 aujourd'hui).
+ */
+function coutPireCasEur(libelle: string, ht: number, credits: number, regime: RegimeTarifaire): number {
+  if (regime === 'v2') return credits * Math.max(...COST_MODEL.map((c) => (c.realEur * TAUX_USD_EUR) / BAREME_V2[c.action]));
+  return analyzePlanRisk(libelle, ht, credits).worstRealCostEur * TAUX_USD_EUR;
+}
+
+/**
+ * La rentabilité par formule payante · `analyzePlanNet` (markup cible) et le
+ * pire cas (`BASE_MARGE_BRUTE`). `tarifsV2` · l'interrupteur serveur
+ * `TARIFS_V2` (`tarifsV2Actifs`) · il décide du barème d'une formule V2.
+ */
+export function rentabiliteForfaits(lignes: readonly LigneForfait[], markup?: number, o: { tarifsV2?: boolean } = {}): RentabiliteForfait[] {
   return lignes.map((l) => {
     // La marge se lit sur le revenu HT RÉEL d'un abonné · le MRR de la formule ÷ ses abonnés (un annuel V2 est
     // remisé, un prix V2 est TTC et sa TVA n'est pas un revenu). Sans abonné · le prix catalogue mensuel HT.
     // Lire `prixHt` seul donnait à un Pro annuel 67,8 % de marge sur 40,83 € qu'il ne paie pas (28,58 € HT par mois).
     const ht = l.abonnes > 0 ? l.mrr / l.abonnes : (l.prixHt ?? l.prix);
     const n = analyzePlanNet(l.libelle, ht, l.credits, markup);
-    const pire = analyzePlanRisk(l.libelle, ht, l.credits).worstRealCostEur;
+    const pire = coutPireCasEur(l.libelle, ht, l.credits, regimeTarifaire(l.forfait, o.tarifsV2 ?? false));
     return {
       ...l, coutIaPireCas: n.apiCostEur, fraisPaiement: n.paymentFeeEur, margePct: ht > 0 ? (n.grossEur / ht) * 100 : 0,
       coutIaPlancher: pire, margePlancherPct: ht > 0 ? ((ht - pire - n.paymentFeeEur) / ht) * 100 : 0,
@@ -81,8 +109,8 @@ export function margeBrutePonderee(r: readonly RentabiliteForfait[], base: 'mark
 }
 
 /**
- * La tuile « Marge brute » · la valeur principale est le pire cas frais compris
- * (`BASE_MARGE_BRUTE`), la marge au markup cible est dite en second. La vue
+ * La tuile « Marge brute » · la valeur principale est le pire cas sous
+ * hypothèse (`BASE_MARGE_BRUTE`), la marge au markup cible est dite en second. La vue
  * d'ensemble et Coûts IA lisent CETTE fonction · une seule définition.
  */
 export function margeBruteTuile(r: readonly RentabiliteForfait[]): { valeur: number | null; texte: string; base: string; second: string } {

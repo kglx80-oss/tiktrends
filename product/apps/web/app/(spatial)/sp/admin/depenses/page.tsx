@@ -4,7 +4,7 @@ import { db, schema, montantRetenuSql } from '@tiktrends/db';
 import {
   VALEUR_ABSENTE, ecranReconciliation, type EcranReconciliation, type EcranReconciliees,
   adminDateHeure, adminDollars, adminEuros, adminNombre, adminPluriel, adminPourcent, coutsParFournisseur, margeBruteTuile, margesOperations,
-  mrrPlateforme, rentabiliteForfaits, postesDepense, MARGE_CIBLE_PCT, VALEUR_CREDIT_EUR,
+  mrrPlateforme, rentabiliteForfaits, tarifsV2Actifs, postesDepense, MARGE_CIBLE_PCT, VALEUR_CREDIT_EUR,
 } from '@tiktrends/core';
 import { spendStatus, spendByAction, depensesAReconcilier, depensesReconciliees } from '../../../../../lib/spend-guard';
 import { Couts } from '../../../../../spatial/vues/admin/Couts';
@@ -37,7 +37,7 @@ export default async function CoutsSpatial({ searchParams }: { searchParams?: Pr
   const espaces = await chargerEspaces(maintenant, []);
   const m = mrrPlateforme(espaces, tarifs);
   // La même tuile que la vue d'ensemble · pire cas frais compris, markup cible en second.
-  const marge = margeBruteTuile(rentabiliteForfaits(m.parForfait));
+  const marge = margeBruteTuile(rentabiliteForfaits(m.parForfait, undefined, { tarifsV2: tarifsV2Actifs(process.env) }));
   const part = depense.capUsd > 0 ? (depense.spentUsd / depense.capUsd) * 100 : 100;
   const appels = parFournisseur.fournisseurs.reduce((s, f) => s + f.appels, 0);
   // Le total des postes · la somme LUE (montant retenu, même fenêtre que le plafond), jamais `depense.spentUsd` :
