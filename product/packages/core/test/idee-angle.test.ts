@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { AD_DIRECTIONS } from '../src/ad-directions';
 import {
-  AD_DIRECTIONS, resumeBrief, entreeCompilation, construireBriefV5, saisieBriefVide, controlerAvantCompilation,
+  resumeBrief, entreeCompilation, construireBriefV5, saisieBriefVide, controlerAvantCompilation,
   resumerPersona, lignePersona, choisirDirection, ligneDirection, controlerVarieteLot, sceneDeConsigne, cleScene,
   BORNES_PERSONA, PREFIXE_SCENE, type BriefCanonique, type RecetteStyleLue,
 } from '../src';
@@ -50,7 +51,7 @@ describe('parité · sans angle, concept, persona ni direction, le contexte est 
 describe('le contexte porte l’angle, le concept et le persona relus', () => {
   const persona = resumerPersona({ name: 'Julie, 34 ans, coureuse du dimanche', segment: 'Urbaine active', description: 'Court 10 km le week-end le long du canal.', pains: ['Ses lunettes glissent dès qu’elle transpire'], desires: ['Finir sa course sans les remonter'] });
   it('les lignes sont là, à leur place, et la direction nommée suit l’intention de style', () => {
-    const r = resumeBrief(v5(), { persona, direction: choisirDirection(v5().styleIntent, RECETTES) });
+    const r = resumeBrief(v5(), { persona, direction: choisirDirection(v5().styleIntent, RECETTES, AD_DIRECTIONS) });
     const l = r.split('\n');
     expect(l.slice(0, 5)).toEqual([
       'Objectif : Vendre les lunettes', 'Audience : Coureurs',
@@ -133,21 +134,21 @@ describe('la direction artistique · la plus juste parmi celles qui existent, ja
     ['', null],
   ];
   it.each(CAS)('« %s » → %s', (intention, attendu) => {
-    expect(choisirDirection(intention, RECETTES)?.cle ?? null).toBe(attendu);
+    expect(choisirDirection(intention, RECETTES, AD_DIRECTIONS)?.cle ?? null).toBe(attendu);
   });
   it('chaque direction et chaque recette se nomme par son libellé exact (d’un mot · « direction » devant)', () => {
     for (const d of AD_DIRECTIONS) {
-      expect(choisirDirection(`direction ${d.label}`, RECETTES)?.cle, d.label).toBe(d.key);
-      expect(choisirDirection(`direction ${d.key}`, RECETTES)?.cle, d.key).toBe(d.key);
+      expect(choisirDirection(`direction ${d.label}`, RECETTES, AD_DIRECTIONS)?.cle, d.label).toBe(d.key);
+      expect(choisirDirection(`direction ${d.key}`, RECETTES, AD_DIRECTIONS)?.cle, d.key).toBe(d.key);
     }
-    for (const r of RECETTES) expect(choisirDirection(r.title, RECETTES)?.cle, r.title).toBe(r.id);
+    for (const r of RECETTES) expect(choisirDirection(r.title, RECETTES, AD_DIRECTIONS)?.cle, r.title).toBe(r.id);
   });
   it('un libellé d’un seul mot ne suffit pas sans « direction » devant', () => {
-    for (const l of ['Témoignage', 'Comparatif', 'En main']) expect(choisirDirection(l, RECETTES), l).toBeNull();
+    for (const l of ['Témoignage', 'Comparatif', 'En main']) expect(choisirDirection(l, RECETTES, AD_DIRECTIONS), l).toBeNull();
   });
   it('une recette passe sa matière et sa lumière, pas sa composition', () => {
     const r = RECETTES.find((x) => x.id === 'paper_layers')!;
-    const l = ligneDirection(choisirDirection(r.title, RECETTES)!);
+    const l = ligneDirection(choisirDirection(r.title, RECETTES, AD_DIRECTIONS)!);
     expect(l).toBe(`Direction artistique : ${r.title} (${r.id}) · matière · ${r.material} ; lumière · ${r.lighting}`);
   });
 });

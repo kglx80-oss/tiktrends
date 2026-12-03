@@ -18,8 +18,13 @@ const COLONNES_RENTABILITE = '1.3fr .8fr 1fr 1.2fr 1fr 1.4fr .8fr 1fr';
  * cohorte, le NRR et le CAC · l'écran le dit.
  */
 
-/** Les couleurs de la répartition · celles de la maquette, dans l'ordre des formules payantes. */
-const TEINTES = ['#8fd8ff', 'var(--acc)', '#f6c98b', '#c4b5fd'] as const;
+/**
+ * Les couleurs de la répartition · celles de la maquette, dans l'ordre des
+ * formules payantes, puis deux de plus · avec l'offre V2, six formules payantes
+ * se partageaient quatre teintes (Essentiel prenait celle de Core, Pro celle de
+ * Plus) et la barre empilée ne se lisait plus.
+ */
+const TEINTES = ['#8fd8ff', 'var(--acc)', '#f6c98b', '#c4b5fd', '#f9a8d4', '#a7f3d0'] as const;
 
 const COLONNES_FORMULES = '1.1fr .9fr .7fr 1fr 1.4fr 1fr 1fr';
 

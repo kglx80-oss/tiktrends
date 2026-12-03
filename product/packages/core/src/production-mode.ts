@@ -31,7 +31,7 @@
  * Pur : ni base, ni réseau, ni modèle.
  */
 
-import { directionPrompt, type AdDirection } from './ad-directions';
+import { directionPrompt, type AdDirection } from './ad-directions-publiques';
 
 export const PRODUCTION_MODES = ['composee', 'entiere'] as const;
 export type ProductionMode = typeof PRODUCTION_MODES[number];

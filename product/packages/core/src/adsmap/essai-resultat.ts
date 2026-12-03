@@ -34,7 +34,7 @@
 import { wilsonInterval, type Interval } from './stats';
 import type { VerdictValue } from './types';
 import { LAYOUT_LABEL } from '../ad-layouts';
-import { directionByKey } from '../ad-directions';
+import { libelleDirection } from '../ad-directions-publiques';
 
 /** Les variables dont les bras se répètent d'un essai à l'autre. */
 export const CUMULABLES = ['mise_en_page', 'univers'] as const;
@@ -268,7 +268,7 @@ export function gagnantsMesures(cumuls: readonly CumulEssais[]): GagnantMesure[]
  */
 export function libelleGagnant(g: GagnantMesure): string {
   if (g.variable === 'mise_en_page') return (LAYOUT_LABEL as Record<string, string>)[g.valeur] ?? g.valeur;
-  if (g.variable === 'univers') return directionByKey(g.valeur)?.label ?? g.valeur;
+  if (g.variable === 'univers') return libelleDirection(g.valeur) ?? g.valeur;
   return g.valeur;
 }
 

@@ -1,5 +1,6 @@
 import { updatePlanConfigAction } from '../../../app/actions/platform';
 import { grantTestPackAction, revokeTrialAction } from '../../../app/actions/beta';
+import { LARGEUR_MIN_TABLE_TELEPHONE, styleTableDefilante } from '@tiktrends/core';
 import { Lien, Vue } from '../../communs';
 import { Barre, Kpis, Pill, TeteAdmin, Vide, type BandeauAdmin, type ClassePill, type KpiAdmin } from './base';
 
@@ -61,7 +62,7 @@ export function Console(p: PropsConsole) {
             <div className="sech"><h2>Répartition par abonnement</h2></div>
             <div className="atable">
               {p.plateforme.repartition.map((r) => (
-                <div className="atr" key={r.libelle} style={{ gridTemplateColumns: '1fr 1.4fr .9fr' }}><span><b>{r.libelle}</b><small className="faint" style={{ display: 'block' }}>{r.prix} / mois</small></span><span><Barre part={r.part} /></span><span>{r.n} · {r.mrr}</span></div>
+                <div className="atr" key={r.libelle} style={{ gridTemplateColumns: '1fr 1.4fr .9fr' }}><span><b>{r.libelle}</b><small className="faint" style={{ display: 'block' }}>{r.prix}</small></span><span><Barre part={r.part} /></span><span>{r.n} · {r.mrr}</span></div>
               ))}
             </div>
           </section>
@@ -85,7 +86,7 @@ export function Console(p: PropsConsole) {
         </div>
         <section className="tile sec">
           <div className="sech"><h2>Tous les espaces</h2><span className="faint" style={{ fontSize: '12.5px' }}>{p.plateforme.espaces.length}</span></div>
-          <div className="atable">
+          <div className="atable" data-table="espaces" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.espacesConsole)}>
             <div className="atr ath" style={{ gridTemplateColumns: COL_E }}><span>Espace</span><span>Formule</span><span>Membres</span><span>Crédits</span><span>Activité</span><span>Créé</span></div>
             {p.plateforme.espaces.map((e) => (
               <div className="atr" key={e.id} style={{ gridTemplateColumns: COL_E }}><span><b>{e.nom}</b></span><span>{e.formule}</span><span>{e.membres}</span><span>{e.credits}</span><span><Pill c={e.actif ? 'g' : 'w'}>{e.actif ? 'Actif' : 'Inactif 30 j'}</Pill></span><span className="faint">{e.creeLe}</span></div>
@@ -105,7 +106,7 @@ export function Console(p: PropsConsole) {
           <label className="field">Type<select name="kind" defaultValue="beta"><option value="beta">Beta testeur</option><option value="staff">Staff</option><option value="normal">Normal</option></select></label>
           <div className="kc"><button className="btn sm pri" type="submit">Accorder</button></div>
         </form>
-        <div className="atable">
+        <div className="atable" data-table="essais" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.essaisConsole)}>
           <div className="atr ath" style={{ gridTemplateColumns: COL_B }}><span>Espace</span><span>Type</span><span>Formule</span><span>Crédits</span><span>Essai</span><span /></div>
           {p.essais.lignes.map((l) => (
             <div className="atr" key={l.id} style={{ gridTemplateColumns: COL_B }}>
