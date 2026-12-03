@@ -39,6 +39,7 @@ describe('Spatial · Admin · « Finance · MRR & marges » (calcul de l’ancie
 
   it('le format monétaire de l’ancienne page', () => {
     expect(eurosFinance(0.5)).toBe('0,500 €');
+    expect(eurosFinance(0), 'zéro au millième · « 0,000 € »').toBe('0 €');
     expect(eurosFinance(46.87)).toBe('46,87 €');
     expect(eurosFinance(5964).replace(/\s/g, ' ')).toBe('5 964 €');
   });
