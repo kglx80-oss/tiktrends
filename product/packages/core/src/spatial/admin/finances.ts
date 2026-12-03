@@ -35,8 +35,9 @@ export const MARGE_CIBLE_PCT = Math.round(MARGE_CIBLE * 100);
  *  · Actions débitées seules · en régime actuel, des appels IA restent inclus
  *    sans débit (textes des Studios, Jarvis, contrôle visuel, radar) · leur
  *    coût n'entre pas ici.
- *  · Frais de traitement seuls · 2,9 % + 0,30 € (`PAYMENT_FEE_*`) · Stripe
- *    Billing et Stripe Tax ne sont pas comptés.
+ *  · Frais de traitement et Stripe Billing · 2,9 % + 0,7 % + 0,30 € sur le
+ *    montant prélevé (`fraisPaiementAbonnementMois`) · Stripe Tax n'est pas
+ *    compté · non appliqué aux abonnés basculés par l'échéancier.
  *
  * Le coût par crédit suit le barème du RÉGIME de la formule
  * (`regimeTarifaire` · `BAREME_V2` pour une formule V2 quand `TARIFS_V2` est
@@ -52,7 +53,7 @@ export const MARGE_CIBLE_PCT = Math.round(MARGE_CIBLE * 100);
  * euros (le barème suppose `crédits × 0,005 € ÷ markup` = coût en dollars),
  * non corrigé ici.
  */
-export const BASE_MARGE_BRUTE = 'Pire cas · allocation du mois seule, sur l’action débitée la moins margée, frais de traitement seuls';
+export const BASE_MARGE_BRUTE = 'Pire cas · allocation du mois seule, sur l’action débitée la moins margée, frais de traitement et Stripe Billing · Stripe Tax non compté';
 
 export interface RentabiliteForfait extends LigneForfait {
   /** Coût IA par abonné si toute l'allocation est consommée, au markup cible (€) · nom historique, ce n'est PAS un pire cas. */

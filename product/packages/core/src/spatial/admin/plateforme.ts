@@ -29,7 +29,8 @@
  */
 import { initialesAvatar } from '../avatar';
 import { FORFAITS_ACTUELS_ORDRE, FORFAITS_V2_ORDRE, REMISE_ANNUELLE_V2, estForfaitV2, type CleForfait } from '../../offre/forfaits';
-import { TVA_REFERENCE, fraisPaiementMois } from '../../offre/marges';
+import { FRAIS_STRIPE_BILLING_PCT, TVA_REFERENCE, fraisPaiementMois } from '../../offre/marges';
+import { PAYMENT_FEE_PCT } from '../../economics';
 import { adminEuros, adminMois } from './format';
 
 const JOUR = 86_400_000;
@@ -69,17 +70,29 @@ export function revenuMensuelHt(forfait: string, prix: number, facturation?: Fac
 }
 
 /**
+ * La part variable des frais d'un abonnement · traitement (`PAYMENT_FEE_PCT`)
+ * + Stripe Billing (`FRAIS_STRIPE_BILLING_PCT`). Les deux offres passent par
+ * un abonnement Stripe (Checkout `mode: 'subscription'`) · Billing s'applique
+ * à toutes deux, il ne dépend pas de la TVA. Stripe Tax n'est PAS compté ·
+ * non appliqué aux abonnés basculés par l'échéancier (`phasesBascule`, sans
+ * `automatic_tax`), et rien dans les données ne les distingue d'une
+ * souscription V2 par Checkout.
+ */
+export const PCT_FRAIS_ABONNEMENT = PAYMENT_FEE_PCT + FRAIS_STRIPE_BILLING_PCT;
+
+/**
  * Les frais de paiement d'un mois d'abonnement, pris comme Stripe sur le montant
- * réellement PRÉLEVÉ (`fraisPaiementMois`, `offre/marges.ts`) · offre V2 ·
- * l'échéance TTC au tarif (prix « taxe incluse »), l'annuel remisé prélevé une fois
- * par an · offre actuelle · INCHANGÉE, sur son prix HT, comme avant · le
- * montant qu'elle prélève n'est pas connu du code (le prix Stripe posé dans le
- * tableau de bord n'est jamais lu) · rien n'est supposé.
+ * réellement PRÉLEVÉ (`fraisPaiementMois`, `offre/marges.ts`), traitement +
+ * Stripe Billing, sans Stripe Tax (`PCT_FRAIS_ABONNEMENT`) · offre V2 ·
+ * l'échéance TTC au tarif (prix « taxe incluse »), l'annuel remisé prélevé une
+ * fois par an · offre actuelle · sur son prix HT · le montant qu'elle prélève
+ * n'est pas connu du code (le prix Stripe posé dans le tableau de bord n'est
+ * jamais lu) · rien n'est supposé de plus.
  */
 export function fraisPaiementAbonnementMois(forfait: string, prix: number, facturation?: FacturationPlateforme | null): number {
-  if (!estForfaitV2(forfait)) return fraisPaiementMois(prix);
-  if (facturation === 'annuel') return fraisPaiementMois(centimes(prix * 12 * (1 - REMISE_ANNUELLE_V2)), 12);
-  return fraisPaiementMois(prix);
+  if (!estForfaitV2(forfait)) return fraisPaiementMois(prix, 1, PCT_FRAIS_ABONNEMENT);
+  if (facturation === 'annuel') return fraisPaiementMois(centimes(prix * 12 * (1 - REMISE_ANNUELLE_V2)), 12, PCT_FRAIS_ABONNEMENT);
+  return fraisPaiementMois(prix, 1, PCT_FRAIS_ABONNEMENT);
 }
 
 /**

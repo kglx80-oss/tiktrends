@@ -17,7 +17,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
  * (49 € TTC − 30 %), Essentiel en retard de paiement (29 € TTC), un Starter.
  * MRR HT attendu · 99 + 107,50 + 28,58 + 24,17 = 259,25 €, 4 payants.
  *
- * Relecture · la marge d'un Pro annuel se lit sur son revenu remisé (≈ 55,6 %,
+ * Relecture · la marge d'un Pro annuel se lit sur son revenu remisé (≈ 54,8 %,
  * pas 67,8 %) ; « Forfaits & offres » dit une formule V2 vendable dès qu'UN de
  * ses prix Stripe est posé, avec son échéance annuelle TTC ; la console dit la
  * base de chaque prix.
@@ -93,9 +93,10 @@ describe('Tour de contrôle · l’offre V2 compte, en HT', () => {
     const r = section(html, 'Rentabilité par forfait');
     expect(texte(r)).toMatch(/Agence 129 € TTC 1 107,50 €/);
     expect(texte(r)).toMatch(/Pro 49 € TTC 1 28,58 €/);
-    // Pro annuel · 28,58 € HT − 11,67 € de coût IA − 1,02 € de frais (411,60 € TTC prélevés une fois par an, 03/12) · ≈ 55,6 %
+    // Pro annuel · 28,58 € HT − 11,67 € de coût IA − 1,26 € de frais (411,60 € TTC prélevés une fois par an, traitement
+    // + Stripe Billing, 03/12) · ≈ 54,8 %
     // (67,8 % sur le prix mensuel non remisé).
-    expect(texte(r), 'la marge du Pro annuel lit le prix mensuel non remisé').toMatch(/Pro 49 € TTC 1 28,58 € 55,6 %/);
+    expect(texte(r), 'la marge du Pro annuel lit le prix mensuel non remisé').toMatch(/Pro 49 € TTC 1 28,58 € 54,8 %/);
     expect(texte(r)).toMatch(/Core 99 € HT 1 99 €/);
   });
 
