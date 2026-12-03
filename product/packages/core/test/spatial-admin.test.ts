@@ -293,4 +293,22 @@ describe('Tour de contrôle · revenu mensuel HT des deux offres', () => {
     expect(m.mrr).toBe(235.08);
     expect(m.parForfait.find((l) => l.forfait === 'agence')).toMatchObject({ abonnes: 1, mrr: 107.5, prix: 129, prixHt: 107.5 });
   });
+  it('marge · un Pro ANNUEL se lit sur son revenu remisé (28,58 € HT), pas sur le prix mensuel (40,83 € HT)', () => {
+    // 7 000 crédits × 0,005 € ÷ 3 = 11,67 € de coût IA ; frais sur 28,58 € ; (28,58 − 11,67 − 1,13) ÷ 28,58 ≈ 55,2 %.
+    // Sur le prix mensuel non remisé · 67,8 %, une marge qui ne se recoupe pas avec le MRR de la même ligne.
+    const t = { ordre: ORDRE_FORFAITS_PLATEFORME, libelles: {}, prix: { pro: 49 }, credits: { pro: 7000 } };
+    const e = (id: string, facturation: 'mensuel' | 'annuel') => ({
+      id, nom: id, forfait: 'pro', type: 'normal', creeLe: new Date(), onboardeLe: null, essaiFinLe: null, abonnementStripe: true, statutAbonnement: 'active', facturation,
+      solde: 1, conso30: 0, aConsomme: false, derniereActivite: null, ticketsSansReponse: 0, profil: null,
+    });
+    const marge = (fac: 'mensuel' | 'annuel') => rentabiliteForfaits(mrrPlateforme([e('p', fac)], t).parForfait, 3).find((l) => l.forfait === 'pro')!;
+    const annuel = marge('annuel');
+    expect(annuel.mrr).toBe(28.58);
+    expect(Math.round(annuel.margePct * 10) / 10, 'la marge d’un annuel lit le prix mensuel non remisé').toBe(55.2);
+    // La ligne se recoupe · MRR − coût IA − frais = marge × MRR.
+    expect(annuel.mrr - annuel.coutIaPireCas - annuel.fraisPaiement).toBeCloseTo((annuel.margePct / 100) * annuel.mrr, 6);
+    // Sans abonné · la marge reste lisible, au prix catalogue mensuel HT.
+    const vide = rentabiliteForfaits(mrrPlateforme([], t).parForfait, 3).find((l) => l.forfait === 'pro')!;
+    expect(Math.round(vide.margePct * 10) / 10).toBe(Math.round(marge('mensuel').margePct * 10) / 10);
+  });
 });

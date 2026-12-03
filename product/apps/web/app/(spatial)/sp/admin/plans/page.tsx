@@ -1,6 +1,6 @@
-import { FORFAITS_ACTUELS_ORDRE, VALEUR_ABSENTE, adminEuros, adminNombre, adminPluriel, adminPourcent, espacesParForfait, inscriptions, libellePrixForfait } from '@tiktrends/core';
+import { FORFAITS_ACTUELS_ORDRE, VALEUR_ABSENTE, adminEuros, adminNombre, adminPluriel, adminPourcent, espacesParForfait, estForfaitV2, inscriptions, libellePrixForfait, prixEcheanceTtc } from '@tiktrends/core';
 import { signupOpen } from '../../../../../lib/auth';
-import { planPurchasable } from '../../../../../lib/stripe';
+import { planPurchasable, priceIdForV2 } from '../../../../../lib/stripe';
 import { CREDIT_PACKS } from '../../../../../lib/credit-packs';
 import { TRIAL_DEFAULT_CREDITS, TRIAL_DEFAULT_DAYS } from '../../../../../lib/trial';
 import { eq } from 'drizzle-orm';
@@ -46,11 +46,16 @@ export default async function ForfaitsSpatial({ searchParams }: { searchParams?:
       bandeau={bandeau(espaces, tarifs, await navAdmin())}
       reglage="/console"
       forfaits={tarifs.ordre.map((f) => {
-        const vendable = f === 'starter' ? signupOpen() : planPurchasable(f as Plan);
+        // Une formule V2 se vend par SES prix Stripe (mensuel, annuel · `priceIdForV2`) · `planPurchasable` ne connaît
+        // que l'offre actuelle et la disait « non vendable » même configurée.
+        const v2 = estForfaitV2(f);
+        const vendable = f === 'starter' ? signupOpen() : v2 ? !!priceIdForV2(f, 'mensuel') || !!priceIdForV2(f, 'annuel') : planPurchasable(f as Plan);
         return {
           cle: f, libelle: tarifs.libelles[f] ?? f,
           prix: libellePrixForfait(f, tarifs.prix[f] ?? 0),
-          credits: adminNombre(tarifs.credits[f] ?? 0), abonnes: adminNombre(parForfait[f] ?? 0), annuel: VALEUR_ABSENTE, vendable,
+          credits: adminNombre(tarifs.credits[f] ?? 0), abonnes: adminNombre(parForfait[f] ?? 0),
+          // L'échéance annuelle V2 (remisée, TTC) · l'offre actuelle n'a pas d'annuel.
+          annuel: v2 ? `${libellePrixForfait(f, prixEcheanceTtc(f, 'annuel'))} / an` : VALEUR_ABSENTE, vendable,
           raisonVente: f === 'starter' ? (vendable ? 'Inscription libre ouverte' : 'Inscription sur invitation seulement') : (vendable ? 'Prix Stripe configuré sur le serveur' : 'Aucun prix Stripe configuré sur le serveur'),
         };
       })}

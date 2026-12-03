@@ -16,6 +16,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
  * Semis · Core mensuel 99 € HT, Agence mensuel 129 € TTC, Pro ANNUEL
  * (49 € TTC − 30 %), Essentiel en retard de paiement (29 € TTC), un Starter.
  * MRR HT attendu · 99 + 107,50 + 28,58 + 24,17 = 259,25 €, 4 payants.
+ *
+ * Relecture · la marge d'un Pro annuel se lit sur son revenu remisé (≈ 55,2 %,
+ * pas 67,8 %) ; « Forfaits & offres » dit une formule V2 vendable dès qu'UN de
+ * ses prix Stripe est posé, avec son échéance annuelle TTC ; la console dit la
+ * base de chaque prix.
  */
 
 const etat = vi.hoisted(() => ({ session: null as unknown }));
@@ -45,7 +50,9 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
 import { avecSpatial } from './spatial/fournisseur';
 
 const FONDATEUR = 'kguilbaux@agence-glx.fr';
-const env = { cap: process.env.AI_SPEND_CAP_USD };
+// Un seul prix Stripe V2 posé · Pro ANNUEL (le mensuel absent) · Pro doit être vendable, Essentiel non.
+const VARS_PRIX_V2 = ['ESSENTIEL', 'PRO', 'AGENCE'].flatMap((f) => [`STRIPE_PRICE_${f}_MENSUEL`, `STRIPE_PRICE_${f}_ANNUEL`]);
+const env: Record<string, string | undefined> = Object.fromEntries(['AI_SPEND_CAP_USD', ...VARS_PRIX_V2].map((k) => [k, process.env[k]]));
 
 const texte = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '\'').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 /** Les montants en euros d'un fragment (« 1 234,50 € » → 1234.5). */
@@ -63,6 +70,8 @@ const rendre = async (chemin: string, props: Record<string, unknown> = {}) => {
 
 beforeAll(async () => {
   process.env.AI_SPEND_CAP_USD = '10';
+  for (const k of VARS_PRIX_V2) delete process.env[k];
+  process.env.STRIPE_PRICE_PRO_ANNUEL = 'price_test_pro_annuel';
   etat.session = { user: { id: ids.core, email: FONDATEUR, name: 'K' }, workspaceId: ids.core, workspaceName: 'Core abonné', plan: 'core', role: 'owner', equipe: null };
   const { db, schema } = await import('@tiktrends/db');
   await db!.insert(schema.workspaces).values([
@@ -73,7 +82,7 @@ beforeAll(async () => {
     { id: ids.starter, name: 'Starter gratuit', plan: 'starter' },
   ]);
 });
-afterAll(() => { if (env.cap === undefined) delete process.env.AI_SPEND_CAP_USD; else process.env.AI_SPEND_CAP_USD = env.cap; });
+afterAll(() => { for (const [k, v] of Object.entries(env)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
 
 describe('Tour de contrôle · l’offre V2 compte, en HT', () => {
   it('vue d’ensemble · MRR 259,25 € HT, 4 abonnés payants · chaque formule V2 a sa ligne', async () => {
@@ -84,6 +93,8 @@ describe('Tour de contrôle · l’offre V2 compte, en HT', () => {
     const r = section(html, 'Rentabilité par forfait');
     expect(texte(r)).toMatch(/Agence 129 € TTC 1 107,50 €/);
     expect(texte(r)).toMatch(/Pro 49 € TTC 1 28,58 €/);
+    // Pro annuel · 28,58 € HT − 11,67 € de coût IA − 1,13 € de frais · ≈ 55,2 % (67,8 % sur le prix mensuel non remisé).
+    expect(texte(r), 'la marge du Pro annuel lit le prix mensuel non remisé').toMatch(/Pro 49 € TTC 1 28,58 € 55,2 %/);
     expect(texte(r)).toMatch(/Core 99 € HT 1 99 €/);
   });
 
@@ -119,6 +130,12 @@ describe('Tour de contrôle · l’offre V2 compte, en HT', () => {
     expect(s).toMatch(/Pro 49 € TTC/);
     expect(s).toMatch(/Agence 129 € TTC/);
     expect(s).toMatch(/Core 99 € HT/);
+    // L'échéance annuelle V2 · 49 € × 12 × 0,7 = 411,60 € TTC.
+    expect(s, 'l’échéance annuelle d’une formule V2 n’est pas affichée').toMatch(/Pro 49 € TTC [\d  ]+ \d+ 411,60 € TTC \/ an/);
+    // Vendable · Pro a son prix Stripe ANNUEL posé · Essentiel n'en a aucun.
+    const vendable = (libelle: string) => new RegExp(`aria-checked="(true|false)" aria-label="Vendable en ligne : ${libelle}"`).exec(html)?.[1];
+    expect(vendable('Pro'), 'une formule V2 dont un prix Stripe est posé est dite non vendable').toBe('true');
+    expect(vendable('Essentiel')).toBe('false');
   });
 
   it('Console · la répartition par formule somme au MRR de sa tuile', async () => {
@@ -131,5 +148,9 @@ describe('Tour de contrôle · l’offre V2 compte, en HT', () => {
     const lignes = [...texte(section(html, 'Répartition par abonnement')).matchAll(/ \d+ · (\d{1,3}(?:[  ]\d{3})*(?:,\d+)?) €/g)].map((m) => Number(m[1]!.replace(/[  ]/g, '').replace(',', '.')));
     expect(lignes.length, 'répartition non balisée').toBeGreaterThan(0);
     expect(somme(lignes), 'la répartition de la console ne somme pas à sa tuile MRR').toBe(mrr);
+    const rep = texte(section(html, 'Répartition par abonnement'));
+    expect(rep, 'un prix de la console sans sa base (HT, TTC)').toMatch(/Core 99 € HT \/ mois/);
+    expect(rep).toMatch(/Pro 49 € TTC \/ mois/);
+    expect(rep).toMatch(/Starter Gratuit /);
   });
 });

@@ -124,7 +124,7 @@ describe('segments des comptes · CALCULÉS sur les faits, mêmes règles que le
   });
   it('les cellules exportées sont les textes de la table, colonne par colonne', () => {
     const [l] = tableComptesTour([E.essai], TARIFS, MAINTENANT, {}).filtrees;
-    expect(COLONNES_COMPTES_TOUR).toEqual(['Compte', 'Forfait', 'MRR', 'Crédits utilisés', 'Santé', 'Profil', 'Inscrit le']);
+    expect(COLONNES_COMPTES_TOUR).toEqual(['Compte', 'Forfait', 'MRR HT', 'Crédits utilisés', 'Santé', 'Profil', 'Inscrit le']);
     expect(cellulesCompteTour(l!)).toEqual(['Essai', 'Essai', VALEUR_ABSENTE, '5 %', 'Aucun signal', VALEUR_ABSENTE, '2 août']);
   });
 });

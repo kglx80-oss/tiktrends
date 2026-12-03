@@ -32,8 +32,10 @@ export interface RentabiliteForfait extends LigneForfait {
 /** La rentabilité par formule payante · `analyzePlanNet` (modèle économique du code). */
 export function rentabiliteForfaits(lignes: readonly LigneForfait[], markup?: number): RentabiliteForfait[] {
   return lignes.map((l) => {
-    // La marge se lit sur le prix HT · un prix V2 est TTC, sa TVA n'est pas un revenu.
-    const ht = l.prixHt ?? l.prix;
+    // La marge se lit sur le revenu HT RÉEL d'un abonné · le MRR de la formule ÷ ses abonnés (un annuel V2 est
+    // remisé, un prix V2 est TTC et sa TVA n'est pas un revenu). Sans abonné · le prix catalogue mensuel HT.
+    // Lire `prixHt` seul donnait à un Pro annuel 67,8 % de marge sur 40,83 € qu'il ne paie pas (28,58 € HT par mois).
+    const ht = l.abonnes > 0 ? l.mrr / l.abonnes : (l.prixHt ?? l.prix);
     const n = analyzePlanNet(l.libelle, ht, l.credits, markup);
     return { ...l, coutIaPireCas: n.apiCostEur, fraisPaiement: n.paymentFeeEur, margePct: ht > 0 ? (n.grossEur / ht) * 100 : 0 };
   });

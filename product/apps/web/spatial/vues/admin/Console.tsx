@@ -61,7 +61,7 @@ export function Console(p: PropsConsole) {
             <div className="sech"><h2>Répartition par abonnement</h2></div>
             <div className="atable">
               {p.plateforme.repartition.map((r) => (
-                <div className="atr" key={r.libelle} style={{ gridTemplateColumns: '1fr 1.4fr .9fr' }}><span><b>{r.libelle}</b><small className="faint" style={{ display: 'block' }}>{r.prix} / mois</small></span><span><Barre part={r.part} /></span><span>{r.n} · {r.mrr}</span></div>
+                <div className="atr" key={r.libelle} style={{ gridTemplateColumns: '1fr 1.4fr .9fr' }}><span><b>{r.libelle}</b><small className="faint" style={{ display: 'block' }}>{r.prix}</small></span><span><Barre part={r.part} /></span><span>{r.n} · {r.mrr}</span></div>
               ))}
             </div>
           </section>
