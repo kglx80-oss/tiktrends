@@ -72,16 +72,21 @@ export function VueNotifications({ items, nonLues, filtre, maintenant, onFiltre,
   const el = (n: NotifItem) => <Element key={n.id} n={n} maintenant={maintenant} onOuvrir={onOuvrir} onMarquer={onMarquer} />;
   return (
     <>
-      <header className="nhd">
+      {/* `flexWrap` · « Mes mentions » (hors maquette) s'ajoute à « Tout lire » · titre, pastille
+          et deux boutons ne tiennent plus sur une rangée (394 px utiles au bureau, 300 à 360 px) ·
+          « Tout lire » sortait du panneau. Les boutons passent à la ligne, entiers. */}
+      <header className="nhd" style={{ flexWrap: 'wrap' }}>
         <h2 id="notiftt">Notifications</h2>
         {pill && <span className="pill" style={PILL}>{pill}</span>}
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+        <span style={{ marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {/* Hors maquette · « Mes mentions » réunit les mentions (commentaires, notes) · la coquille se referme au changement de page. */}
           <Lien className="btn sm" href={CHEMIN_MES_MENTIONS} data-mes-mentions=""><Ic n="chat" />Mes mentions</Lien>
           <button className="btn sm" type="button" id="nall" disabled={!nonLues} onClick={onToutLire}><Ic n="check" />Tout lire</button>
         </span>
       </header>
-      <div className="seg nseg" role="group" aria-label="Filtrer les notifications">
+      {/* `flexShrink: 0` · la rangée défile de côté (`overflow-x`), sa hauteur minimale tombe donc à 0 ·
+          dans la colonne bornée du panneau, une longue liste la rognait (30 px sur 50 au téléphone). */}
+      <div className="seg nseg" role="group" aria-label="Filtrer les notifications" style={{ flexShrink: 0 }}>
         {FILTRES_NOTIF.map((f) => (
           <button key={f.cle} type="button" data-nf={f.cle} aria-pressed={filtre === f.cle} onClick={() => onFiltre(f.cle)}>
             <span>{f.libelle}</span>{compte[f.cle] > 0 && <i className="nct">{compte[f.cle]}</i>}
