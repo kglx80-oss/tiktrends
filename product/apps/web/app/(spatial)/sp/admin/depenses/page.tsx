@@ -39,6 +39,10 @@ export default async function CoutsSpatial({ searchParams }: { searchParams?: Pr
   const marge = margeBrutePonderee(rentabiliteForfaits(m.parForfait));
   const part = depense.capUsd > 0 ? (depense.spentUsd / depense.capUsd) * 100 : 100;
   const appels = parFournisseur.fournisseurs.reduce((s, f) => s + f.appels, 0);
+  // Le total des postes · la somme LUE (montant retenu, même fenêtre que le plafond), jamais `depense.spentUsd` :
+  // si la lecture du compteur échoue, `spendStatus` se replie sur le plafond, et le reste devenait un poste fictif
+  // « Autres postes » allant jusqu'à 10 $ pour 0 appel.
+  const totalLu = parFournisseur.fournisseurs.reduce((s, f) => s + f.usd, 0);
 
   return (
     <Couts
@@ -68,7 +72,7 @@ export default async function CoutsSpatial({ searchParams }: { searchParams?: Pr
         erreur: historique.erreur, resume: historique.ecran?.resume ?? '', lignes: historique.ecran?.lignes ?? [],
         recente: typeof q.reconciliee === 'string' ? q.reconciliee : null, deja: q.deja === '1',
       }}
-      parPoste={postesDepense(parAction, { usd: depense.spentUsd, appels }).map((a) => ({ poste: a.poste, montant: adminDollars(a.usd), appels: adminPluriel(a.appels, 'appel'), part: a.part }))}
+      parPoste={postesDepense(parAction, { usd: totalLu, appels }).map((a) => ({ poste: a.poste, montant: adminDollars(a.usd), appels: adminPluriel(a.appels, 'appel'), part: a.part }))}
       appels={recentes.map((r) => ({
         id: r.id, quand: adminDateHeure(r.createdAt as Date), fournisseur: r.provider, modele: r.model ?? VALEUR_ABSENTE, poste: r.action,
         jetons: r.inputTokens !== null ? `${r.inputTokens} → ${r.outputTokens ?? 0}` : VALEUR_ABSENTE, cout: adminDollars(Number(r.retenu)),
