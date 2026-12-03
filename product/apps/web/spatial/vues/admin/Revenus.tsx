@@ -121,7 +121,7 @@ export function Revenus(p: PropsRevenus) {
         </section>
       </div>
       <section className="tile sec">
-        <div className="sech"><h2>Rentabilité par abonnement</h2><span className="faint" style={{ fontSize: '12.5px' }}>Marge = prix − coût IA si toute l’allocation est consommée − frais de paiement</span><BoutonExportTour entree={{ ecran: 'rentabilite' }} etat={p.exportRentabilite} unite={{ un: 'forfait', plusieurs: 'forfaits' }} /></div>
+        <div className="sech"><h2>Rentabilité par abonnement</h2><span className="faint" style={{ fontSize: '12.5px' }}>Marge = prix − coût IA au markup cible si toute l’allocation est consommée − frais de paiement</span><BoutonExportTour entree={{ ecran: 'rentabilite' }} etat={p.exportRentabilite} unite={{ un: 'forfait', plusieurs: 'forfaits' }} /></div>
         <div className="atable" data-table="rentabilite" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.rentabiliteRevenus)}>
           <div className="atr ath" style={{ gridTemplateColumns: COLONNES_RENTABILITE }}><span>Forfait</span><span>Abonnés</span><span>MRR</span><span>Coût IA / abonné</span><span>Frais paiement</span><span>Marge</span><span>Churn</span><span>LTV</span></div>
           {p.rentabilite.map((r) => (
