@@ -3,8 +3,8 @@ import { desc, eq } from 'drizzle-orm';
 import { db, schema, montantRetenuSql } from '@tiktrends/db';
 import {
   VALEUR_ABSENTE, ecranReconciliation, type EcranReconciliation, type EcranReconciliees,
-  adminDateHeure, adminDollars, adminEuros, adminNombre, adminPluriel, adminPourcent, coutsParFournisseur, margeBrutePonderee, margesOperations,
-  mrrPlateforme, rentabiliteForfaits, postesDepense, BASE_MARGE_BRUTE, MARGE_CIBLE_PCT, VALEUR_CREDIT_EUR,
+  adminDateHeure, adminDollars, adminEuros, adminNombre, adminPluriel, adminPourcent, coutsParFournisseur, margeBruteTuile, margesOperations,
+  mrrPlateforme, rentabiliteForfaits, postesDepense, MARGE_CIBLE_PCT, VALEUR_CREDIT_EUR,
 } from '@tiktrends/core';
 import { spendStatus, spendByAction, depensesAReconcilier, depensesReconciliees } from '../../../../../lib/spend-guard';
 import { Couts } from '../../../../../spatial/vues/admin/Couts';
@@ -36,7 +36,8 @@ export default async function CoutsSpatial({ searchParams }: { searchParams?: Pr
   ]);
   const espaces = await chargerEspaces(maintenant, []);
   const m = mrrPlateforme(espaces, tarifs);
-  const marge = margeBrutePonderee(rentabiliteForfaits(m.parForfait));
+  // La même tuile que la vue d'ensemble · pire cas frais compris, markup cible en second.
+  const marge = margeBruteTuile(rentabiliteForfaits(m.parForfait));
   const part = depense.capUsd > 0 ? (depense.spentUsd / depense.capUsd) * 100 : 100;
   const appels = parFournisseur.fournisseurs.reduce((s, f) => s + f.appels, 0);
   // Le total des postes · la somme LUE (montant retenu, même fenêtre que le plafond), jamais `depense.spentUsd` :
@@ -51,7 +52,7 @@ export default async function CoutsSpatial({ searchParams }: { searchParams?: Pr
         { lbl: 'Coûts IA · 30 j', v: adminDollars(depense.spentUsd), d: adminPluriel(appels, 'appel') },
         { lbl: 'Part du plafond', v: adminPourcent(part), d: `plafond ${adminDollars(depense.capUsd)}`, c: part >= 80 ? 'w' : 'up' },
         { lbl: 'Coût par abonné', v: m.payants ? adminDollars(depense.spentUsd / m.payants) : adminDollars(null), d: 'dépense ÷ comptes payants' },
-        { lbl: 'Marge brute', v: adminPourcent(marge), d: BASE_MARGE_BRUTE },
+        { lbl: 'Marge brute', v: marge.texte, d: marge.base, s: marge.second },
       ]}
       fournisseurs={coutsParFournisseur(parFournisseur.fournisseurs).map((f) => ({ cle: f.fournisseur, montant: adminDollars(f.usd), appels: adminPluriel(f.appels, 'appel'), largeur: f.largeur, part: adminPourcent(f.part) }))}
       budget={{

@@ -3,7 +3,7 @@ import {
   adminDuree, adminEuros, adminIlYa, adminPourcent, adminVariation, alertesPlateforme, attendReponse, barresUsage, bibliothequePrompts, caseDroit,
   comptesARisque, coutsParFournisseur, estEnEssai, estPayant, etatAttente, fluxDirect, indicateursSav, inscriptions, ligneRisqueAffichee, ltvMoyenne,
   margeBrutePonderee, margesOperations, mrrPlateforme, niveauRisque, noteRepartitionMrr, parcoursInscription, partsMrr, rapprochementStripe,
-  rentabiliteForfaits, resiliationsParMois, roleVoitRubrique, rubriquesApresBascule, signauxRisque, tauxChurn30, traceMrr, MARGE_CIBLE_PCT, VALEUR_ABSENTE,
+  rentabiliteForfaits, margeBruteTuile, BASE_MARGE_BRUTE, resiliationsParMois, roleVoitRubrique, rubriquesApresBascule, signauxRisque, tauxChurn30, traceMrr, MARGE_CIBLE_PCT, VALEUR_ABSENTE,
   libellePrixForfait, revenuMensuelHt, ORDRE_FORFAITS_PLATEFORME,
   type EspacePlateforme, type TarifsPlateforme, type TicketPlateforme,
 } from '../src';
@@ -145,6 +145,17 @@ describe('Tour de contrôle · rentabilité et coûts', () => {
   it('marge pondérée par le MRR · `null` sans revenu', () => {
     const r = rentabiliteForfaits([{ forfait: 'core', libelle: 'Core', prix: 99, credits: 2000, abonnes: 0, mrr: 0 }]);
     expect(margeBrutePonderee(r)).toBeNull();
+  });
+
+  it('tuile « Marge brute » · le pire cas frais compris en valeur, le markup cible en second (décision du 03/12)', () => {
+    const r = rentabiliteForfaits([{ forfait: 'core', libelle: 'Core', prix: 99, credits: 20000, abonnes: 1, mrr: 99 }], 3);
+    // Pire cas · 20 000 crédits ÷ 200 (vidéo IA) × 0,35 € = 35 € · (99 − 35 − 3,171) ÷ 99 = 61,44 %.
+    expect(r[0]!.coutIaPlancher).toBeCloseTo(35, 6);
+    expect(r[0]!.margePlancherPct).toBeCloseTo(((99 - 35 - 3.171) / 99) * 100, 6);
+    const tuile = margeBruteTuile(r);
+    expect([tuile.texte, tuile.second]).toEqual(['61,4 %', 'au markup cible : 63,1 %']);
+    expect(tuile.base).toBe(BASE_MARGE_BRUTE);
+    expect(margeBruteTuile([]).texte).toBe(VALEUR_ABSENTE);
   });
 
   it('coûts par fournisseur · triés, part du total, largeur relative au plus gros', () => {

@@ -10,10 +10,11 @@
  * Aucun taux de change n'est supposé · une part « dollars ÷ euros » ne
  * s'affiche pas.
  */
-import { analyzePlanNet, COST_MODEL, CREDIT_EUR } from '../../economics';
+import { analyzePlanNet, analyzePlanRisk, COST_MODEL, CREDIT_EUR } from '../../economics';
 import { CREDIT_COSTS } from '../../credits';
 import type { LigneForfait } from './plateforme';
 import { MARGE_CIBLE } from '../../offre/marges';
+import { adminPourcent } from './format';
 
 /**
  * Marge brute jugée saine · la cible unique de la plateforme (`MARGE_CIBLE`,
@@ -22,29 +23,37 @@ import { MARGE_CIBLE } from '../../offre/marges';
 export const MARGE_CIBLE_PCT = Math.round(MARGE_CIBLE * 100);
 
 /**
- * Ce que dit la marge brute de `rentabiliteForfaits` · toute l'allocation
- * consommée, chaque crédit coûtant sa valeur divisée par le markup cible
- * (`crédits × CREDIT_EUR ÷ creditMarkup()`, `analyzePlanNet`). Ce calcul ne
- * lit PAS le barème (`CREDIT_COSTS` / `COST_MODEL`) et n'est pas une moyenne ·
- * c'est le coût que le markup cible SUPPOSE. Le libellé ne porte pas la valeur
- * du markup · elle vient de `CREDIT_MARKUP` (variable serveur).
+ * La base de la tuile « Marge brute » (vue d'ensemble, Coûts IA) · le PIRE CAS,
+ * frais compris (décision du 03/12 · « au plus réel, et au plus prudent pour
+ * décider des prix »). Toute l'allocation du mois est consommée sur l'action
+ * la moins margée du barème (`analyzePlanRisk` · coût fournisseur estimé
+ * `COST_MODEL` ÷ crédits débités `CREDIT_COSTS`), puis les frais de paiement
+ * sont déduits. Le revenu est le revenu HT RÉEL d'un abonné (MRR de la
+ * formule ÷ ses abonnés · annuel remisé, TVA retirée), comme le reste de la
+ * rentabilité. Pondérée par le MRR de chaque formule.
  *
- * Ce n'est pas non plus le pire cas · le pire cas met toute l'allocation sur
- * l'action la moins margée (`analyzePlanRisk`) et donne une marge plus basse
- * (Core · 61,4 % contre 63,1 %, frais compris). L'écran disait « Pire cas » ·
- * il promettait un plancher qu'il ne calculait pas.
+ * C'est un plancher · aucun abonné ne peut faire tomber la marge plus bas avec
+ * le barème actuel. Avant le 03/12, la tuile affichait la marge au markup cible
+ * (`crédits × CREDIT_EUR ÷ creditMarkup()`, `analyzePlanNet`) · plus haute
+ * (Core · 63,1 % contre 61,4 %), elle suppose que chaque crédit coûte sa valeur
+ * divisée par le markup, ce que le barème ne garantit pas. Elle reste dite en
+ * second (`margeBruteTuile`).
  */
-export const BASE_MARGE_BRUTE = 'Allocation pleine · coût au markup cible';
+export const BASE_MARGE_BRUTE = 'Pire cas · toute l’allocation sur l’action la moins margée, frais compris';
 
 export interface RentabiliteForfait extends LigneForfait {
-  /** Coût IA par abonné si toute l'allocation est consommée, au markup cible (€) · nom historique, ce n'est PAS un pire cas (`BASE_MARGE_BRUTE`). */
+  /** Coût IA par abonné si toute l'allocation est consommée, au markup cible (€) · nom historique, ce n'est PAS un pire cas. */
   coutIaPireCas: number;
   fraisPaiement: number;
   /** Marge brute en pourcents · revenu HT par abonné − coût IA (allocation pleine, markup cible) − frais de paiement. */
   margePct: number;
+  /** Coût IA par abonné au PIRE CAS · toute l'allocation sur l'action la moins margée (`analyzePlanRisk`), en euros. */
+  coutIaPlancher: number;
+  /** Marge brute au pire cas, frais compris, en pourcents · revenu HT par abonné − `coutIaPlancher` − frais de paiement (`BASE_MARGE_BRUTE`). */
+  margePlancherPct: number;
 }
 
-/** La rentabilité par formule payante · `analyzePlanNet` (modèle économique du code). */
+/** La rentabilité par formule payante · `analyzePlanNet` (markup cible) et `analyzePlanRisk` (pire cas), modèle économique du code. */
 export function rentabiliteForfaits(lignes: readonly LigneForfait[], markup?: number): RentabiliteForfait[] {
   return lignes.map((l) => {
     // La marge se lit sur le revenu HT RÉEL d'un abonné · le MRR de la formule ÷ ses abonnés (un annuel V2 est
@@ -52,15 +61,33 @@ export function rentabiliteForfaits(lignes: readonly LigneForfait[], markup?: nu
     // Lire `prixHt` seul donnait à un Pro annuel 67,8 % de marge sur 40,83 € qu'il ne paie pas (28,58 € HT par mois).
     const ht = l.abonnes > 0 ? l.mrr / l.abonnes : (l.prixHt ?? l.prix);
     const n = analyzePlanNet(l.libelle, ht, l.credits, markup);
-    return { ...l, coutIaPireCas: n.apiCostEur, fraisPaiement: n.paymentFeeEur, margePct: ht > 0 ? (n.grossEur / ht) * 100 : 0 };
+    const pire = analyzePlanRisk(l.libelle, ht, l.credits).worstRealCostEur;
+    return {
+      ...l, coutIaPireCas: n.apiCostEur, fraisPaiement: n.paymentFeeEur, margePct: ht > 0 ? (n.grossEur / ht) * 100 : 0,
+      coutIaPlancher: pire, margePlancherPct: ht > 0 ? ((ht - pire - n.paymentFeeEur) / ht) * 100 : 0,
+    };
   });
 }
 
-/** Marge brute de la plateforme, pondérée par le MRR de chaque formule · `null` sans revenu. */
-export function margeBrutePonderee(r: readonly RentabiliteForfait[]): number | null {
+/**
+ * Marge brute de la plateforme, pondérée par le MRR de chaque formule · `null`
+ * sans revenu. `base` · `markup` (au markup cible, `margePct`) ou `plancher`
+ * (pire cas frais compris, `margePlancherPct`).
+ */
+export function margeBrutePonderee(r: readonly RentabiliteForfait[], base: 'markup' | 'plancher' = 'markup'): number | null {
   const mrr = r.reduce((s, x) => s + x.mrr, 0);
   if (mrr <= 0) return null;
-  return r.reduce((s, x) => s + x.margePct * x.mrr, 0) / mrr;
+  return r.reduce((s, x) => s + (base === 'plancher' ? x.margePlancherPct : x.margePct) * x.mrr, 0) / mrr;
+}
+
+/**
+ * La tuile « Marge brute » · la valeur principale est le pire cas frais compris
+ * (`BASE_MARGE_BRUTE`), la marge au markup cible est dite en second. La vue
+ * d'ensemble et Coûts IA lisent CETTE fonction · une seule définition.
+ */
+export function margeBruteTuile(r: readonly RentabiliteForfait[]): { valeur: number | null; texte: string; base: string; second: string } {
+  const valeur = margeBrutePonderee(r, 'plancher');
+  return { valeur, texte: adminPourcent(valeur), base: BASE_MARGE_BRUTE, second: `au markup cible : ${adminPourcent(margeBrutePonderee(r, 'markup'))}` };
 }
 
 export interface CoutFournisseur { fournisseur: string; usd: number; appels: number; part: number; largeur: number }
