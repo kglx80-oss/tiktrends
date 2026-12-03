@@ -55,7 +55,7 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
 
 import { avecSpatial } from './spatial/fournisseur';
 
-const env = { cap: process.env.AI_SPEND_CAP_USD, markup: process.env.CREDIT_MARKUP };
+const env = { cap: process.env.AI_SPEND_CAP_USD, markup: process.env.CREDIT_MARKUP, v2: process.env.TARIFS_V2 };
 const texte = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '\'').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const rendre = async (chemin: string) => {
   const Page = (await import(`../app/(spatial)/sp/${chemin}/page`)).default as () => Promise<React.ReactElement>;
@@ -77,10 +77,13 @@ const eur2 = (n: number) => `${n.toLocaleString('fr-FR', { minimumFractionDigits
 const pct = (n: number) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 const MRR_TOTAL = Object.values(LIGNES).reduce((s, l) => s + (l.mrr ?? l.ht), 0);
 const PONDEREE = Object.values(LIGNES).reduce((s, l) => s + marge(l) * (l.mrr ?? l.ht), 0) / MRR_TOTAL;
+// Le pire cas de la tuile (#1175) · toute l'allocation sur la vidéo IA, 0,35 $ × 0,92 pour 200 crédits (barème actuel, TARIFS_V2 absent).
+const PLANCHER = Object.values(LIGNES).reduce((s, l) => s + ((l.ht - l.credits * (0.35 * 0.92 / 200) - l.frais) / l.ht) * 100 * (l.mrr ?? l.ht), 0) / MRR_TOTAL;
 
 beforeAll(async () => {
   process.env.AI_SPEND_CAP_USD = '10';
   delete process.env.CREDIT_MARKUP;
+  delete process.env.TARIFS_V2;
   etat.session = { user: { id: ids.core, email: 'kguilbaux@agence-glx.fr', name: 'K' }, workspaceId: ids.core, workspaceName: 'Core abonné', plan: 'core', role: 'owner', equipe: null };
   const { db, schema } = await import('@tiktrends/db');
   await db!.insert(schema.workspaces).values([
@@ -92,7 +95,7 @@ beforeAll(async () => {
   ]);
 });
 afterAll(() => {
-  for (const [k, v] of [['AI_SPEND_CAP_USD', env.cap], ['CREDIT_MARKUP', env.markup]] as const) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  for (const [k, v] of [['AI_SPEND_CAP_USD', env.cap], ['CREDIT_MARKUP', env.markup], ['TARIFS_V2', env.v2]] as const) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
 });
 
 describe('Tour de contrôle · les frais de paiement sur le montant prélevé', () => {
@@ -116,8 +119,10 @@ describe('Tour de contrôle · les frais de paiement sur le montant prélevé', 
     }
   });
 
-  it('vue d’ensemble · la tuile « Marge brute » en hérite', async () => {
+  it('vue d’ensemble · la tuile « Marge brute » en hérite · pire cas et markup cible', async () => {
     const t = texte(await rendre('admin'));
-    expect(/Marge brute (\d+,\d %)/.exec(t)?.[1], 'la tuile « Marge brute » ne prend pas les frais sur le montant prélevé').toBe(pct(PONDEREE));
+    const m = /Marge brute (\d+,\d %) .+? au markup cible : (\d+,\d %)/.exec(t);
+    expect(m?.[1], 'le pire cas de la tuile ne prend pas les frais sur le montant prélevé').toBe(pct(PLANCHER));
+    expect(m?.[2], 'la marge au markup cible de la tuile ne prend pas les frais sur le montant prélevé').toBe(pct(PONDEREE));
   });
 });

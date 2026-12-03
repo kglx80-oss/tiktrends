@@ -1,7 +1,7 @@
 import {
   adminDollars, adminEuros, adminMois, adminNombre, adminPluriel, adminPourcent, alertesPlateforme, comptesARisque,
-  BASE_MARGE_BRUTE, enDefautDePaiement, estPayant, fluxDirect, indicateursSav, initialesEspace, libellePrixForfait, margeBrutePonderee, mrrARisque, mrrEspace, mrrPlateforme,
-  rentabiliteForfaits, resiliationsParMois, tauxChurn30, PASTILLE_TYPE_TICKET, type EvenementPlateforme,
+  enDefautDePaiement, estPayant, fluxDirect, indicateursSav, initialesEspace, libellePrixForfait, margeBruteTuile, mrrARisque, mrrEspace, mrrPlateforme,
+  rentabiliteForfaits, resiliationsParMois, tarifsV2Actifs, tauxChurn30, PASTILLE_TYPE_TICKET, type EvenementPlateforme,
 } from '@tiktrends/core';
 import { spendStatus, depensesAReconcilier } from '../../../../lib/spend-guard';
 import { TourDeControle } from '../../../../spatial/vues/admin/TourDeControle';
@@ -22,8 +22,10 @@ export default async function TourDeControleSpatial() {
   const m = mrrPlateforme(espaces, tarifs);
   const r30 = resiliationsSur30j(resiliations, maintenant);
   const churn = tauxChurn30(r30, m.payants);
-  const rentab = rentabiliteForfaits(m.parForfait);
-  const marge = margeBrutePonderee(rentab);
+  // `TARIFS_V2` décide du barème d'une formule V2 · le pire cas de la tuile le lit (`regimeTarifaire`).
+  const rentab = rentabiliteForfaits(m.parForfait, undefined, { tarifsV2: tarifsV2Actifs(process.env) });
+  // Pire cas frais compris en valeur principale, markup cible en second (décision du 03/12).
+  const marge = margeBruteTuile(rentab);
   const sav = indicateursSav(tickets, maintenant);
   const risque = comptesARisque(espaces, tarifs, maintenant);
   const depensePct = depense.capUsd > 0 ? (depense.spentUsd / depense.capUsd) * 100 : 100;
@@ -54,7 +56,7 @@ export default async function TourDeControleSpatial() {
         { lbl: 'MRR', v: adminEuros(m.mrr), d: `HT · ARR ${adminEuros(m.arr)}` },
         { lbl: 'Abonnés payants', v: adminNombre(m.payants), d: `sur ${adminPluriel(espaces.length, 'espace')}` },
         { lbl: 'Churn · 30 j', v: adminPourcent(churn), d: adminPluriel(r30, 'résiliation'), c: r30 > 0 ? 'dn' : '' },
-        { lbl: 'Marge brute', v: adminPourcent(marge), d: BASE_MARGE_BRUTE },
+        { lbl: 'Marge brute', v: marge.texte, d: marge.base, s: marge.second },
         { lbl: 'Coûts IA · 30 j', v: adminDollars(depense.spentUsd), d: `${adminPourcent(depensePct, 0)} du plafond`, c: depensePct >= 80 ? 'w' : '' },
         { lbl: 'Tickets ouverts', v: adminNombre(sav.ouverts), d: sav.sansReponse ? `${adminNombre(sav.sansReponse)} sans réponse` : 'Tous ont une réponse', c: sav.sansReponse ? 'dn' : 'up' },
       ]}
