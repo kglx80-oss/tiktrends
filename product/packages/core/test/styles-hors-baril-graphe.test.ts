@@ -17,7 +17,12 @@ const SRC = resolve(__dirname, '..', 'src');
 const DOSSIER_STYLES = join(SRC, 'studios', 'styles');
 /** Modules de `studios/styles/` qui ne portent aucun texte de style · seuls admis dans le baril. */
 const SANS_TEXTE = ['forme.ts'];
-const SECRETS = readdirSync(DOSSIER_STYLES).filter((n) => /\.tsx?$/.test(n) && !SANS_TEXTE.includes(n)).map((n) => join(DOSSIER_STYLES, n));
+/** Le texte des 14 directions artistiques · hors du baril lui aussi (seuls clés et libellés y restent, `ad-directions-publiques.ts`). */
+const FRAGMENTS_DIRECTIONS = join(SRC, 'ad-directions.ts');
+const SECRETS = [
+  ...readdirSync(DOSSIER_STYLES).filter((n) => /\.tsx?$/.test(n) && !SANS_TEXTE.includes(n)).map((n) => join(DOSSIER_STYLES, n)),
+  FRAGMENTS_DIRECTIONS,
+];
 
 function resoudre(depuis: string, spec: string): string | null {
   const base = resolve(dirname(depuis), spec);
@@ -57,7 +62,8 @@ describe('le baril du noyau n’atteint aucun module de texte de style', () => {
   it('aucun module atteint depuis src/index.ts n’importe un module secret de studios/styles/', () => {
     const atteints = graphe(join(SRC, 'index.ts'));
     expect(atteints.size, 'graphe d’import anormalement petit · le lecteur ne suit plus les imports').toBeGreaterThan(300);
-    expect(SECRETS.length, 'aucun module secret trouvé dans studios/styles/').toBeGreaterThan(0);
+    expect(SECRETS.length, 'aucun module secret trouvé dans studios/styles/').toBeGreaterThan(1);
+    expect(atteints.has(join(SRC, 'ad-directions-publiques.ts')), 'les clés et libellés des directions ne sont plus dans le baril').toBe(true);
     for (const p of SECRETS) {
       expect(atteints.has(p), `${relative(SRC, p)} est atteint depuis le baril (importé par ${atteints.get(p)}) · le texte des styles part dans le JS client`).toBe(false);
     }

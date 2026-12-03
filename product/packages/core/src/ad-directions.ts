@@ -35,24 +35,29 @@
  * huit restent donc, enrichies · les nouvelles s'ajoutent.
  *
  * Pur : ni base, ni réseau, ni modèle.
+ *
+ * ── HORS DU BARIL `@tiktrends/core` ──────────────────────────────────────────
+ *
+ * Ce module porte le TEXTE des 14 directions (scène, lumière, typographie,
+ * disposition, finition) · une consigne interne. Il était exporté par le
+ * baril, que Next transpile pour le navigateur, et `PAR_CLE` (évalué au
+ * chargement) le faisait partir dans le JS public, `/login` et `/legal`
+ * compris. Il n'est donc plus atteint depuis le baril : le serveur l'importe
+ * par chemin profond via `apps/web/lib/studios/directions.ts`
+ * (`server-only`). Ce que le baril garde · `ad-directions-publiques.ts` (clés,
+ * libellés, type, formateurs). Gardes : graphe d'import du baril
+ * (`test/styles-hors-baril-graphe.test.ts`), exports réels du baril et chemin
+ * profond (`apps/web/test/styles-hors-baril.test.ts`).
  */
 
-export interface AdDirection {
-  key: string;
-  label: string;
-  /** Ce que ça donne, en une ligne · pour choisir sans générer. */
-  hint: string;
-  /** Où le produit se trouve, et ce qui l'entoure. */
-  scene: string;
-  /** La lumière, nommée. */
-  lumiere: string;
-  /** Le registre typographique · absent, le modèle en invente un à chaque fois. */
-  typo: string;
-  /** Où la copie se pose par rapport au produit. */
-  disposition: string;
-  /** La finition · grain, contraste, étalonnage. */
-  finition: string;
-}
+import type { AdDirection } from './ad-directions-publiques';
+
+/**
+ * Les formateurs et le type vivent dans le module PUBLIC (sans texte) · ils
+ * ne font que mettre en forme l'objet reçu. Réexportés ici pour les appelants
+ * serveur qui ont déjà la direction complète.
+ */
+export { directionPrompt, directionScenePrompt, type AdDirection } from './ad-directions-publiques';
 
 /**
  * Le catalogue.
@@ -196,32 +201,4 @@ const PAR_CLE = new Map(AD_DIRECTIONS.map((d) => [d.key, d]));
 
 export function directionByKey(key?: string | null): AdDirection | null {
   return key ? PAR_CLE.get(key) ?? null : null;
-}
-
-/**
- * La direction, écrite pour le modèle.
- *
- * Les quatre fragments sont NOMMÉS dans la consigne. Fondus en un paragraphe,
- * ils se diluent · un modèle qui lit « Typography: … » traite la typographie
- * comme une instruction, pas comme une ambiance.
- */
-export function directionPrompt(d: AdDirection): string {
-  return [
-    `Scene: ${d.scene}`,
-    `Lighting: ${d.lumiere}`,
-    `Typography: ${d.typo}`,
-    `Layout: ${d.disposition}`,
-    `Finish: ${d.finition}`,
-  ].join('\n');
-}
-
-/**
- * La direction pour une SCÈNE seule · sans typographie ni disposition.
- *
- * En mode composé, c'est nous qui posons le texte : demander au modèle un
- * registre typographique lui ferait écrire des mots qu'on recouvrirait, et
- * dicter une disposition réserverait de la place à un texte qui n'ira pas là.
- */
-export function directionScenePrompt(d: AdDirection): string {
-  return [`Scene: ${d.scene}`, `Lighting: ${d.lumiere}`, `Finish: ${d.finition}`].join('\n');
 }

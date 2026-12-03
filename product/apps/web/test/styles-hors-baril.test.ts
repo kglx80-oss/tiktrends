@@ -14,6 +14,8 @@ import { join, relative, resolve } from 'node:path';
 const INTERDITS = [
   'CATALOGUE_STYLES', 'RECETTES_STYLE_PACK', 'blocStyle', 'styleParId', 'empreinteStyle', 'styleAdmis',
   'violationsCatalogueStyles', 'VERSIONS_DIRECTIONS', 'FORMAT_BLOC_STYLE', 'MODES_STYLE',
+  // Le texte des 14 directions artistiques (`ad-directions.ts`).
+  'AD_DIRECTIONS', 'directionByKey',
 ];
 
 describe('L1 · le catalogue des styles n’est pas exporté par le baril du noyau', () => {
@@ -23,9 +25,9 @@ describe('L1 · le catalogue des styles n’est pas exporté par le baril du noy
     for (const nom of INTERDITS) expect(baril, `« ${nom} » est exporté par le baril @tiktrends/core · son texte part dans le JS client`).not.toContain(nom);
   });
 
-  it('le module serveur, lui, les expose', async () => {
-    const serveur = await import('../lib/studios/styles');
-    for (const nom of INTERDITS) expect(Object.keys(serveur), `« ${nom} » absent du module serveur`).toContain(nom);
+  it('les modules serveur, eux, les exposent', async () => {
+    const serveur = [...Object.keys(await import('../lib/studios/styles')), ...Object.keys(await import('../lib/studios/directions'))];
+    for (const nom of INTERDITS) expect(serveur, `« ${nom} » absent des modules serveur`).toContain(nom);
   });
 });
 
@@ -53,5 +55,14 @@ describe('L1 · le catalogue n’est atteint par chemin profond que depuis le mo
     const fautifs = toutes.filter((p) => readFileSync(join(APPS, p), 'utf8').includes(PROFOND) && !AUTORISES.includes(p));
     expect(fautifs, `chemin profond vers le catalogue hors du module serveur : ${fautifs.join(', ')}`).toEqual([]);
     expect(readFileSync(join(APPS, AUTORISES[0]!), 'utf8')).toMatch(/^import 'server-only';/);
+  });
+
+  it('aucune source de apps/ n’importe le texte des directions par chemin profond, sauf lib/studios/directions.ts (server-only)', () => {
+    // Le chemin profond, écrit en morceaux · `ad-directions-publiques` (sans texte) n'est pas visé.
+    const directions = new RegExp(['@tiktrends', 'core', 'src', 'ad-directions'].join('/') + '(?![-\\w])');
+    const autorise = 'web/lib/studios/directions.ts';
+    const fautifs = sources(APPS).map((p) => relative(APPS, p)).filter((p) => directions.test(readFileSync(join(APPS, p), 'utf8')) && p !== autorise);
+    expect(fautifs, `chemin profond vers le texte des directions hors du module serveur : ${fautifs.join(', ')}`).toEqual([]);
+    expect(readFileSync(join(APPS, autorise), 'utf8')).toMatch(/^import 'server-only';/);
   });
 });

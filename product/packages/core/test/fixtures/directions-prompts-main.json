@@ -1,0 +1,484 @@
+{
+ "directions": [
+  {
+   "key": "studio",
+   "label": "Studio packshot",
+   "prompt": "Scene: Clean studio packshot of the product on a seamless solid-colour backdrop drawn from the brand palette, no props, generous empty space around the product.\nLighting: Large softbox from the front-left with a subtle gradient falloff, a crisp contact shadow directly under the product, no coloured spill.\nTypography: Bold geometric grotesque sans-serif, tight tracking, two weights only · one heavy for the headline, one regular for everything else.\nLayout: Headline occupying the upper third across the full width, product centred below it, a single pill-shaped button at the bottom.\nFinish: Neutral colour grading, high micro-contrast, no grain, e-commerce cleanliness.",
+   "scene": "Scene: Clean studio packshot of the product on a seamless solid-colour backdrop drawn from the brand palette, no props, generous empty space around the product.\nLighting: Large softbox from the front-left with a subtle gradient falloff, a crisp contact shadow directly under the product, no coloured spill.\nFinish: Neutral colour grading, high micro-contrast, no grain, e-commerce cleanliness."
+  },
+  {
+   "key": "lifestyle",
+   "label": "Lifestyle capté",
+   "prompt": "Scene: A real person using the product in an ordinary domestic setting, candid and unposed, the surroundings slightly cluttered as real life is.\nLighting: Natural window light, mildly uneven, a little clipping in the highlights as a phone camera would produce.\nTypography: Plain UI sans-serif at a modest size, the way a caption sits on a social post · never elegant, deliberately ordinary.\nLayout: Copy confined to a narrow band at the very bottom, the scene left almost untouched above it.\nFinish: Slight handheld softness, natural skin tones, no colour grading.",
+   "scene": "Scene: A real person using the product in an ordinary domestic setting, candid and unposed, the surroundings slightly cluttered as real life is.\nLighting: Natural window light, mildly uneven, a little clipping in the highlights as a phone camera would produce.\nFinish: Slight handheld softness, natural skin tones, no colour grading."
+  },
+  {
+   "key": "editorial",
+   "label": "Éditorial magazine",
+   "prompt": "Scene: The product treated as a still-life object on a plain paper-toned surface, at most one restrained prop that plainly belongs to the product's own world (never a random or purely decorative object), considerable empty space.\nLighting: One hard directional source raking from the side, long clean shadows, deep falloff.\nTypography: Large high-contrast serif display face for the headline, small widely-tracked uppercase sans for the supporting lines · a fashion magazine cover.\nLayout: Headline set very large across the top, running over two or three lines, the product small and low in the frame.\nFinish: Warm paper whites, restrained saturation, fine film grain.",
+   "scene": "Scene: The product treated as a still-life object on a plain paper-toned surface, at most one restrained prop that plainly belongs to the product's own world (never a random or purely decorative object), considerable empty space.\nLighting: One hard directional source raking from the side, long clean shadows, deep falloff.\nFinish: Warm paper whites, restrained saturation, fine film grain."
+  },
+  {
+   "key": "nature",
+   "label": "Nature organique",
+   "prompt": "Scene: The product resting on stone, raw wood or linen, surrounded by fresh foliage and a few natural elements.\nLighting: Sunlight filtered through leaves, dappled shadows crossing the surface, warm and alive.\nTypography: Light-weight humanist sans-serif with open spacing, lowercase headline, nothing shouted.\nLayout: Copy set into the calm empty area beside the product rather than over it, aligned to one side.\nFinish: Green and sand tones, soft contrast, gentle highlight roll-off.",
+   "scene": "Scene: The product resting on stone, raw wood or linen, surrounded by fresh foliage and a few natural elements.\nLighting: Sunlight filtered through leaves, dappled shadows crossing the surface, warm and alive.\nFinish: Green and sand tones, soft contrast, gentle highlight roll-off."
+  },
+  {
+   "key": "bold",
+   "label": "Aplat pop",
+   "prompt": "Scene: The product cut out and placed over flat colour-blocked shapes built from the brand palette, geometric forms overlapping behind it.\nLighting: Flat frontal studio light with a hard-edged drop shadow, poster-like and graphic.\nTypography: Extra-bold condensed sans-serif at enormous size, tightly stacked lines, occasional word reversed out of a colour block.\nLayout: Headline dominating more than half the frame, product overlapping the type, button as a solid rectangle.\nFinish: Saturated pure colours, zero grain, hard edges throughout.",
+   "scene": "Scene: The product cut out and placed over flat colour-blocked shapes built from the brand palette, geometric forms overlapping behind it.\nLighting: Flat frontal studio light with a hard-edged drop shadow, poster-like and graphic.\nFinish: Saturated pure colours, zero grain, hard edges throughout."
+  },
+  {
+   "key": "cinematic",
+   "label": "Nuit cinématique",
+   "prompt": "Scene: The product in a dark environment with atmosphere · haze, wet surfaces, distant out-of-focus lights.\nLighting: Strong rim light carving the product silhouette, a single cool key, everything else falling into deep shadow.\nTypography: Tall bright sans-serif in pure white with generous leading, small uppercase eyebrow above it.\nLayout: Copy in the lower third over the darkest area, product upper-centre catching the rim light.\nFinish: Teal and amber grading, deep blacks, cinematic film grain.",
+   "scene": "Scene: The product in a dark environment with atmosphere · haze, wet surfaces, distant out-of-focus lights.\nLighting: Strong rim light carving the product silhouette, a single cool key, everything else falling into deep shadow.\nFinish: Teal and amber grading, deep blacks, cinematic film grain."
+  },
+  {
+   "key": "flatlay",
+   "label": "Vue du dessus",
+   "prompt": "Scene: Perfect top-down view of the product surrounded by a few objects that genuinely accompany it in real use (drawn from the product's own world, never random props), arranged on a styled surface with visible order.\nLighting: Even diffuse daylight from above, shadows short and soft, no hotspots.\nTypography: Medium-weight sans-serif on a strict grid, labels and short lines rather than sentences.\nLayout: Copy occupying one clean quadrant of the frame, the arrangement respecting its space.\nFinish: Bright airy exposure, muted pastel palette, minimal contrast.",
+   "scene": "Scene: Perfect top-down view of the product surrounded by a few objects that genuinely accompany it in real use (drawn from the product's own world, never random props), arranged on a styled surface with visible order.\nLighting: Even diffuse daylight from above, shadows short and soft, no hotspots.\nFinish: Bright airy exposure, muted pastel palette, minimal contrast."
+  },
+  {
+   "key": "energy",
+   "label": "Énergie sport",
+   "prompt": "Scene: An active outdoor or gym setting with a sense of motion · sweat, dust, movement blur behind a sharp product.\nLighting: Hard midday sun or a direct flash, punchy specular highlights, strong shadows.\nTypography: Heavy italic condensed sans-serif, uppercase, angled slightly, suggesting speed.\nLayout: Headline crossing the frame diagonally or hard-left, product low-right, button tight under the headline.\nFinish: High contrast, boosted saturation, slight motion blur at the edges.",
+   "scene": "Scene: An active outdoor or gym setting with a sense of motion · sweat, dust, movement blur behind a sharp product.\nLighting: Hard midday sun or a direct flash, punchy specular highlights, strong shadows.\nFinish: High contrast, boosted saturation, slight motion blur at the edges."
+  },
+  {
+   "key": "preuve",
+   "label": "Chiffre géant",
+   "prompt": "Scene: A near-empty frame built around one number, the product small and precisely placed as the only other object.\nLighting: Flat even studio light on a plain ground · nothing competes with the figure.\nTypography: One enormous numeral filling a large part of the frame, a short caption beneath it in small uppercase, nothing else.\nLayout: The number centred and dominant, the product tucked at the lower edge, caption directly under the figure.\nFinish: Two colours only · the brand accent and a neutral, hard edges, no texture.",
+   "scene": "Scene: A near-empty frame built around one number, the product small and precisely placed as the only other object.\nLighting: Flat even studio light on a plain ground · nothing competes with the figure.\nFinish: Two colours only · the brand accent and a neutral, hard edges, no texture."
+  },
+  {
+   "key": "temoignage",
+   "label": "Témoignage",
+   "prompt": "Scene: A close portrait of an ordinary-looking person holding or beside the product, direct eye contact, a real interior behind them.\nLighting: Soft frontal light on the face, background gently underexposed, warm and human.\nTypography: Large quotation set in a readable sans-serif with visible quotation marks, a small attribution line under it.\nLayout: Portrait on one half of the frame, quotation filling the other half, product small near the attribution.\nFinish: Natural skin tones, mild contrast, no stylisation.",
+   "scene": "Scene: A close portrait of an ordinary-looking person holding or beside the product, direct eye contact, a real interior behind them.\nLighting: Soft frontal light on the face, background gently underexposed, warm and human.\nFinish: Natural skin tones, mild contrast, no stylisation."
+  },
+  {
+   "key": "comparatif",
+   "label": "Comparatif",
+   "prompt": "Scene: The frame split into two halves · a messy or dated alternative on one side, the product on the other, the same viewpoint on both.\nLighting: Duller flatter light on the left half, cleaner brighter light on the product half · the difference must read instantly.\nTypography: Short labels in small uppercase over each half, a single verdict line across the seam.\nLayout: A clean vertical division at the centre, one label per half, verdict line and button at the bottom.\nFinish: Desaturated on one side, full colour on the other, sharp division.",
+   "scene": "Scene: The frame split into two halves · a messy or dated alternative on one side, the product on the other, the same viewpoint on both.\nLighting: Duller flatter light on the left half, cleaner brighter light on the product half · the difference must read instantly.\nFinish: Desaturated on one side, full colour on the other, sharp division."
+  },
+  {
+   "key": "promo",
+   "label": "Promo assumée",
+   "prompt": "Scene: The product front and centre against a saturated flat ground, an angled sticker or burst shape overlapping it.\nLighting: Hard frontal light, glossy highlights, product looking freshly unboxed.\nTypography: Very heavy sans-serif shouting the offer, a rotated sticker carrying the figure, everything uppercase.\nLayout: Offer sticker in an upper corner, product centred, headline and button stacked at the bottom.\nFinish: Loud brand colours, maximum contrast, poster energy.",
+   "scene": "Scene: The product front and centre against a saturated flat ground, an angled sticker or burst shape overlapping it.\nLighting: Hard frontal light, glossy highlights, product looking freshly unboxed.\nFinish: Loud brand colours, maximum contrast, poster energy."
+  },
+  {
+   "key": "main",
+   "label": "En main",
+   "prompt": "Scene: A single hand holding or using the product, close in, the background thrown out of focus · scale and gesture read instantly.\nLighting: Soft daylight from one side, gentle falloff, believable skin and material.\nTypography: Clean medium-weight sans-serif, short lines, nothing decorative · the gesture carries the message.\nLayout: Hand and product occupying the upper two thirds, copy in the calm blurred area below.\nFinish: Shallow depth of field, natural colours, subtle grain.",
+   "scene": "Scene: A single hand holding or using the product, close in, the background thrown out of focus · scale and gesture read instantly.\nLighting: Soft daylight from one side, gentle falloff, believable skin and material.\nFinish: Shallow depth of field, natural colours, subtle grain."
+  },
+  {
+   "key": "affiche",
+   "label": "Affiche typographique",
+   "prompt": "Scene: A mostly typographic poster · the product appears as a small precise image at the bottom, everything above is type on a solid ground.\nLighting: Product photographed cleanly on a matching ground so it sits inside the poster rather than on top of it.\nTypography: Massive display type filling most of the frame, two or three lines, one word possibly in the accent colour.\nLayout: Type occupying the top two thirds, a horizontal band of image at the bottom, button between the two.\nFinish: Flat paper-like ground, no gradients, print-poster feel.",
+   "scene": "Scene: A mostly typographic poster · the product appears as a small precise image at the bottom, everything above is type on a solid ground.\nLighting: Product photographed cleanly on a matching ground so it sits inside the poster rather than on top of it.\nFinish: Flat paper-like ground, no gradients, print-poster feel."
+  }
+ ],
+ "parCle": [
+  "studio",
+  "lifestyle",
+  "editorial",
+  "nature",
+  "bold",
+  "cinematic",
+  "flatlay",
+  "energy",
+  "preuve",
+  "temoignage",
+  "comparatif",
+  "promo",
+  "main",
+  "affiche",
+  null,
+  null
+ ],
+ "pubEntiere": [
+  "Produce a COMPLETE, ready-to-publish 4:5 social media advertisement · not a bare photograph.\n\nThe provided image is the EXACT product. Reproduce it strictly identically: same packaging shape, same cap, same label artwork, same label text and its typography, same badges and logos, same colours, same real-world proportions. Do not redraw, restyle, translate or paraphrase anything printed on the packaging. The label must stay as sharp and legible as in the reference.\n\nScene: bottle on a pool edge\n\nArt direction:\nScene: Clean studio packshot of the product on a seamless solid-colour backdrop drawn from the brand palette, no props, generous empty space around the product.\nLighting: Large softbox from the front-left with a subtle gradient falloff, a crisp contact shadow directly under the product, no coloured spill.\nTypography: Bold geometric grotesque sans-serif, tight tracking, two weights only · one heavy for the headline, one regular for everything else.\nLayout: Headline occupying the upper third across the full width, product centred below it, a single pill-shaped button at the bottom.\nFinish: Neutral colour grading, high micro-contrast, no grain, e-commerce cleanliness.\n\nRender the advertising typography DIRECTLY INSIDE the image, integrated into the design.\n\nThe copy below is FINAL · reproduce each string exactly, character for character, in FRENCH with all accents and apostrophes. Do not translate, rewrite, shorten or invent any wording.\n\n- HEADLINE, large and dominant: Une accroche\n\nTypographic hierarchy: the headline dominates the frame, the rest supports it. Clean modern performance-marketing art direction, high contrast, generous margins, crisp legible type at every size.\n\nDo NOT add any text that is not listed above.",
+  "Produce a COMPLETE, ready-to-publish 4:5 social media advertisement · not a bare photograph.\n\nThe provided image is the EXACT product. Reproduce it strictly identically: same packaging shape, same cap, same label artwork, same label text and its typography, same badges and logos, same colours, same real-world proportions. Do not redraw, restyle, translate or paraphrase anything printed on the packaging. The label must stay as sharp and legible as in the reference.\n\nScene: bottle on a pool edge\n\nArt direction:\nScene: The product treated as a still-life object on a plain paper-toned surface, at most one restrained prop that plainly belongs to the product's own world (never a random or purely decorative object), considerable empty space.\nLighting: One hard directional source raking from the side, long clean shadows, deep falloff.\nTypography: Large high-contrast serif display face for the headline, small widely-tracked uppercase sans for the supporting lines · a fashion magazine cover.\nLayout: Headline set very large across the top, running over two or three lines, the product small and low in the frame.\nFinish: Warm paper whites, restrained saturation, fine film grain.\n\nRender the advertising typography DIRECTLY INSIDE the image, integrated into the design.\n\nThe copy below is FINAL · reproduce each string exactly, character for character, in FRENCH with all accents and apostrophes. Do not translate, rewrite, shorten or invent any wording.\n\n- HEADLINE, large and dominant: Une accroche\n\nTypographic hierarchy: the headline dominates the frame, the rest supports it. Clean modern performance-marketing art direction, high contrast, generous margins, crisp legible type at every size.\n\nDo NOT add any text that is not listed above.",
+  "Produce a COMPLETE, ready-to-publish 4:5 social media advertisement · not a bare photograph.\n\nThe provided image is the EXACT product. Reproduce it strictly identically: same packaging shape, same cap, same label artwork, same label text and its typography, same badges and logos, same colours, same real-world proportions. Do not redraw, restyle, translate or paraphrase anything printed on the packaging. The label must stay as sharp and legible as in the reference.\n\nScene: bottle on a pool edge\n\nArt direction:\nScene: A mostly typographic poster · the product appears as a small precise image at the bottom, everything above is type on a solid ground.\nLighting: Product photographed cleanly on a matching ground so it sits inside the poster rather than on top of it.\nTypography: Massive display type filling most of the frame, two or three lines, one word possibly in the accent colour.\nLayout: Type occupying the top two thirds, a horizontal band of image at the bottom, button between the two.\nFinish: Flat paper-like ground, no gradients, print-poster feel.\n\nRender the advertising typography DIRECTLY INSIDE the image, integrated into the design.\n\nThe copy below is FINAL · reproduce each string exactly, character for character, in FRENCH with all accents and apostrophes. Do not translate, rewrite, shorten or invent any wording.\n\n- HEADLINE, large and dominant: Une accroche\n\nTypographic hierarchy: the headline dominates the frame, the rest supports it. Clean modern performance-marketing art direction, high contrast, generous margins, crisp legible type at every size.\n\nDo NOT add any text that is not listed above."
+ ],
+ "choix": [
+  {
+   "intention": "Studio packshot",
+   "choix": {
+    "origine": "direction",
+    "cle": "studio",
+    "libelle": "Studio packshot",
+    "lumiere": "Large softbox from the front-left with a subtle gradient falloff, a crisp contact shadow directly under the product, no coloured spill.",
+    "finition": "Neutral colour grading, high micro-contrast, no grain, e-commerce cleanliness."
+   },
+   "ligne": "Direction artistique : Studio packshot (studio) · lumière · Large softbox from the front-left with a subtle gradient falloff, a crisp contact shadow directly under the product, no coloured spill. ; finition · Neutral colour grading, high micro-contrast, no grain, e-commerce cleanliness."
+  },
+  {
+   "intention": "Lifestyle capté",
+   "choix": {
+    "origine": "direction",
+    "cle": "lifestyle",
+    "libelle": "Lifestyle capté",
+    "lumiere": "Natural window light, mildly uneven, a little clipping in the highlights as a phone camera would produce.",
+    "finition": "Slight handheld softness, natural skin tones, no colour grading."
+   },
+   "ligne": "Direction artistique : Lifestyle capté (lifestyle) · lumière · Natural window light, mildly uneven, a little clipping in the highlights as a phone camera would produce. ; finition · Slight handheld softness, natural skin tones, no colour grading."
+  },
+  {
+   "intention": "Éditorial magazine",
+   "choix": {
+    "origine": "direction",
+    "cle": "editorial",
+    "libelle": "Éditorial magazine",
+    "lumiere": "One hard directional source raking from the side, long clean shadows, deep falloff.",
+    "finition": "Warm paper whites, restrained saturation, fine film grain."
+   },
+   "ligne": "Direction artistique : Éditorial magazine (editorial) · lumière · One hard directional source raking from the side, long clean shadows, deep falloff. ; finition · Warm paper whites, restrained saturation, fine film grain."
+  },
+  {
+   "intention": "Nature organique",
+   "choix": {
+    "origine": "direction",
+    "cle": "nature",
+    "libelle": "Nature organique",
+    "lumiere": "Sunlight filtered through leaves, dappled shadows crossing the surface, warm and alive.",
+    "finition": "Green and sand tones, soft contrast, gentle highlight roll-off."
+   },
+   "ligne": "Direction artistique : Nature organique (nature) · lumière · Sunlight filtered through leaves, dappled shadows crossing the surface, warm and alive. ; finition · Green and sand tones, soft contrast, gentle highlight roll-off."
+  },
+  {
+   "intention": "Aplat pop",
+   "choix": {
+    "origine": "direction",
+    "cle": "bold",
+    "libelle": "Aplat pop",
+    "lumiere": "Flat frontal studio light with a hard-edged drop shadow, poster-like and graphic.",
+    "finition": "Saturated pure colours, zero grain, hard edges throughout."
+   },
+   "ligne": "Direction artistique : Aplat pop (bold) · lumière · Flat frontal studio light with a hard-edged drop shadow, poster-like and graphic. ; finition · Saturated pure colours, zero grain, hard edges throughout."
+  },
+  {
+   "intention": "Nuit cinématique",
+   "choix": {
+    "origine": "direction",
+    "cle": "cinematic",
+    "libelle": "Nuit cinématique",
+    "lumiere": "Strong rim light carving the product silhouette, a single cool key, everything else falling into deep shadow.",
+    "finition": "Teal and amber grading, deep blacks, cinematic film grain."
+   },
+   "ligne": "Direction artistique : Nuit cinématique (cinematic) · lumière · Strong rim light carving the product silhouette, a single cool key, everything else falling into deep shadow. ; finition · Teal and amber grading, deep blacks, cinematic film grain."
+  },
+  {
+   "intention": "Vue du dessus",
+   "choix": {
+    "origine": "direction",
+    "cle": "flatlay",
+    "libelle": "Vue du dessus",
+    "lumiere": "Even diffuse daylight from above, shadows short and soft, no hotspots.",
+    "finition": "Bright airy exposure, muted pastel palette, minimal contrast."
+   },
+   "ligne": "Direction artistique : Vue du dessus (flatlay) · lumière · Even diffuse daylight from above, shadows short and soft, no hotspots. ; finition · Bright airy exposure, muted pastel palette, minimal contrast."
+  },
+  {
+   "intention": "Énergie sport",
+   "choix": {
+    "origine": "direction",
+    "cle": "energy",
+    "libelle": "Énergie sport",
+    "lumiere": "Hard midday sun or a direct flash, punchy specular highlights, strong shadows.",
+    "finition": "High contrast, boosted saturation, slight motion blur at the edges."
+   },
+   "ligne": "Direction artistique : Énergie sport (energy) · lumière · Hard midday sun or a direct flash, punchy specular highlights, strong shadows. ; finition · High contrast, boosted saturation, slight motion blur at the edges."
+  },
+  {
+   "intention": "Chiffre géant",
+   "choix": {
+    "origine": "direction",
+    "cle": "preuve",
+    "libelle": "Chiffre géant",
+    "lumiere": "Flat even studio light on a plain ground · nothing competes with the figure.",
+    "finition": "Two colours only · the brand accent and a neutral, hard edges, no texture."
+   },
+   "ligne": "Direction artistique : Chiffre géant (preuve) · lumière · Flat even studio light on a plain ground · nothing competes with the figure. ; finition · Two colours only · the brand accent and a neutral, hard edges, no texture."
+  },
+  {
+   "intention": "Témoignage",
+   "choix": null,
+   "ligne": null
+  },
+  {
+   "intention": "Comparatif",
+   "choix": null,
+   "ligne": null
+  },
+  {
+   "intention": "Promo assumée",
+   "choix": {
+    "origine": "direction",
+    "cle": "promo",
+    "libelle": "Promo assumée",
+    "lumiere": "Hard frontal light, glossy highlights, product looking freshly unboxed.",
+    "finition": "Loud brand colours, maximum contrast, poster energy."
+   },
+   "ligne": "Direction artistique : Promo assumée (promo) · lumière · Hard frontal light, glossy highlights, product looking freshly unboxed. ; finition · Loud brand colours, maximum contrast, poster energy."
+  },
+  {
+   "intention": "En main",
+   "choix": null,
+   "ligne": null
+  },
+  {
+   "intention": "Affiche typographique",
+   "choix": {
+    "origine": "direction",
+    "cle": "affiche",
+    "libelle": "Affiche typographique",
+    "lumiere": "Product photographed cleanly on a matching ground so it sits inside the poster rather than on top of it.",
+    "finition": "Flat paper-like ground, no gradients, print-poster feel."
+   },
+   "ligne": "Direction artistique : Affiche typographique (affiche) · lumière · Product photographed cleanly on a matching ground so it sits inside the poster rather than on top of it. ; finition · Flat paper-like ground, no gradients, print-poster feel."
+  },
+  {
+   "intention": "direction studio",
+   "choix": {
+    "origine": "direction",
+    "cle": "studio",
+    "libelle": "Studio packshot",
+    "lumiere": "Large softbox from the front-left with a subtle gradient falloff, a crisp contact shadow directly under the product, no coloured spill.",
+    "finition": "Neutral colour grading, high micro-contrast, no grain, e-commerce cleanliness."
+   },
+   "ligne": "Direction artistique : Studio packshot (studio) · lumière · Large softbox from the front-left with a subtle gradient falloff, a crisp contact shadow directly under the product, no coloured spill. ; finition · Neutral colour grading, high micro-contrast, no grain, e-commerce cleanliness."
+  },
+  {
+   "intention": "direction lifestyle",
+   "choix": {
+    "origine": "direction",
+    "cle": "lifestyle",
+    "libelle": "Lifestyle capté",
+    "lumiere": "Natural window light, mildly uneven, a little clipping in the highlights as a phone camera would produce.",
+    "finition": "Slight handheld softness, natural skin tones, no colour grading."
+   },
+   "ligne": "Direction artistique : Lifestyle capté (lifestyle) · lumière · Natural window light, mildly uneven, a little clipping in the highlights as a phone camera would produce. ; finition · Slight handheld softness, natural skin tones, no colour grading."
+  },
+  {
+   "intention": "direction editorial",
+   "choix": {
+    "origine": "direction",
+    "cle": "editorial",
+    "libelle": "Éditorial magazine",
+    "lumiere": "One hard directional source raking from the side, long clean shadows, deep falloff.",
+    "finition": "Warm paper whites, restrained saturation, fine film grain."
+   },
+   "ligne": "Direction artistique : Éditorial magazine (editorial) · lumière · One hard directional source raking from the side, long clean shadows, deep falloff. ; finition · Warm paper whites, restrained saturation, fine film grain."
+  },
+  {
+   "intention": "direction nature",
+   "choix": {
+    "origine": "direction",
+    "cle": "nature",
+    "libelle": "Nature organique",
+    "lumiere": "Sunlight filtered through leaves, dappled shadows crossing the surface, warm and alive.",
+    "finition": "Green and sand tones, soft contrast, gentle highlight roll-off."
+   },
+   "ligne": "Direction artistique : Nature organique (nature) · lumière · Sunlight filtered through leaves, dappled shadows crossing the surface, warm and alive. ; finition · Green and sand tones, soft contrast, gentle highlight roll-off."
+  },
+  {
+   "intention": "direction bold",
+   "choix": {
+    "origine": "direction",
+    "cle": "bold",
+    "libelle": "Aplat pop",
+    "lumiere": "Flat frontal studio light with a hard-edged drop shadow, poster-like and graphic.",
+    "finition": "Saturated pure colours, zero grain, hard edges throughout."
+   },
+   "ligne": "Direction artistique : Aplat pop (bold) · lumière · Flat frontal studio light with a hard-edged drop shadow, poster-like and graphic. ; finition · Saturated pure colours, zero grain, hard edges throughout."
+  },
+  {
+   "intention": "direction cinematic",
+   "choix": {
+    "origine": "direction",
+    "cle": "cinematic",
+    "libelle": "Nuit cinématique",
+    "lumiere": "Strong rim light carving the product silhouette, a single cool key, everything else falling into deep shadow.",
+    "finition": "Teal and amber grading, deep blacks, cinematic film grain."
+   },
+   "ligne": "Direction artistique : Nuit cinématique (cinematic) · lumière · Strong rim light carving the product silhouette, a single cool key, everything else falling into deep shadow. ; finition · Teal and amber grading, deep blacks, cinematic film grain."
+  },
+  {
+   "intention": "direction flatlay",
+   "choix": {
+    "origine": "direction",
+    "cle": "flatlay",
+    "libelle": "Vue du dessus",
+    "lumiere": "Even diffuse daylight from above, shadows short and soft, no hotspots.",
+    "finition": "Bright airy exposure, muted pastel palette, minimal contrast."
+   },
+   "ligne": "Direction artistique : Vue du dessus (flatlay) · lumière · Even diffuse daylight from above, shadows short and soft, no hotspots. ; finition · Bright airy exposure, muted pastel palette, minimal contrast."
+  },
+  {
+   "intention": "direction energy",
+   "choix": {
+    "origine": "direction",
+    "cle": "energy",
+    "libelle": "Énergie sport",
+    "lumiere": "Hard midday sun or a direct flash, punchy specular highlights, strong shadows.",
+    "finition": "High contrast, boosted saturation, slight motion blur at the edges."
+   },
+   "ligne": "Direction artistique : Énergie sport (energy) · lumière · Hard midday sun or a direct flash, punchy specular highlights, strong shadows. ; finition · High contrast, boosted saturation, slight motion blur at the edges."
+  },
+  {
+   "intention": "direction preuve",
+   "choix": {
+    "origine": "direction",
+    "cle": "preuve",
+    "libelle": "Chiffre géant",
+    "lumiere": "Flat even studio light on a plain ground · nothing competes with the figure.",
+    "finition": "Two colours only · the brand accent and a neutral, hard edges, no texture."
+   },
+   "ligne": "Direction artistique : Chiffre géant (preuve) · lumière · Flat even studio light on a plain ground · nothing competes with the figure. ; finition · Two colours only · the brand accent and a neutral, hard edges, no texture."
+  },
+  {
+   "intention": "direction temoignage",
+   "choix": {
+    "origine": "direction",
+    "cle": "temoignage",
+    "libelle": "Témoignage",
+    "lumiere": "Soft frontal light on the face, background gently underexposed, warm and human.",
+    "finition": "Natural skin tones, mild contrast, no stylisation."
+   },
+   "ligne": "Direction artistique : Témoignage (temoignage) · lumière · Soft frontal light on the face, background gently underexposed, warm and human. ; finition · Natural skin tones, mild contrast, no stylisation."
+  },
+  {
+   "intention": "direction comparatif",
+   "choix": {
+    "origine": "direction",
+    "cle": "comparatif",
+    "libelle": "Comparatif",
+    "lumiere": "Duller flatter light on the left half, cleaner brighter light on the product half · the difference must read instantly.",
+    "finition": "Desaturated on one side, full colour on the other, sharp division."
+   },
+   "ligne": "Direction artistique : Comparatif (comparatif) · lumière · Duller flatter light on the left half, cleaner brighter light on the product half · the difference must read instantly. ; finition · Desaturated on one side, full colour on the other, sharp division."
+  },
+  {
+   "intention": "direction promo",
+   "choix": {
+    "origine": "direction",
+    "cle": "promo",
+    "libelle": "Promo assumée",
+    "lumiere": "Hard frontal light, glossy highlights, product looking freshly unboxed.",
+    "finition": "Loud brand colours, maximum contrast, poster energy."
+   },
+   "ligne": "Direction artistique : Promo assumée (promo) · lumière · Hard frontal light, glossy highlights, product looking freshly unboxed. ; finition · Loud brand colours, maximum contrast, poster energy."
+  },
+  {
+   "intention": "direction main",
+   "choix": {
+    "origine": "direction",
+    "cle": "main",
+    "libelle": "En main",
+    "lumiere": "Soft daylight from one side, gentle falloff, believable skin and material.",
+    "finition": "Shallow depth of field, natural colours, subtle grain."
+   },
+   "ligne": "Direction artistique : En main (main) · lumière · Soft daylight from one side, gentle falloff, believable skin and material. ; finition · Shallow depth of field, natural colours, subtle grain."
+  },
+  {
+   "intention": "direction affiche",
+   "choix": {
+    "origine": "direction",
+    "cle": "affiche",
+    "libelle": "Affiche typographique",
+    "lumiere": "Product photographed cleanly on a matching ground so it sits inside the poster rather than on top of it.",
+    "finition": "Flat paper-like ground, no gradients, print-poster feel."
+   },
+   "ligne": "Direction artistique : Affiche typographique (affiche) · lumière · Product photographed cleanly on a matching ground so it sits inside the poster rather than on top of it. ; finition · Flat paper-like ground, no gradients, print-poster feel."
+  },
+  {
+   "intention": "Nuit cinématique, contre-jour",
+   "choix": {
+    "origine": "direction",
+    "cle": "cinematic",
+    "libelle": "Nuit cinématique",
+    "lumiere": "Strong rim light carving the product silhouette, a single cool key, everything else falling into deep shadow.",
+    "finition": "Teal and amber grading, deep blacks, cinematic film grain."
+   },
+   "ligne": "Direction artistique : Nuit cinématique (cinematic) · lumière · Strong rim light carving the product silhouette, a single cool key, everything else falling into deep shadow. ; finition · Teal and amber grading, deep blacks, cinematic film grain."
+  },
+  {
+   "intention": "pas de nuit cinématique",
+   "choix": null,
+   "ligne": null
+  },
+  {
+   "intention": "Vue du dessus ou nuit cinématique",
+   "choix": null,
+   "ligne": null
+  },
+  {
+   "intention": "direction artistique en main",
+   "choix": {
+    "origine": "direction",
+    "cle": "main",
+    "libelle": "En main",
+    "lumiere": "Soft daylight from one side, gentle falloff, believable skin and material.",
+    "finition": "Shallow depth of field, natural colours, subtle grain."
+   },
+   "ligne": "Direction artistique : En main (main) · lumière · Soft daylight from one side, gentle falloff, believable skin and material. ; finition · Shallow depth of field, natural colours, subtle grain."
+  },
+  {
+   "intention": "Papier découpé, tons pastel",
+   "choix": {
+    "origine": "recette",
+    "cle": "paper_layers",
+    "libelle": "Papier découpé",
+    "matiere": "papier mat, superpositions et bords découpés",
+    "lumiere": "ombres légères entre couches"
+   },
+   "ligne": "Direction artistique : Papier découpé (paper_layers) · matière · papier mat, superpositions et bords découpés ; lumière · ombres légères entre couches"
+  },
+  {
+   "intention": "Décor modelé ludique",
+   "choix": {
+    "origine": "recette",
+    "cle": "clay_playful",
+    "libelle": "Décor modelé ludique",
+    "matiere": "pâte modelée mate, volumes légèrement irréguliers",
+    "lumiere": "lumière douce et ombres courtes"
+   },
+   "ligne": "Direction artistique : Décor modelé ludique (clay_playful) · matière · pâte modelée mate, volumes légèrement irréguliers ; lumière · lumière douce et ombres courtes"
+  },
+  {
+   "intention": "lumière douce",
+   "choix": null,
+   "ligne": null
+  },
+  {
+   "intention": "",
+   "choix": null,
+   "ligne": null
+  }
+ ],
+ "libelles": [
+  "Studio packshot",
+  "Lifestyle capté",
+  "Éditorial magazine",
+  "Nature organique",
+  "Aplat pop",
+  "Nuit cinématique",
+  "Vue du dessus",
+  "Énergie sport",
+  "Chiffre géant",
+  "Témoignage",
+  "Comparatif",
+  "Promo assumée",
+  "En main",
+  "Affiche typographique",
+  "inconnue"
+ ]
+}
