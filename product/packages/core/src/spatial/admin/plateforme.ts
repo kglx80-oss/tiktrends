@@ -30,7 +30,7 @@
 import { initialesAvatar } from '../avatar';
 import { FORFAITS_ACTUELS_ORDRE, FORFAITS_V2_ORDRE, REMISE_ANNUELLE_V2, estForfaitV2, type CleForfait } from '../../offre/forfaits';
 import { TVA_REFERENCE, fraisPaiementMois } from '../../offre/marges';
-import { adminMois } from './format';
+import { adminEuros, adminMois } from './format';
 
 const JOUR = 86_400_000;
 
@@ -71,7 +71,7 @@ export function revenuMensuelHt(forfait: string, prix: number, facturation?: Fac
 /**
  * Les frais de paiement d'un mois d'abonnement, pris comme Stripe sur le montant
  * réellement PRÉLEVÉ (`fraisPaiementMois`, `offre/marges.ts`) · offre V2 ·
- * l'échéance TTC (taxe incluse, Stripe Tax), l'annuel remisé prélevé une fois
+ * l'échéance TTC au tarif (prix « taxe incluse »), l'annuel remisé prélevé une fois
  * par an · offre actuelle · INCHANGÉE, sur son prix HT, comme avant · le
  * montant qu'elle prélève n'est pas connu du code (le prix Stripe posé dans le
  * tableau de bord n'est jamais lu) · rien n'est supposé.
@@ -81,6 +81,40 @@ export function fraisPaiementAbonnementMois(forfait: string, prix: number, factu
   if (facturation === 'annuel') return fraisPaiementMois(centimes(prix * 12 * (1 - REMISE_ANNUELLE_V2)), 12);
   return fraisPaiementMois(prix);
 }
+
+/**
+ * Le TTC d'un mois d'abonnement AU TARIF, quand le code le connaît · le prix
+ * catalogue (retards de paiement compris, codes promo ignorés), jamais un
+ * montant lu sur une facture.
+ *
+ *  · Offre V2 · vendue TTC (CGV, prix « taxe incluse ») · le prix mensuel, ou
+ *    l'échéance annuelle remisée ramenée au mois, au centime. La TVA en est
+ *    RETIRÉE au taux de référence (`TVA_REFERENCE`) · une estimation de la TVA
+ *    due, pas la TVA collectée · rien ne dit qu'une facture la porte (un
+ *    abonné basculé par l'échéancier, par exemple, est facturé sans Stripe Tax).
+ *  · Offre actuelle · vendue HT (CGV · « la TVA applicable (20 %) est ajoutée
+ *    le cas échéant »), mais son Checkout (`createCheckoutAction`) n'active ni
+ *    Stripe Tax (`automatic_tax`) ni taux de TVA · le code n'ajoute donc
+ *    aucune TVA au paiement, et le montant du prix Stripe posé dans le tableau
+ *    de bord (`STRIPE_PRICE_CORE`…) n'est jamais lu · `null`, la TVA de cette
+ *    offre n'est pas connue (`LIBELLE_TVA_NON_CONNUE`). Rien n'est supposé.
+ */
+export function ttcMensuel(forfait: string, prix: number, facturation?: FacturationPlateforme | null): number | null {
+  if (!estForfaitV2(forfait)) return null;
+  return centimes(facturation === 'annuel' ? prix * (1 - REMISE_ANNUELLE_V2) : prix);
+}
+
+/** Ce qu'affiche une TVA (ou un TTC) que le code ne connaît pas · l'offre actuelle (`ttcMensuel`). */
+export const LIBELLE_TVA_NON_CONNUE = 'TVA non connue';
+
+/**
+ * La TVA de l'offre V2 est retirée au taux de référence (`TVA_REFERENCE`,
+ * France) · une APPROXIMATION, dite à l'écran à côté de chaque montant de TVA.
+ */
+export const NOTE_TVA_REFERENCE = `TVA due estimée · retirée du TTC au taux de référence ${Math.round(TVA_REFERENCE * 100)} % (France), une approximation : un client d’un autre pays paie le même TTC avec la TVA que Stripe Tax y applique (parfois aucune) ; un professionnel de l’UE en autoliquidation n’en paie aucune.`;
+
+/** Pourquoi la TVA de l'offre actuelle n'est pas connue · dit à l'écran (`ttcMensuel`). */
+export const NOTE_TVA_OFFRE_ACTUELLE = 'Offre actuelle · vendue HT (CGV), mais le paiement n’active ni Stripe Tax ni taux de TVA, et le montant du prix Stripe n’est pas lu par l’outil · TVA non connue.';
 
 /** « 99 € HT », « 49 € TTC », « Gratuit » · le prix catalogue d'une formule et sa base, dite. */
 export function libellePrixForfait(forfait: string, prix: number): string {
@@ -153,6 +187,10 @@ export interface LigneForfait {
   mrr: number;
   /** Frais de paiement du mois des abonnés de la formule, sur le montant prélevé (`fraisPaiementAbonnementMois`). Absent · calculés au prix catalogue mensuel. */
   fraisPaiementMois?: number;
+  /** TTC au tarif, par mois, des abonnés de la formule (prix catalogue, retards compris) · `null` quand la TVA n'est pas connue (offre actuelle, `ttcMensuel`). */
+  ttc?: number | null;
+  /** TVA due estimée par mois (TTC au tarif − HT, taux de référence) · `null` quand elle n'est pas connue. */
+  tva?: number | null;
 }
 
 export interface MrrPlateforme {
@@ -168,6 +206,7 @@ export interface MrrPlateforme {
 export function mrrPlateforme(espaces: readonly EspacePlateforme[], t: TarifsPlateforme): MrrPlateforme {
   const parForfait: LigneForfait[] = t.ordre.filter((f) => prixForfait(t, f) > 0).map((f) => ({
     forfait: f, libelle: libelleForfait(t, f), prix: prixForfait(t, f), prixHt: revenuMensuelHt(f, prixForfait(t, f), 'mensuel'), credits: t.credits[f] ?? 0, abonnes: 0, mrr: 0, fraisPaiementMois: 0,
+    ttc: estForfaitV2(f) ? 0 : null, tva: estForfaitV2(f) ? 0 : null,
   }));
   let mrr = 0, payants = 0;
   for (const e of espaces) {
@@ -175,10 +214,77 @@ export function mrrPlateforme(espaces: readonly EspacePlateforme[], t: TarifsPla
     const l = parForfait.find((x) => x.forfait === e.forfait);
     const p = mrrEspace(e, t);
     mrr += p; payants += 1;
-    if (l) { l.abonnes += 1; l.mrr = centimes(l.mrr + p); l.fraisPaiementMois = (l.fraisPaiementMois ?? 0) + fraisPaiementAbonnementMois(e.forfait, prixForfait(t, e.forfait), e.facturation); }
+    if (l) {
+      l.abonnes += 1; l.mrr = centimes(l.mrr + p);
+      l.fraisPaiementMois = (l.fraisPaiementMois ?? 0) + fraisPaiementAbonnementMois(e.forfait, prixForfait(t, e.forfait), e.facturation);
+      const ttc = ttcMensuel(e.forfait, prixForfait(t, e.forfait), e.facturation);
+      if (l.ttc != null && ttc != null) { l.ttc = centimes(l.ttc + ttc); l.tva = centimes(l.ttc - l.mrr); }
+    }
   }
   mrr = centimes(mrr);
   return { mrr, arr: centimes(mrr * 12), payants, arpu: payants ? mrr / payants : null, parForfait };
+}
+
+export interface LigneTvaOffre {
+  offre: 'actuelle' | 'v2';
+  libelle: string;
+  /** Base de vente · l'offre actuelle est vendue HT, l'offre V2 TTC (CGV). */
+  base: 'HT' | 'TTC';
+  abonnes: number;
+  mrrHt: number;
+  /** `null` · TVA non connue (offre actuelle). */
+  ttc: number | null;
+  tva: number | null;
+}
+
+export interface TvaPlateforme {
+  /** Les deux offres, l'actuelle puis la V2 · une offre sans formule payante dans les tarifs n'apparaît pas. */
+  offres: LigneTvaOffre[];
+  mrrHt: number;
+  /** TTC et TVA des seules offres dont la TVA est connue. */
+  ttcConnu: number;
+  tvaConnue: number;
+  /** Un abonné payant porte une TVA non connue · les totaux TTC et TVA n'en tiennent pas compte. */
+  partiel: boolean;
+}
+
+/**
+ * La TVA par offre, à côté du MRR HT · jamais mêlée au revenu (décision du
+ * 03/12 · « le MRR hors taxes, et toutes les informations sur la TVA »). Lu
+ * sur les lignes de `mrrPlateforme` · les mêmes abonnés, les mêmes arrondis.
+ */
+export function tvaPlateforme(parForfait: readonly LigneForfait[]): TvaPlateforme {
+  const offres: LigneTvaOffre[] = [];
+  for (const [offre, libelle, base] of [['actuelle', 'Offre actuelle', 'HT'], ['v2', 'Offre V2', 'TTC']] as const) {
+    const lignes = parForfait.filter((l) => estForfaitV2(l.forfait) === (offre === 'v2'));
+    if (!lignes.length) continue;
+    const connue = lignes.every((l) => l.ttc != null);
+    offres.push({
+      offre, libelle, base,
+      abonnes: lignes.reduce((s, l) => s + l.abonnes, 0),
+      mrrHt: centimes(lignes.reduce((s, l) => s + l.mrr, 0)),
+      ttc: connue ? centimes(lignes.reduce((s, l) => s + (l.ttc ?? 0), 0)) : null,
+      tva: connue ? centimes(lignes.reduce((s, l) => s + (l.tva ?? 0), 0)) : null,
+    });
+  }
+  return {
+    offres,
+    mrrHt: centimes(offres.reduce((s, o) => s + o.mrrHt, 0)),
+    ttcConnu: centimes(offres.reduce((s, o) => s + (o.ttc ?? 0), 0)),
+    tvaConnue: centimes(offres.reduce((s, o) => s + (o.tva ?? 0), 0)),
+    partiel: offres.some((o) => o.ttc == null && o.abonnes > 0),
+  };
+}
+
+/**
+ * Un montant de TVA ou de TTC dit en une ligne · « 32,05 € », ou « 32,05 € ·
+ * offre actuelle : TVA non connue » quand un abonné de l'offre actuelle
+ * compte, ou « TVA non connue » quand rien n'est connu.
+ */
+export function resumeTva(montantConnu: number, t: Pick<TvaPlateforme, 'partiel' | 'offres'>): string {
+  if (!t.partiel) return adminEuros(montantConnu);
+  const connuCompte = t.offres.some((o) => o.ttc != null && o.abonnes > 0);
+  return connuCompte ? `${adminEuros(montantConnu)} · offre actuelle : ${LIBELLE_TVA_NON_CONNUE}` : LIBELLE_TVA_NON_CONNUE;
 }
 
 /** Nombre d'espaces par formule (payants ou non) · l'écran des forfaits. */
