@@ -11,10 +11,13 @@ function resoudre(css: string, vw: number): number {
   const sansSure = css.replace(/env\([^)]*\)/g, '0px');
   const px = (t: string): number => {
     const e = t.trim();
-    // Une somme au premier niveau (hors parenthèses) d'abord.
-    let p = 0;
-    for (let i = 0; i < e.length; i++) { const c = e[i]; if (c === '(') p++; else if (c === ')') p--; else if (p === 0 && e.startsWith(' + ', i)) return px(e.slice(0, i)) + px(e.slice(i + 3)); }
+    // Une somme ou une différence au premier niveau (hors parenthèses) d'abord · la dernière, de gauche à droite.
+    let p = 0, op = -1;
+    for (let i = 0; i < e.length; i++) { const c = e[i]; if (c === '(') p++; else if (c === ')') p--; else if (p === 0 && (e.startsWith(' + ', i) || e.startsWith(' - ', i))) op = i; }
+    if (op >= 0) return e[op + 1] === '+' ? px(e.slice(0, op)) + px(e.slice(op + 3)) : px(e.slice(0, op)) - px(e.slice(op + 3));
     if (/^max\(/.test(e)) return Math.max(...decouper(e.slice(4, -1)).map(px));
+    if (/^min\(/.test(e)) return Math.min(...decouper(e.slice(4, -1)).map(px));
+    if (/^[\d.]+vw$/.test(e)) return (Number.parseFloat(e) * vw) / 100;
     if (/^calc\(/.test(e)) return px(e.slice(5, -1));
     if (/^clamp\(/.test(e)) { const [a, v, b] = decouper(e.slice(6, -1)).map(px); return Math.max(a!, Math.min(v!, b!)); }
     const produit = /^\((.+)\)\s\*\s(\d+)$/.exec(e);
@@ -96,6 +99,23 @@ describe('Spatial · couches basses de la coquille (rail, orbe, barre d’action
       const haut = vh - C.sheetBas - Math.min(10_000, vh - Number(m![1]));
       expect(haut, `à ${vh} px de haut, la feuille déborde par le haut`).toBeGreaterThanOrEqual(C.sheetMargeHaut);
     }
+  });
+
+  it('au téléphone, la feuille (« Tous les modules », marques) est centrée · les marges de l’application tant qu’elle remplit la largeur, centrée à 360 px au-delà', () => {
+    const f = feuilleTelephone();
+    expect([typeof f.right, typeof f.width], 'la feuille du téléphone ne pose ni marge ni largeur · la maquette la laisse à 10 px à gauche, 22 à droite').toEqual(['string', 'string']);
+    for (const vw of [320, 360, 375, 384, 390, 414, 430, 568, 667, 760]) {
+      const droite = resoudre(f.right, vw);
+      const largeur = resoudre(f.width, vw);
+      const gauche = vw - droite - largeur;
+      expect([vw, gauche], `à ${vw} px, la feuille est décalée · ${gauche} px à gauche, ${droite} à droite`).toEqual([vw, droite]);
+      expect(largeur, `à ${vw} px, la feuille dépasse sa largeur de la maquette`).toBeLessThanOrEqual(C.sheetLargeurMax);
+      if (vw - 2 * C.appMargeTelephone <= C.sheetLargeurMax) expect(droite, `à ${vw} px, la feuille ne prend pas la marge de l’application au téléphone`).toBe(C.appMargeTelephone);
+      else expect(largeur, `à ${vw} px, la feuille n’a plus sa largeur de la maquette`).toBe(C.sheetLargeurMax);
+    }
+    // Relevé (main f670c259) · la maquette laissait 10 px à gauche et 22 à droite à 390 et 360 px.
+    const maquette = (vw: number) => vw - C.sheetDroiteMaquette - Math.min(C.sheetLargeurMax, vw - C.sheetRetraitLargeur);
+    expect([maquette(390), maquette(360)], 'la cause relevée a changé · relire le tableau de `feuilleTelephone`').toEqual([10, 10]);
   });
 
   it('au téléphone, la cloche et le profil prennent la marge de l’application · la cloche centrée jusqu’à 454 px, le profil jusqu’à 384, alignés à droite au-delà', () => {

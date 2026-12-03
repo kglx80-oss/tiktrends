@@ -153,8 +153,8 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
   const [railOuvert, setRailOuvert] = useState(d.railOuvert);
   const [panneau, setPanneau] = useState<PanneauSpatial>(null);
   // La feuille des marques ouverte par le sélecteur du rail (bureau) · ancrée
-  // sous lui. Au téléphone, l'ancre ne compte pas · la feuille reste à sa
-  // place de la maquette, bornée à l'écran (`feuilleTelephone`).
+  // sous lui. Au téléphone, l'ancre ne compte pas · la feuille reste en bas,
+  // centrée sur les marges de l'application et bornée à l'écran (`feuilleTelephone`).
   const [ancreMarques, setAncreMarques] = useState<ReturnType<typeof ancrageSousDeclencheur> | null>(null);
   const [palette, setPalette] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
