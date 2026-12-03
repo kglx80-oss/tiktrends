@@ -1,19 +1,23 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 /**
- * L1/L3 · le texte des styles reste SERVEUR. Next transpile `@tiktrends/core`
- * pour le navigateur et embarque tout module ATTEINT depuis son baril (un
- * module évalué au chargement ne s'élague pas). Ne pas exporter le catalogue
- * ne suffit donc pas : aucun module du baril ne doit l'IMPORTER (valeur), même
- * indirectement · c'est par là que `fal-image.ts` l'aurait fait partir.
+ * Le texte des styles reste SERVEUR. Next transpile `@tiktrends/core` pour le
+ * navigateur et embarque tout module ATTEINT depuis son baril (un module
+ * évalué au chargement ne s'élague pas). Ne pas exporter le catalogue ne
+ * suffit donc pas : aucun module du baril ne doit l'IMPORTER (valeur, ou
+ * import à effet de bord), même indirectement.
  *
  * Garde de RÉSULTAT · le graphe d'import réel, relu depuis `src/index.ts`
- * (les `import type` sont effacés à la compilation et ne comptent pas).
+ * (les `import type` sont effacés à la compilation et ne comptent pas). Tout
+ * module de `src/studios/styles/` est secret, sauf ceux déclarés SANS TEXTE.
  */
 const SRC = resolve(__dirname, '..', 'src');
-const SECRETS = ['studios/styles/catalogue.ts', 'studios/styles/fige.ts', 'studios/styles/index.ts'];
+const DOSSIER_STYLES = join(SRC, 'studios', 'styles');
+/** Modules de `studios/styles/` qui ne portent aucun texte de style · seuls admis dans le baril. */
+const SANS_TEXTE = ['forme.ts'];
+const SECRETS = readdirSync(DOSSIER_STYLES).filter((n) => /\.tsx?$/.test(n) && !SANS_TEXTE.includes(n)).map((n) => join(DOSSIER_STYLES, n));
 
 function resoudre(depuis: string, spec: string): string | null {
   const base = resolve(dirname(depuis), spec);
@@ -21,17 +25,15 @@ function resoudre(depuis: string, spec: string): string | null {
   return null;
 }
 
-/** Les imports et réexports qui chargent du code à l'exécution · relatifs seulement (le noyau n'en a pas d'autres vers lui-même). */
+/** Les imports et réexports qui chargent du code à l'exécution · relatifs seulement. */
 function importsValeur(fichier: string): string[] {
   const texte = readFileSync(fichier, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const out: string[] = [];
   const re = /(?:^|\n)\s*(import|export)\s+(type\s+)?([\s\S]*?)\s*from\s*['"](\.[^'"]+)['"]|(?:^|\n)\s*import\s*['"](\.[^'"]+)['"]/g;
   for (let m = re.exec(texte); m; m = re.exec(texte)) {
-    if (m[5]) { out.push(m[5]); continue; }
+    if (m[5]) { out.push(m[5]); continue; } // import à effet de bord
     if (m[2]) continue; // `import type … from` / `export type … from` : effacé
-    const liste = m[3] ?? '';
-    // `import { type A, type B } from` : uniquement des types, effacé.
-    const accolades = /^\{([\s\S]*)\}$/.exec(liste.trim());
+    const accolades = /^\{([\s\S]*)\}$/.exec((m[3] ?? '').trim());
     if (accolades && accolades[1]!.split(',').map((x) => x.trim()).filter(Boolean).every((x) => x.startsWith('type '))) continue;
     out.push(m[4]!);
   }
@@ -51,15 +53,15 @@ function graphe(entree: string): Map<string, string> {
   return vus;
 }
 
-describe('le baril du noyau n’atteint pas le catalogue des styles', () => {
-  it('aucun module atteint depuis src/index.ts n’importe le catalogue ni ce qui le lit', () => {
+describe('le baril du noyau n’atteint aucun module de texte de style', () => {
+  it('aucun module atteint depuis src/index.ts n’importe un module secret de studios/styles/', () => {
     const atteints = graphe(join(SRC, 'index.ts'));
     expect(atteints.size, 'graphe d’import anormalement petit · le lecteur ne suit plus les imports').toBeGreaterThan(300);
-    for (const s of SECRETS) {
-      const p = join(SRC, s);
-      expect(atteints.has(p), `${s} est atteint depuis le baril (importé par ${atteints.get(p)}) · le texte des styles part dans le JS client`).toBe(false);
+    expect(SECRETS.length, 'aucun module secret trouvé dans studios/styles/').toBeGreaterThan(0);
+    for (const p of SECRETS) {
+      expect(atteints.has(p), `${relative(SRC, p)} est atteint depuis le baril (importé par ${atteints.get(p)}) · le texte des styles part dans le JS client`).toBe(false);
     }
-    // La forme (sans texte) y est, elle.
-    expect(atteints.has(join(SRC, 'studios/styles/forme.ts'))).toBe(true);
+    // L3 · la FORME d'un style figé (sans texte) est, elle, atteinte depuis le baril.
+    expect(atteints.has(join(DOSSIER_STYLES, 'forme.ts'))).toBe(true);
   });
 });

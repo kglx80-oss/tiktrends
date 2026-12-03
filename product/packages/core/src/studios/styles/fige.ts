@@ -12,7 +12,9 @@
  *  · en conflit, la charte de la marque gagne · elle est posée APRÈS le style,
  *    précédée d'une phrase qui la déclare prioritaire (`sectionStyle`) ;
  *  · le texte du style reste côté serveur · seuls son identifiant et sa
- *    version peuvent être montrés ;
+ *    version peuvent être montrés. AUJOURD'HUI, seules les 8 recettes en sont
+ *    protégées : les fragments des 14 directions viennent d'`AD_DIRECTIONS`,
+ *    exporté par le baril avant ce lot (fuite antérieure, PR dédiée) ;
  *  · un choix automatique (lots L2/L5) se branche par `choix` · ni le bloc ni
  *    la forme de l'instantané ne changent ;
  *  · le style se fige au niveau du PROJET · le bloc ne dépend que de

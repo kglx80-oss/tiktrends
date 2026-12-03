@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
-  CATALOGUE_STYLES, blocStyle, empreinteStyle, styleParId, styleAdmis, violationsCatalogueStyles, MODES_STYLE,
+  CATALOGUE_STYLES, blocStyle, empreinteStyle, formeEmpreinteStyle, styleParId, styleAdmis, violationsCatalogueStyles, MODES_STYLE, VERSIONS_DIRECTIONS,
   type StyleCreatif,
 } from '../src/studios/styles/catalogue';
 import { AD_DIRECTIONS, directionPrompt, directionScenePrompt } from '../src/ad-directions';
+import { empreinteContenu } from '../src/studios/version';
 
 /** Les 14 clés des directions, telles que les recettes produites et les essais d'ambiance les consignent. */
 const CLES_HISTORIQUES = [
@@ -134,6 +135,21 @@ describe('L1 · catalogue unique des styles', () => {
       expect(EMPREINTES_CONSIGNEES[cle], `style « ${cle} » : version non consignée · ajoute son empreinte à EMPREINTES_CONSIGNEES`).toBeDefined();
       expect(empreinteStyle(s), `style « ${cle} » : texte modifié sans monter sa version`).toBe(EMPREINTES_CONSIGNEES[cle]);
     }
+  });
+
+  it('l’empreinte hache le texte RÉELLEMENT envoyé · la forme hachée porte blocStyle(s, m) pour chaque mode admis (sans la table)', () => {
+    for (const s of CATALOGUE_STYLES) {
+      const forme = formeEmpreinteStyle(s);
+      expect(empreinteStyle(s), `style « ${s.id} » : l’empreinte ne hache pas la forme exposée`).toBe(empreinteContenu(forme));
+      for (const m of s.modes) {
+        expect(forme.blocs.some(([mode, bloc]) => mode === m && bloc === blocStyle(s, m)), `style « ${s.id} » : le bloc ${m} envoyé n’est pas dans la forme hachée`).toBe(true);
+      }
+      expect(forme.blocs.map(([mode]) => mode)).toEqual([...s.modes]);
+    }
+  });
+
+  it('chaque direction a SA version, écrite en littéral · ni direction sans version, ni version orpheline', () => {
+    expect(Object.keys(VERSIONS_DIRECTIONS).sort(), 'VERSIONS_DIRECTIONS ne couvre pas exactement AD_DIRECTIONS').toEqual(AD_DIRECTIONS.map((d) => d.key).sort());
   });
 
   it('l’empreinte couvre le gabarit du bloc · un libellé ou un séparateur changé la change', () => {
