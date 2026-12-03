@@ -27,6 +27,38 @@ const COLONNES_RENTABILITE = '1.3fr .8fr 1fr 1.2fr 1fr 1.4fr .8fr 1fr';
 const TEINTES = ['#8fd8ff', 'var(--acc)', '#f6c98b', '#c4b5fd', '#f9a8d4', '#a7f3d0'] as const;
 
 const COLONNES_FORMULES = '1.1fr .9fr .7fr 1fr 1.4fr 1fr 1fr';
+const COLONNES_TVA = '1.2fr 1fr .7fr 1fr 1.3fr 1.3fr';
+
+/**
+ * « TVA » · hors maquette (décision du 03/12) · à côté du MRR HT, la TVA
+ * collectée et le TTC encaissé par mois, par offre puis par formule. Règle et
+ * textes au noyau (`tableTvaTour`). Absent, rien ne s'affiche.
+ */
+export interface PropsTva {
+  lignes: ReadonlyArray<{ cle: string; niveau: 'offre' | 'forfait' | 'total'; libelle: string; base: string; abonnes: string; mrr: string; tva: string; ttc: string }>;
+  notes: readonly string[];
+}
+
+function Tva(p: PropsTva) {
+  return (
+    <section className="tile sec" data-section="tva">
+      <div className="sech"><h2>TVA · à côté du MRR HT</h2><span className="faint" style={{ fontSize: '12.5px' }}>Par mois · un annuel est ramené au mois · le MRR reste hors taxes</span></div>
+      <div className="atable" data-table="tva" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.defauts)}>
+        <div className="atr ath" style={{ gridTemplateColumns: COLONNES_TVA }}><span>Offre · formule</span><span>Vente</span><span>Abonnés</span><span>MRR HT</span><span title={p.notes[0]}>TVA collectée</span><span>TTC encaissé</span></div>
+        {p.lignes.map((l) => {
+          const fort = l.niveau !== 'forfait';
+          return (
+            <div className="atr" style={{ gridTemplateColumns: COLONNES_TVA }} key={l.cle} data-tva={l.cle}>
+              <span style={l.niveau === 'forfait' ? { paddingLeft: 14 } : undefined}>{fort ? <b>{l.libelle}</b> : l.libelle}</span>
+              <span>{l.base}</span><span>{l.abonnes}</span><span>{fort ? <b>{l.mrr}</b> : l.mrr}</span><span>{l.tva}</span><span>{l.ttc}</span>
+            </div>
+          );
+        })}
+      </div>
+      {p.notes.map((n) => <div className="rvnote" key={n} style={{ margin: '10px 0 0' }}><Ic n="bulb" /><span>{n}</span></div>)}
+    </section>
+  );
+}
 
 /**
  * « Finance · MRR & marges » · les indicateurs de l'ancienne page
@@ -98,6 +130,8 @@ export interface PropsRevenus {
   exportRentabilite: EtatExport;
   /** Hors maquette · les indicateurs de l'ancienne page Finance · absent, rien ne s'affiche. */
   financeFormules?: PropsFinanceFormules;
+  /** Hors maquette · la TVA à côté du MRR HT (décision du 03/12) · absente, rien ne s'affiche. */
+  tva?: PropsTva;
 }
 
 export function Revenus(p: PropsRevenus) {
@@ -120,6 +154,7 @@ export function Revenus(p: PropsRevenus) {
           {p.repartition.note && <div className="rvnote"><Ic n="bulb" /><span>{p.repartition.note}</span></div>}
         </section>
       </div>
+      {p.tva && <Tva {...p.tva} />}
       <section className="tile sec">
         <div className="sech"><h2>Rentabilité par abonnement</h2><span className="faint" style={{ fontSize: '12.5px' }}>Marge = prix − coût IA si toute l’allocation est consommée − frais de paiement</span><BoutonExportTour entree={{ ecran: 'rentabilite' }} etat={p.exportRentabilite} unite={{ un: 'forfait', plusieurs: 'forfaits' }} /></div>
         <div className="atable" data-table="rentabilite" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.rentabiliteRevenus)}>

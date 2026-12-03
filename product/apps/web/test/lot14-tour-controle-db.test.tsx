@@ -171,8 +171,11 @@ describe('Lot 14 · exports · la table affichée, neutralisée, sans fuite', ()
     const r = await exporterTourAction({ ecran: 'rentabilite' });
     if (!r.ok) throw new Error(r.message);
     const [entete, ...lignes] = relire(r.csv);
-    expect(entete).toEqual(['Forfait', 'Prix', 'Abonnés', 'MRR HT', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV']);
-    expect(lignes.map(([f, p, ...reste]) => [`${f} ${p}`, ...reste]), 'l’export n’est pas la table de rentabilité').toEqual(affichees);
+    expect(entete).toEqual(['Forfait', 'Prix', 'Abonnés', 'MRR HT', 'TVA / mois', 'TTC / mois', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV']);
+    // La TVA et le TTC de chaque formule (03/12) · les cellules de la table « TVA » de Revenus, à côté du MRR HT.
+    expect(lignes.map(([f, p, ab, mrr, , , ...reste]) => [`${f} ${p}`, ab, mrr, ...reste]), 'l’export n’est pas la table de rentabilité').toEqual(affichees);
+    const tva = Object.fromEntries([...d.querySelectorAll('[data-table="tva"] [data-tva]')].map((r) => [r.children[0]!.textContent, [...r.children].slice(4).map((c) => c.textContent)]));
+    expect(lignes.map(([, , , , t, ttc]) => [t, ttc]), 'la TVA de l’export n’est pas celle de la table « TVA »').toEqual(lignes.map(([f]) => tva[f!]));
     expect(d.querySelector('[data-export="rentabilite"]')!.textContent).toContain('Exporter (CSV)');
   });
 });

@@ -22,10 +22,11 @@ import { VALEUR_ABSENTE } from '../../ponctuation-ecran';
 import { adminDateCourte, adminEuros, adminNombre, adminPourcent } from './format';
 import type { RentabiliteForfait } from './finances';
 import {
-  CLASSE_RISQUE, JOURS_INACTIVITE, enDefautDePaiement, estEnEssai, estPayant, libelleForfait, libellePrixForfait, libelleRisque, mrrEspace, niveauRisque,
-  partCreditsUtilises, prixForfait, signauxRisque,
-  type EspacePlateforme, type TarifsPlateforme,
+  CLASSE_RISQUE, JOURS_INACTIVITE, LIBELLE_TVA_NON_CONNUE, NOTE_TVA_OFFRE_ACTUELLE, NOTE_TVA_REFERENCE, enDefautDePaiement, estEnEssai, estPayant, libelleForfait,
+  libellePrixForfait, libelleRisque, mrrEspace, niveauRisque, partCreditsUtilises, prixForfait, resumeTva, signauxRisque, tvaPlateforme,
+  type EspacePlateforme, type LigneForfait, type TarifsPlateforme,
 } from './plateforme';
+import { estForfaitV2 } from '../../offre/forfaits';
 
 const JOUR = 86_400_000;
 
@@ -331,17 +332,50 @@ export function tableComptesTour(espaces: readonly EspacePlateforme[], t: Tarifs
   return { segments, segment, q, filtrees, page: paginer(filtrees, f.page ?? 1) };
 }
 
-/** Une ligne de « Rentabilité par abonnement » · les textes de la table. */
-export interface LigneRentabiliteTour { libelle: string; prix: string; abonnes: string; mrr: string; coutIa: string; frais: string; marge: number; margeTexte: string; churn: string; ltv: string }
+/** Une TVA ou un TTC connu, ou « TVA non connue » (offre actuelle · `ttcMensuel`). */
+const texteTva = (n: number | null | undefined) => (n == null ? LIBELLE_TVA_NON_CONNUE : adminEuros(n));
+
+/** Une ligne de « Rentabilité par abonnement » · les textes de la table, et la TVA de la formule pour l'export (table « TVA »). */
+export interface LigneRentabiliteTour { libelle: string; prix: string; abonnes: string; mrr: string; tva: string; ttc: string; coutIa: string; frais: string; marge: number; margeTexte: string; churn: string; ltv: string }
 
 export function ligneRentabiliteTour(r: RentabiliteForfait): LigneRentabiliteTour {
   return {
-    libelle: r.libelle, prix: libellePrixForfait(r.forfait, r.prix), abonnes: adminNombre(r.abonnes), mrr: adminEuros(r.mrr),
+    libelle: r.libelle, prix: libellePrixForfait(r.forfait, r.prix), abonnes: adminNombre(r.abonnes), mrr: adminEuros(r.mrr), tva: texteTva(r.tva), ttc: texteTva(r.ttc),
     coutIa: adminEuros(r.coutIaPireCas, 2), frais: adminEuros(r.fraisPaiement, 2), marge: r.margePct, margeTexte: adminPourcent(r.margePct),
     churn: VALEUR_ABSENTE, ltv: VALEUR_ABSENTE,
   };
 }
 
-/** La première cellule de la table réunit le forfait et son prix · l'export les sépare en deux colonnes. */
-export const COLONNES_RENTABILITE_TOUR = ['Forfait', 'Prix', 'Abonnés', 'MRR HT', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV'] as const;
-export const cellulesRentabiliteTour = (l: LigneRentabiliteTour): string[] => [l.libelle, l.prix, l.abonnes, l.mrr, l.coutIa, l.frais, l.margeTexte, l.churn, l.ltv];
+/**
+ * La première cellule de la table réunit le forfait et son prix · l'export les sépare en deux colonnes. La TVA
+ * et le TTC de chaque formule suivent le MRR HT · ce sont les cellules de la table « TVA » de Revenus
+ * (`tableTvaTour`), jamais mêlées au revenu.
+ */
+export const COLONNES_RENTABILITE_TOUR = ['Forfait', 'Prix', 'Abonnés', 'MRR HT', 'TVA / mois', 'TTC / mois', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV'] as const;
+export const cellulesRentabiliteTour = (l: LigneRentabiliteTour): string[] => [l.libelle, l.prix, l.abonnes, l.mrr, l.tva, l.ttc, l.coutIa, l.frais, l.margeTexte, l.churn, l.ltv];
+
+/** Une ligne de la table « TVA » (Revenus) · une offre, une de ses formules, ou le total. */
+export interface LigneTvaTour { cle: string; niveau: 'offre' | 'forfait' | 'total'; libelle: string; base: string; abonnes: string; mrr: string; tva: string; ttc: string }
+
+/**
+ * La table « TVA » de Revenus · chaque offre (sa base de vente, HT ou TTC),
+ * puis ses formules payantes, puis le total. Le MRR reste HT · la TVA
+ * collectée et le TTC encaissé sont à côté, par mois (un annuel ramené au
+ * mois). Les cellules d'une formule sont celles de l'export de rentabilité.
+ */
+export function tableTvaTour(parForfait: readonly LigneForfait[]): { lignes: LigneTvaTour[]; notes: string[] } {
+  const t = tvaPlateforme(parForfait);
+  const lignes: LigneTvaTour[] = [];
+  for (const o of t.offres) {
+    lignes.push({ cle: o.offre, niveau: 'offre', libelle: o.libelle, base: `Vendue ${o.base}`, abonnes: adminNombre(o.abonnes), mrr: adminEuros(o.mrrHt), tva: texteTva(o.tva), ttc: texteTva(o.ttc) });
+    for (const l of parForfait.filter((x) => estForfaitV2(x.forfait) === (o.offre === 'v2'))) {
+      lignes.push({ cle: l.forfait, niveau: 'forfait', libelle: l.libelle, base: libellePrixForfait(l.forfait, l.prix), abonnes: adminNombre(l.abonnes), mrr: adminEuros(l.mrr), tva: texteTva(l.tva), ttc: texteTva(l.ttc) });
+    }
+  }
+  lignes.push({
+    cle: 'total', niveau: 'total', libelle: 'Total', base: '', abonnes: adminNombre(t.offres.reduce((s, o) => s + o.abonnes, 0)), mrr: adminEuros(t.mrrHt),
+    tva: resumeTva(t.tvaConnue, t), ttc: resumeTva(t.ttcConnu, t),
+  });
+  const actuelle = t.offres.some((o) => o.offre === 'actuelle');
+  return { lignes, notes: [NOTE_TVA_REFERENCE, ...(actuelle ? [NOTE_TVA_OFFRE_ACTUELLE] : [])] };
+}

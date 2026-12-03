@@ -4,7 +4,7 @@ import {
   comptesARisque, coutsParFournisseur, estEnEssai, estPayant, etatAttente, fluxDirect, indicateursSav, inscriptions, ligneRisqueAffichee, ltvMoyenne,
   margeBrutePonderee, margesOperations, mrrPlateforme, niveauRisque, noteRepartitionMrr, parcoursInscription, partsMrr, rapprochementStripe,
   rentabiliteForfaits, resiliationsParMois, roleVoitRubrique, rubriquesApresBascule, signauxRisque, tauxChurn30, traceMrr, MARGE_CIBLE_PCT, VALEUR_ABSENTE,
-  libellePrixForfait, revenuMensuelHt, ORDRE_FORFAITS_PLATEFORME,
+  libellePrixForfait, revenuMensuelHt, ORDRE_FORFAITS_PLATEFORME, ttcMensuel, tvaPlateforme, resumeTva, LIBELLE_TVA_NON_CONNUE,
   type EspacePlateforme, type TarifsPlateforme, type TicketPlateforme,
 } from '../src';
 
@@ -292,6 +292,26 @@ describe('Tour de contrôle · revenu mensuel HT des deux offres', () => {
     expect(m.payants).toBe(3);
     expect(m.mrr).toBe(235.08);
     expect(m.parForfait.find((l) => l.forfait === 'agence')).toMatchObject({ abonnes: 1, mrr: 107.5, prix: 129, prixHt: 107.5 });
+  });
+  it('TVA (03/12) · V2 · TTC encaissé et TVA = TTC − HT ; offre actuelle · TVA non connue, jamais supposée nulle', () => {
+    expect(ttcMensuel('pro', 49, 'annuel')).toBe(34.3);
+    expect(ttcMensuel('agence', 129, 'mensuel')).toBe(129);
+    expect(ttcMensuel('core', 99, 'mensuel'), 'le Checkout de l’offre actuelle n’ajoute aucune TVA et le prix Stripe n’est pas lu').toBeNull();
+    const t = { ordre: ORDRE_FORFAITS_PLATEFORME, libelles: {}, prix: { core: 99, agence: 129, pro: 49 }, credits: {} };
+    const e = (id: string, forfait: string, facturation: 'mensuel' | 'annuel' | null) => ({
+      id, nom: id, forfait, type: 'normal', creeLe: new Date(), onboardeLe: null, essaiFinLe: null, abonnementStripe: true, statutAbonnement: 'active', facturation,
+      solde: 1, conso30: 0, aConsomme: false, derniereActivite: null, ticketsSansReponse: 0, profil: null,
+    });
+    const m = mrrPlateforme([e('a', 'core', null), e('b', 'agence', 'mensuel'), e('c', 'pro', 'annuel')], t);
+    const tva = tvaPlateforme(m.parForfait);
+    // Agence 129 − 107,50 = 21,50 ; Pro annuel 34,30 − 28,58 = 5,72.
+    expect(tva.offres.map((o) => [o.offre, o.base, o.mrrHt, o.ttc, o.tva])).toEqual([['actuelle', 'HT', 99, null, null], ['v2', 'TTC', 136.08, 163.3, 27.22]]);
+    expect([tva.mrrHt, tva.ttcConnu, tva.tvaConnue, tva.partiel]).toEqual([m.mrr, 163.3, 27.22, true]);
+    expect(resumeTva(tva.tvaConnue, tva)).toBe(`27,22 € · offre actuelle : ${LIBELLE_TVA_NON_CONNUE}`);
+    const seuleV2 = tvaPlateforme(mrrPlateforme([e('b', 'agence', 'mensuel')], t).parForfait);
+    expect(resumeTva(seuleV2.tvaConnue, seuleV2)).toBe('21,50 €');
+    const seuleActuelle = tvaPlateforme(mrrPlateforme([e('a', 'core', null)], t).parForfait);
+    expect(resumeTva(seuleActuelle.tvaConnue, seuleActuelle)).toBe(LIBELLE_TVA_NON_CONNUE);
   });
   it('marge · un Pro ANNUEL se lit sur son revenu remisé (28,58 € HT), pas sur le prix mensuel (40,83 € HT)', () => {
     // 7 000 crédits × 0,005 € ÷ 3 = 11,67 € de coût IA ; frais sur 28,58 € ; (28,58 − 11,67 − 1,13) ÷ 28,58 ≈ 55,2 %.
