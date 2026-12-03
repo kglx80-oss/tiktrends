@@ -44,7 +44,7 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
   return { ...actual, db: await pgMemoire(actual.schema as unknown as Record<string, unknown>) };
 });
 
-import { PAYMENT_FEE_FIXED_EUR, PAYMENT_FEE_PCT, analyzePlanRisk, creditMarkup, libelleRisque } from '@tiktrends/core';
+import { FRAIS_STRIPE_BILLING_PCT, PAYMENT_FEE_FIXED_EUR, PAYMENT_FEE_PCT, analyzePlanRisk, creditMarkup, libelleRisque } from '@tiktrends/core';
 import { avecSpatial } from './spatial/fournisseur';
 
 const env = { cap: process.env.AI_SPEND_CAP_USD };
@@ -55,7 +55,7 @@ const rendre = async (chemin: string, props: Record<string, unknown> = {}) => {
 };
 // Depuis le 03/12, la tuile affiche le pire cas frais compris, puis la marge au markup cible en second (`tdc-marge-plancher-db`).
 const MARGE = /Marge brute (\d+,\d) % (.+?) au markup cible : (\d+,\d) %/;
-const BASE_PIRE_CAS = 'Pire cas · allocation du mois seule, sur l’action débitée la moins margée, frais de traitement seuls';
+const BASE_PIRE_CAS = 'Pire cas · allocation du mois seule, sur l’action débitée la moins margée, frais de traitement et Stripe Billing · Stripe Tax non compté';
 
 beforeAll(async () => {
   process.env.AI_SPEND_CAP_USD = '10';
@@ -71,19 +71,19 @@ afterAll(() => { if (env.cap === undefined) delete process.env.AI_SPEND_CAP_USD;
 
 describe('Libellés de trésorerie · le mot dit le calcul', () => {
   it('le pire cas Core, frais compris, dollars convertis en euros', () => {
-    // `COST_MODEL.realEur` porte des DOLLARS (audit du 29/10) · converti à 0,92 €, le pire cas Core vaut 64,3 % (61,4 % sans conversion).
+    // `COST_MODEL.realEur` porte des DOLLARS (audit du 29/10) · converti à 0,92 €, frais de traitement et Stripe Billing (2,9 % + 0,7 % + 0,30 €) · le pire cas Core vaut 63,6 % (60,7 % sans conversion).
     const r = analyzePlanRisk('Core', 99, 20000);
-    const pireAvecFrais = ((99 - r.worstRealCostEur * 0.92 - (99 * PAYMENT_FEE_PCT + PAYMENT_FEE_FIXED_EUR)) / 99) * 100;
-    expect(Math.round(pireAvecFrais * 10) / 10).toBe(64.3);
+    const pireAvecFrais = ((99 - r.worstRealCostEur * 0.92 - (99 * (PAYMENT_FEE_PCT + FRAIS_STRIPE_BILLING_PCT) + PAYMENT_FEE_FIXED_EUR)) / 99) * 100;
+    expect(Math.round(pireAvecFrais * 10) / 10).toBe(63.6);
   });
 
   it('vue d’ensemble · « Marge brute » dit sa base · le pire cas frais compris, le markup cible en second', async () => {
     const t = await rendre('admin');
     const m = MARGE.exec(t);
     expect(m, 'tuile « Marge brute » absente').not.toBeNull();
-    expect(m![1]).toBe('64,3');
+    expect(m![1]).toBe('63,6');
     expect(m![2]!.trim(), 'la tuile ne dit pas la base exacte du calcul (pire cas sous hypothèse)').toBe(BASE_PIRE_CAS);
-    expect(m![3]).toBe('63,1');
+    expect(m![3]).toBe('62,4');
     expect(t).not.toMatch(/Pire cas · allocation pleine/);
     expect(t, 'un « coût moyen du barème » que `analyzePlanNet` ne calcule pas').not.toMatch(/coût moyen/);
   });

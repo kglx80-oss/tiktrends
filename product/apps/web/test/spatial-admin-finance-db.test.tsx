@@ -61,6 +61,9 @@ describe('Spatial · Revenus & MRR · indicateurs de l’ancienne page Finance',
     expect(kpi(sec, 'ARR')).toBe(eurosFinance(398 * 12));
     expect(kpi(sec, 'Bénéfice net / mois')).toBe(eurosFinance(net));
     expect(kpi(sec, 'Espaces sur formule payante')).toBe('2');
+    // Relecture #1181 · ce bloc compte les frais de traitement SEULS (sans Billing ni Tax), à la différence de la rentabilité · il le dit.
+    expect(sec, 'le bloc Finance ne dit pas qu’il compte les frais de traitement seuls').toContain('Après coût API, frais de traitement seuls, IS');
+    expect(texte(html), 'l’intro ne dit pas que Stripe Billing et Stripe Tax sont exclus de ce calcul').toContain('sans Stripe Billing ni Stripe Tax');
     expect(sec).toContain(`ARPA ${eurosFinance(199)}`);
     expect(sec).toContain('la définition du MRR reste à décider');
     // Par formule · une ligne par formule payante, ses clients et son net.

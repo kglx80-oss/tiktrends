@@ -136,10 +136,10 @@ describe('Tour de contrôle · churn, inscriptions, rapprochement', () => {
 describe('Tour de contrôle · rentabilité et coûts', () => {
   it('marge par formule · prix − coût IA pire cas − frais de paiement (modèle économique du code)', () => {
     const [core] = rentabiliteForfaits([{ forfait: 'core', libelle: 'Core', prix: 99, credits: 20000, abonnes: 1, mrr: 99 }], 3);
-    // 20 000 crédits (nouvelle unité) × 0,005 € ÷ 3 = 33,33 € · frais 99 × 2,9 % + 0,30 € = 3,171 €
+    // 20 000 crédits (nouvelle unité) × 0,005 € ÷ 3 = 33,33 € · frais 99 × (2,9 % + 0,7 % de Stripe Billing) + 0,30 € = 3,864 €
     expect(core!.coutIaPireCas).toBeCloseTo(33.333, 2);
-    expect(core!.fraisPaiement).toBeCloseTo(3.171, 3);
-    expect(core!.margePct).toBeCloseTo(((99 - 33.333 - 3.171) / 99) * 100, 1);
+    expect(core!.fraisPaiement).toBeCloseTo(3.864, 3);
+    expect(core!.margePct).toBeCloseTo(((99 - 33.333 - 3.864) / 99) * 100, 1);
   });
 
   it('marge pondérée par le MRR · `null` sans revenu', () => {
@@ -150,11 +150,11 @@ describe('Tour de contrôle · rentabilité et coûts', () => {
   it('tuile « Marge brute » · le pire cas (dollars convertis, barème du régime) en valeur, le markup cible en second (décision du 03/12)', () => {
     const core = [{ forfait: 'core', libelle: 'Core', prix: 99, credits: 20000, abonnes: 1, mrr: 99 }];
     const r = rentabiliteForfaits(core, 3);
-    // Pire cas · 20 000 crédits ÷ 200 (vidéo IA) × 0,35 $ × 0,92 = 32,20 € · (99 − 32,20 − 3,171) ÷ 99 = 64,27 %.
+    // Pire cas · 20 000 crédits ÷ 200 (vidéo IA) × 0,35 $ × 0,92 = 32,20 € · (99 − 32,20 − 3,864) ÷ 99 = 63,57 %.
     expect(r[0]!.coutIaPlancher).toBeCloseTo(32.2, 6);
-    expect(r[0]!.margePlancherPct).toBeCloseTo(((99 - 32.2 - 3.171) / 99) * 100, 6);
+    expect(r[0]!.margePlancherPct).toBeCloseTo(((99 - 32.2 - 3.864) / 99) * 100, 6);
     const tuile = margeBruteTuile(r);
-    expect([tuile.texte, tuile.second]).toEqual(['64,3 %', 'au markup cible : 63,1 %']);
+    expect([tuile.texte, tuile.second]).toEqual(['63,6 %', 'au markup cible : 62,4 %']);
     expect(tuile.base).toBe(BASE_MARGE_BRUTE);
     expect(margeBruteTuile([]).texte).toBe(VALEUR_ABSENTE);
     // Une formule V2 · barème actuel sans TARIFS_V2 (vidéo 200 crédits), BAREME_V2 avec (vidéo 325 crédits).
@@ -310,14 +310,15 @@ describe('Tour de contrôle · revenu mensuel HT des deux offres', () => {
     expect(m.mrr).toBe(235.08);
     expect(m.parForfait.find((l) => l.forfait === 'agence')).toMatchObject({ abonnes: 1, mrr: 107.5, prix: 129, prixHt: 107.5 });
   });
-  it('frais de paiement (03/12) · sur le montant PRÉLEVÉ · TTC pour V2, l’annuel une fois par an, l’offre actuelle inchangée', () => {
-    // Pro mensuel · 49 × 2,9 % + 0,30 = 1,721 € (sur le HT · 1,48 €) ; Pro annuel · (411,60 × 2,9 % + 0,30) ÷ 12 = 1,0197 €.
-    expect(fraisPaiementAbonnementMois('pro', 49, 'mensuel')).toBeCloseTo(1.721, 9);
-    expect(fraisPaiementAbonnementMois('pro', 49, 'annuel')).toBeCloseTo((411.6 * 0.029 + 0.3) / 12, 9);
-    expect(fraisPaiementAbonnementMois('core', 99, 'mensuel')).toBeCloseTo(3.171, 9);
+  it('frais de paiement (03/12) · sur le montant PRÉLEVÉ · TTC pour V2, l’annuel une fois par an, l’offre actuelle sur son HT · traitement + Stripe Billing, sans Stripe Tax', () => {
+    // Traitement + Stripe Billing (2,9 % + 0,7 %), sans Stripe Tax · Pro mensuel · 49 × 3,6 % + 0,30 = 2,064 € (1,721 € sans Billing) ;
+    // Pro annuel · (411,60 × 3,6 % + 0,30) ÷ 12 = 1,2598 € ; Core · 99 × 3,6 % + 0,30 = 3,864 € (Billing aussi, abonnement Stripe).
+    expect(fraisPaiementAbonnementMois('pro', 49, 'mensuel')).toBeCloseTo(2.064, 9);
+    expect(fraisPaiementAbonnementMois('pro', 49, 'annuel')).toBeCloseTo((411.6 * 0.036 + 0.3) / 12, 9);
+    expect(fraisPaiementAbonnementMois('core', 99, 'mensuel')).toBeCloseTo(3.864, 9);
     expect(fraisPaiementMois(0)).toBe(0);
     const [pro] = rentabiliteForfaits([{ forfait: 'pro', libelle: 'Pro', prix: 49, prixHt: 40.83, credits: 7000, abonnes: 0, mrr: 0 }], 3);
-    expect(pro!.fraisPaiement, 'sans abonné · le prix catalogue mensuel, prélevé TTC').toBeCloseTo(1.721, 9);
+    expect(pro!.fraisPaiement, 'sans abonné · le prix catalogue mensuel, prélevé TTC').toBeCloseTo(2.064, 9);
   });
 
   it('TVA (03/12) · V2 · TTC encaissé et TVA = TTC − HT ; offre actuelle · TVA non connue, jamais supposée nulle', () => {
@@ -342,7 +343,8 @@ describe('Tour de contrôle · revenu mensuel HT des deux offres', () => {
   });
   it('marge · un Pro ANNUEL se lit sur son revenu remisé (28,58 € HT), pas sur le prix mensuel (40,83 € HT)', () => {
     // 7 000 crédits × 0,005 € ÷ 3 = 11,67 € de coût IA ; frais sur 411,60 € TTC prélevés une fois par an (03/12) ·
-    // (411,60 × 2,9 % + 0,30) ÷ 12 = 1,02 € ; (28,58 − 11,67 − 1,02) ÷ 28,58 ≈ 55,6 % (55,2 % avec les frais sur le HT mensuel).
+    // (411,60 × (2,9 % + 0,7 % de Stripe Billing) + 0,30) ÷ 12 = 1,26 € ; (28,58 − 11,67 − 1,26) ÷ 28,58 ≈ 54,8 %
+    // (55,6 % sans Billing, 55,2 % avec les frais sur le HT mensuel).
     // Sur le prix mensuel non remisé · 67,8 %, une marge qui ne se recoupe pas avec le MRR de la même ligne.
     const t = { ordre: ORDRE_FORFAITS_PLATEFORME, libelles: {}, prix: { pro: 49 }, credits: { pro: 7000 } };
     const e = (id: string, facturation: 'mensuel' | 'annuel') => ({
@@ -352,7 +354,7 @@ describe('Tour de contrôle · revenu mensuel HT des deux offres', () => {
     const marge = (fac: 'mensuel' | 'annuel') => rentabiliteForfaits(mrrPlateforme([e('p', fac)], t).parForfait, 3).find((l) => l.forfait === 'pro')!;
     const annuel = marge('annuel');
     expect(annuel.mrr).toBe(28.58);
-    expect(Math.round(annuel.margePct * 10) / 10, 'la marge d’un annuel lit le prix mensuel non remisé').toBe(55.6);
+    expect(Math.round(annuel.margePct * 10) / 10, 'la marge d’un annuel lit le prix mensuel non remisé').toBe(54.8);
     // La ligne se recoupe · MRR − coût IA − frais = marge × MRR.
     expect(annuel.mrr - annuel.coutIaPireCas - annuel.fraisPaiement).toBeCloseTo((annuel.margePct / 100) * annuel.mrr, 6);
     // Sans abonné · la marge reste lisible, au prix catalogue mensuel HT.

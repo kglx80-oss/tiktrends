@@ -35,8 +35,9 @@ export const MARGE_CIBLE_PCT = Math.round(MARGE_CIBLE * 100);
  *  · Actions débitées seules · en régime actuel, des appels IA restent inclus
  *    sans débit (textes des Studios, Jarvis, contrôle visuel, radar) · leur
  *    coût n'entre pas ici.
- *  · Frais de traitement seuls · 2,9 % + 0,30 € (`PAYMENT_FEE_*`) · Stripe
- *    Billing et Stripe Tax ne sont pas comptés.
+ *  · Frais de traitement et Stripe Billing · 2,9 % + 0,7 % + 0,30 € sur le
+ *    montant prélevé (`fraisPaiementAbonnementMois`) · Stripe Tax n'est pas
+ *    compté · non appliqué aux abonnés basculés par l'échéancier.
  *
  * Le coût par crédit suit le barème du RÉGIME de la formule
  * (`regimeTarifaire` · `BAREME_V2` pour une formule V2 quand `TARIFS_V2` est
@@ -52,7 +53,7 @@ export const MARGE_CIBLE_PCT = Math.round(MARGE_CIBLE * 100);
  * euros (le barème suppose `crédits × 0,005 € ÷ markup` = coût en dollars),
  * non corrigé ici.
  */
-export const BASE_MARGE_BRUTE = 'Pire cas · allocation du mois seule, sur l’action débitée la moins margée, frais de traitement seuls';
+export const BASE_MARGE_BRUTE = 'Pire cas · allocation du mois seule, sur l’action débitée la moins margée, frais de traitement et Stripe Billing · Stripe Tax non compté';
 
 export interface RentabiliteForfait extends LigneForfait {
   /** Coût IA par abonné si toute l'allocation est consommée, au markup cible (€) · nom historique, ce n'est PAS un pire cas. */
@@ -90,7 +91,7 @@ export function rentabiliteForfaits(lignes: readonly LigneForfait[], markup?: nu
     // Lire `prixHt` seul donnait à un Pro annuel 67,8 % de marge sur 40,83 € qu'il ne paie pas (28,58 € HT par mois).
     const ht = l.abonnes > 0 ? l.mrr / l.abonnes : (l.prixHt ?? l.prix);
     // Les frais · sur le montant PRÉLEVÉ (décision du 03/12, comme Stripe) · le TTC d'une formule V2, l'échéance annuelle
-    // une fois par an · moyenne des abonnés de la formule. Sur le HT, un Pro mensuel payait 1,48 € de frais au lieu de 1,72 €.
+    // une fois par an · moyenne des abonnés de la formule. Sur le HT et sans Billing, un Pro mensuel payait 1,48 € de frais au lieu de 2,06 €.
     const frais = l.abonnes > 0 && l.fraisPaiementMois != null ? l.fraisPaiementMois / l.abonnes : fraisPaiementAbonnementMois(l.forfait, l.prix, 'mensuel');
     const n = analyzePlanNet(l.libelle, ht, l.credits, markup, undefined, frais);
     const pire = coutPireCasEur(l.libelle, ht, l.credits, regimeTarifaire(l.forfait, o.tarifsV2 ?? false));

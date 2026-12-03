@@ -11,6 +11,21 @@
  *    Stripe Billing sur les abonnements et Stripe Tax sur tout paiement taxé
  *    (tarifs publics Stripe, à vérifier dans le tableau de bord). En annuel,
  *    un seul paiement par an : les frais fixes sont étalés sur douze mois.
+ *    Ce que chaque écran compte, exactement (`fraisPaiementMois`) :
+ *      - grille V2 (`margeForfaitV2`, `tableauMargesV2`, `creditsMaxPourMarge`) ·
+ *        traitement + Billing + Tax · une souscription V2 par Checkout active
+ *        Stripe Tax (`automatic_tax`) ;
+ *      - recharges V2 (`margeRecharge`) · traitement + Tax, sans Billing
+ *        (paiement unique) ;
+ *      - Tour de contrôle (rentabilité, tuile « Marge brute », LTV ·
+ *        `fraisPaiementAbonnementMois`) · traitement + Billing, sur toute
+ *        formule prélevée par un abonnement Stripe (offre actuelle comprise) ·
+ *        Stripe Tax NON compté · il n'est pas appliqué aux abonnés basculés
+ *        par l'échéancier (`phasesBascule`, sans `automatic_tax`), et rien
+ *        dans les données ne les distingue d'une souscription V2.
+ *      - Crédits & marges (`credits-marges.ts`) et bloc Finance de Revenus
+ *        (`finance-formules.ts`) · `analyzePlanNet` par défaut · traitement
+ *        seul, sur le prix catalogue, sans Billing ni Tax (dit à l'écran).
  *  · PIRE CAS · 100 % des crédits consommés sur l'action la plus chère par
  *    crédit (`pireCoutEurParCreditV2`, au plus la borne), sur l'ANNUEL (−30 %).
  *
@@ -42,10 +57,11 @@ export const FRAIS_STRIPE_TAX_PCT = 0.005;
  * Les frais de paiement d'une échéance, ramenés au mois. Stripe les prend sur
  * le montant réellement PRÉLEVÉ · le TTC d'une offre vendue taxe incluse ·
  * une fois par échéance · en annuel, les frais fixes sont étalés sur douze
- * mois. `pct` · la part variable (le paiement seul par défaut ; Stripe Billing
- * et Stripe Tax s'y ajoutent pour la grille V2). La SEULE écriture de cette
- * règle · la marge V2, les recharges et la rentabilité du Tour de contrôle la
- * lisent ici.
+ * mois. `pct` · la part variable · le traitement seul par défaut
+ * (`PAYMENT_FEE_PCT`) ; chaque appelant y ajoute ce qui s'applique ·
+ * grille V2 · + Billing + Tax ; recharges · + Tax ; Tour de contrôle ·
+ * + Billing, sans Tax (voir l'en-tête du module). La SEULE écriture de cette
+ * règle.
  */
 export function fraisPaiementMois(montantPreleve: number, moisParEcheance = 1, pct = PAYMENT_FEE_PCT): number {
   return montantPreleve > 0 ? (montantPreleve * pct + PAYMENT_FEE_FIXED_EUR) / moisParEcheance : 0;
