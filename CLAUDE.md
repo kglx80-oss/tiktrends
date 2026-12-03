@@ -66,7 +66,8 @@ Produit en marque blanche : « Trendtrack » n'apparaît jamais à l'écran.
 leur orthographe.
 
 **La feuille Spatial est figée à l'octet** (`apps/web/spatial/spatial.css`,
-gardée par `apps/web/test/spatial/parite.ts`). Un correctif d'apparence passe
+gardée par `apps/web/test/spatial-fondation.test.tsx` ; les écarts déclarés
+vivent dans `apps/web/test/spatial/parite.ts`). Un correctif d'apparence passe
 par un style en ligne posé par la coquille (au téléphone, via `useTelephone`),
 ou par un correctif déclaré dans les gardes de parité · jamais par une édition
 de la feuille. La décision (combien de colonnes, quelle hauteur, quand
@@ -165,8 +166,8 @@ Le cœur des Studios (photo et vidéo) :
 
 L'ancien studio « Pubs IA » (`AssistantPub`, `AdsStudio`, `actions/ads.ts`)
 est retiré · `apps/web/app/studio/ads/page.tsx` ne fait que rediriger. Ne pas
-le rouvrir. `apps/web/lib/ad-render.tsx` sert encore (`app/api/ad/[id]`,
-déclinaisons des Studios) et porte un `RENDER_VERSION` qui entre dans la clé de
+le rouvrir. `apps/web/lib/ad-render.tsx` sert encore (`app/api/ad/[id]`, donc les
+créations historiques affichées dans les Studios) et porte un `RENDER_VERSION` qui entre dans la clé de
 cache S3. Un test refuse toute modification du fichier sans décider si
 l'apparence change · il dit quoi faire, le suivre.
 
@@ -184,8 +185,10 @@ Le raccordement V5 et les thèmes :
 | Cliquet des couleurs littérales (refuse toute hausse) | `apps/web/test/a4a-litteraux-cliquet.test.ts` |
 | Garde du tiret cadratin à l'écran | `packages/core/src/ponctuation-ecran.ts` |
 
-Toute couleur d'interface passe par un jeton de `tokens.css` · le cliquet fait
-échouer un test dès qu'un littéral `#hex`/`rgb()` reparaît. La bascule de thème
+Hors Spatial, toute couleur d'interface passe par un jeton de `tokens.css` · le
+cliquet fait échouer un test dès qu'un littéral `#hex`/`rgb()` reparaît dans
+`app/`, `components/` ou `lib/`. Il ne parcourt PAS `apps/web/spatial/`, qui
+porte ses propres couleurs. La bascule de thème
 vit dans la pop-up profil, pas dans l'en-tête.
 
 ## Les styles · décisions du propriétaire (02/12)
@@ -221,19 +224,21 @@ vit dans la pop-up profil, pas dans l'en-tête.
 - Au plus réel, toujours : un chiffre de trésorerie dit sa base (HT, TTC,
   hors frais, au markup) dans son libellé, et une garde rend la vraie page et
   recalcule le chiffre attendu à la main.
+- Une décision écrite ici n'est pas une preuve qu'elle est appliquée · vérifier
+  le code avant de s'y appuyer.
 - Règles dans `packages/core/src/spatial/admin/` (`plateforme.ts`,
   `finances.ts`) ; modèle économique dans `packages/core/src/economics.ts` et
   `packages/core/src/offre/`.
 
 ## Comment vérifier l'état réel
 
-Ne jamais l'affirmer de mémoire. Le serveur est un VPS OVH,
-`debian@51.255.39.79`, dépôt dans `/home/debian/tiktrends`. Un timer systemd
+Ne jamais l'affirmer de mémoire. Le serveur est un VPS OVH (adresse connue du
+propriétaire), dépôt dans `/home/debian/tiktrends`. Un timer systemd
 (`tiktrends-deploy.timer`) tire et redéploie chaque minute. Le propriétaire a
 l'accès SSH, pas la session.
 
 - Migrations appliquées : les compter en base et les comparer à
-  `drizzle/meta/_journal.json`.
+  `packages/db/drizzle/meta/_journal.json`.
 - Version en ligne : comparer le commit du VPS à `origin/main`.
 - Dépense : l'écran Jarvis l'affiche au propriétaire.
 
