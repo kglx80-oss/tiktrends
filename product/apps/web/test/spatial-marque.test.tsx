@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
 import { FournisseurSpatial, type CtxSpatial } from '../spatial/coquille/contexte';
 import { Marque } from '../spatial/vues/marque/Marque';
 import { Identite } from '../spatial/vues/marque/Identite';
-import { Offre } from '../spatial/vues/marque/Offre';
+import { Offre, TITRE_PRODUIT_MIN } from '../spatial/vues/marque/Offre';
 import { Personas } from '../spatial/vues/marque/Personas';
 import { Regles } from '../spatial/vues/marque/Regles';
 import { sousNavMarque, type PropsFaviconMarque, type PropsSyncSite } from '../spatial/vues/marque/base';
@@ -60,11 +60,12 @@ const VALEURS_LONGUES = {
   chips: { selecteur: '.brand .chips > .pill', style: PASTILLE, motif: '« Peut affirmer » · la promesse était rognée net au bord de la tuile' },
   produit: { selecteur: '.prod > div', style: ['min-width', 'overflow-wrap'], motif: 'le nom du produit phare passe à la ligne à côté de sa photo' },
   audience: { selecteur: '.aud > div', style: ['min-width', 'overflow-wrap'], motif: 'le nom d’un persona passe à la ligne à côté de son initiale' },
+  produits: { selecteur: '.grid2 > section.tile:first-child .prow', style: ['flex-wrap'], motif: 'au téléphone, le nom du produit tombait à 15 px de large et chevauchait son état (+44 px à 360) · l’état et le retrait passent à la ligne' },
 } satisfies Record<string, CorrectifParite>;
 const C = VALEURS_LONGUES;
 const CORRECTIFS_MARQUE = [C.sync, C.favicon, C.chips, C.produit, C.audience];
 const CORRECTIFS_IDENTITE = [C.sync, C.favicon, C.dd, C.options, C.pastillesKv];
-const CORRECTIFS_OFFRE = [C.sync, C.dd, C.options, C.pastillesKv];
+const CORRECTIFS_OFFRE = [C.sync, C.dd, C.options, C.pastillesKv, C.produits];
 
 describe('Spatial · Marque · parité de structure avec la maquette', () => {
   it('« Marque » (vue d’ensemble) reproduit la maquette', () => {
@@ -350,5 +351,56 @@ describe('Spatial · Marque · aucune donnée d’exemple ni ponctuation interdi
   it('aucun tiret cadratin ni « Trendtrack » dans le texte', () => {
     const fautes = sources.filter((f) => /—|Trendtrack/i.test(readFileSync(f, 'utf8')));
     expect(fautes).toEqual([]);
+  });
+});
+
+/**
+ * Offre · les rangées de produit au téléphone (relevé du banc, main f670c259) ·
+ * la colonne du nom tombait à 15-30 px à 360 (45-60 à 390) · le nom sortait
+ * de sa colonne et chevauchait l'état (+11 à +44 px) ; un mot plus long
+ * élargissait la grille au-delà de la tuile et rognait le retrait de 35 px.
+ * On lit le HTML RENDU · le nom garde sa colonne minimale, l'état et le
+ * retrait forment UN groupe qui passe à la ligne ensemble.
+ */
+describe('Spatial · Offre · une rangée de produit ne chevauche plus son état au téléphone', () => {
+  // Mesuré au banc · « réparatrice » (gras 13 px), le plus long mot des noms du semis, ~70 px.
+  const MOT_LE_PLUS_LONG_MESURE = 70;
+  const html = rendre(
+    <Offre sousNav={nav} brandId="b1" sync={sync} aCompleter={null} detail={null} ajouter={action} shopify={null} retours={{}}
+      produits={[{ id: 'p1', nom: 'Crème de nuit réparatrice au bakuchiol', image: null, detail: '24,50 € · fiche complète', complet: true }, { id: 'p2', nom: 'Coffret routine complète', image: 'https://x/p.png', detail: '89,00 €', complet: false }]}
+      gestion={{ retirer: action, importer: { action: null, cout: null, raison: 'r' }, boutique: { domaine: null, synchroniser: null } }}
+      offres={{ liste: [], manque: null, manquantes: [{ type: 'garantie', libelle: 'Garantie' }], gestes: { enregistrer: async () => ({ ok: true as const, id: 'x' }), archiver: async () => ({ ok: true as const, id: 'x' }), raison: null } }} />,
+  );
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  // La tuile « Produits » (la première de la grille) · le sélecteur ne dépend pas du correctif.
+  const PRODUITS = '.grid2 > section.tile:first-child .prow';
+  const rangees = [...doc.querySelectorAll<HTMLElement>(PRODUITS)];
+
+  it('chaque rangée passe à la ligne, et le nom garde une colonne plus large que le plus long mot mesuré', () => {
+    expect(rangees, 'les rangées de produit ne sont pas rendues').toHaveLength(2);
+    expect(TITRE_PRODUIT_MIN, 'la colonne minimale du nom est plus étroite que le plus long mot mesuré · il sort et chevauche l’état').toBeGreaterThan(MOT_LE_PLUS_LONG_MESURE);
+    for (const r of rangees) {
+      expect(r.style.flexWrap, 'la rangée ne passe pas à la ligne · la colonne du nom tombe à 15 px à 360').toBe('wrap');
+      const t = r.querySelector<HTMLElement>(':scope > .t')!;
+      expect(t.style.flexBasis, 'la colonne du nom n’a plus de largeur minimale · elle se laisse écraser par l’état et le retrait').toBe(`${TITRE_PRODUIT_MIN}px`);
+      expect(t.style.overflowWrap, 'un mot plus long que la colonne la pousse · la grille dépasse la tuile et rogne le retrait').toBe('anywhere');
+    }
+  });
+
+  it('l’état et le retrait forment UN groupe, poussé à droite · ils passent à la ligne ensemble, jamais l’un sans l’autre', () => {
+    for (const r of rangees) {
+      const enfants = [...r.children] as HTMLElement[];
+      expect([enfants.length, enfants[1]!.className, enfants[2]!.hasAttribute('data-actions-produit')], 'la rangée n’a plus trois blocs (photo, nom, groupe d’actions) · l’état et le retrait passent à la ligne séparément').toEqual([3, 't', true]);
+      const groupe = enfants[2]!;
+      expect(groupe.querySelector('.pill'), 'l’état n’est pas dans le groupe').not.toBeNull();
+      expect(groupe.querySelector('button[aria-label^="Retirer le produit"], [aria-label^="Retirer le produit"]'), 'le retrait n’est pas dans le groupe').not.toBeNull();
+      expect([groupe.style.display, groupe.style.marginLeft], 'le groupe n’est pas une rangée poussée à droite').toEqual(['flex', 'auto']);
+    }
+  });
+
+  it('les autres rangées (offres, allégations) ne sont pas touchées', () => {
+    const autres = [...doc.querySelectorAll('.prow')].filter((r) => !r.matches(PRODUITS));
+    expect(autres.length, 'aucune autre rangée rendue · la garde ne regarde rien').toBeGreaterThan(0);
+    expect(autres.filter((r) => r.hasAttribute('style')), 'une autre rangée reçoit le style des produits').toHaveLength(0);
   });
 });

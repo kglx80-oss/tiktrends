@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MENTION_COUT_MESSAGE_CONCEPT, actionsConceptResolues } from '@tiktrends/core';
@@ -132,5 +134,39 @@ describe('D · réponse perdue', () => {
     expect(hote.querySelector('[role="alert"]')?.textContent).toContain('La réponse a été interrompue · le résultat de la demande est inconnu. Recharge la page avant toute nouvelle demande.');
     expect(hote.querySelector('[role="alert"]')?.textContent?.toLowerCase()).not.toMatch(/aucun débit|rien n’a été créé/);
     expect(a.proposerPatch).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * E · la question tient sa hauteur · la feuille donne à `.me` (l'avatar de
+ * l'en-tête) `height:38px`, un cadre et un fond · la même classe posait la
+ * question du fil (`.msg.me`) dans une boîte de 38 px. Mesuré au banc (main
+ * f670c259, Playwright, question de 4 à 6 lignes) · bulle de 145 px dans une
+ * boîte de 38 à 390 px, la réponse recouverte sur 98 px (118 à 360, 40 à 667
+ * et au bureau). La correction est celle de la bulle `.jm.me`
+ * (`STYLE_QUESTION_JARVIS`).
+ */
+describe('E · la question du fil ne recouvre plus la réponse', () => {
+  const CSS = readFileSync(join(__dirname, '..', 'spatial', 'spatial.css'), 'utf8');
+  const LONGUE = 'Propose-moi trois accroches pour la nouvelle routine du soir, avec un ton plus doux que la dernière fois, et garde la promesse en avant.';
+  const ouvrirFil = async () => {
+    await monter({ ...props(), fil: { conversationId: 'c1', tours: [{ id: 't1', role: 'user', texte: LONGUE }, { id: 't2', role: 'assistant', texte: 'Voici trois accroches.' }, { id: 't3', role: 'user', texte: 'Plus court ?' }] } });
+    await cliquer(puce('Écrire à Jarvis'));
+  };
+
+  it('la feuille donne 38 px de haut, un cadre et un fond à `.me` (la cause)', () => {
+    expect(/(?:^|\})\.me\{width:38px;height:38px;[^}]*background:[^;}]+;border:1px solid/m.test(CSS), 'la règle `.me` (avatar) a changé · relire `STYLE_QUESTION_JARVIS`').toBe(true);
+  });
+
+  it('chaque question du fil neutralise la hauteur, le cadre et le fond de l’avatar · la réponse n’est plus recouverte', async () => {
+    await ouvrirFil();
+    const questions = [...hote.querySelectorAll<HTMLElement>('[data-fil="projet"] .msg.me')];
+    expect(questions.map((q) => q.textContent), 'les questions du fil ne sont pas rendues').toEqual([LONGUE, 'Plus court ?']);
+    for (const q of questions) {
+      expect(q.style.height, 'la question garde la hauteur de l’avatar (38 px) · sa bulle déborde et recouvre la réponse').toBe('auto');
+      expect([q.style.borderWidth || q.style.border, q.style.background], 'la question garde le cadre et le fond de l’avatar autour de sa bulle').toEqual(['0px', 'none']);
+    }
+    const reponse = hote.querySelector<HTMLElement>('[data-fil="projet"] .msg:not(.me)')!;
+    expect(reponse.getAttribute('style'), 'la réponse de Jarvis reçoit le style de la question').toBeNull();
   });
 });

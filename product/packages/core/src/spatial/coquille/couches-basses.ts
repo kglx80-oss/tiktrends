@@ -66,12 +66,19 @@ export const COUCHES_BASSES = {
   sheetBas: 206,
   /** La marge laissée au-dessus de la feuille, sous le haut de l'écran. */
   sheetMargeHaut: 16,
+  /** `.sheet{right:calc(22px + safe)}` · la marge droite de la maquette, la même au téléphone et au bureau. */
+  sheetDroiteMaquette: 22,
+  /** `.sheet{width:min(360px,calc(100vw - 32px))}` · la largeur maximale de la feuille et ce que sa largeur retire à l'écran. */
+  sheetLargeurMax: 360,
+  sheetRetraitLargeur: 32,
   /** `.notif{top:calc(86px + safe)}` · les panneaux de l'en-tête (cloche, profil) partent de là. */
   panneauHaut: 86,
   /** `.notif{width:min(430px,calc(100vw - 24px))}` · ce que la largeur retire à l'écran, deux marges égales supposées. */
   panneauRetraitLargeur: 24,
   /** `.memenu{width:min(360px,calc(100vw - 24px))}` · le profil plafonne plus bas que la cloche. */
   profilLargeurMax: 360,
+  /** `.nban{width:min(400px,calc(100vw - 24px))}` · le bandeau d'arrivée plafonne plus bas que la cloche, même retrait. */
+  bandeauLargeurMax: 400,
   /** `.notif{max-height:calc(100vh - 110px)}` · la borne de la maquette, gardée comme plafond du plancher. */
   panneauRetraitMaquette: 110,
   /**
@@ -151,9 +158,29 @@ export function hauteurFilTelephone(haut: number, plancher = 300): { height: str
  * cinq marques et plus (iPhone SE · ~548 px visibles) ou en paysage, son titre
  * et ses premières entrées sortaient par le haut, inatteignables. Elle est
  * bornée à l'écran visible (`100svh`, barres du navigateur affichées) et défile.
+ *
+ * Elle est aussi CENTRÉE · la maquette garde au téléphone la marge droite du
+ * bureau (`right:22px`) avec une largeur qui retire 32 px à l'écran
+ * (`width:min(360px,calc(100vw - 32px))`). Mesuré au banc (main f670c259,
+ * Playwright, « Tous les modules » et marques) ·
+ *
+ *  | écran     | gauche / droite | largeur |
+ *  | --------- | --------------- | ------- |
+ *  | 390 × 844 | 10 / 22 px      | 358     |
+ *  | 360 × 740 | 10 / 22 px      | 328     |
+ *  | 667 × 375 | 285 / 22 px     | 360     |
+ *
+ * Même famille que la cloche (`panneauTelephone`) · la feuille prend les marges
+ * de l'application au téléphone (12 px de chaque côté) tant qu'elle remplit la
+ * largeur (jusqu'à 384 px), et reste centrée au-delà, à 360 px de large.
  */
-export function feuilleTelephone(): { maxHeight: string; overflowY: 'auto' } {
-  return { maxHeight: `calc(100svh - ${C.sheetBas + C.sheetMargeHaut}px - ${SURE_BAS})`, overflowY: 'auto' };
+export function feuilleTelephone(): { right: string; width: string; maxHeight: string; overflowY: 'auto' } {
+  return {
+    right: `max(${C.appMargeTelephone}px, ${SURE_DROITE}, calc(50vw - ${C.sheetLargeurMax / 2}px))`,
+    width: `min(${C.sheetLargeurMax}px, calc(100vw - ${2 * C.appMargeTelephone}px))`,
+    maxHeight: `calc(100svh - ${C.sheetBas + C.sheetMargeHaut}px - ${SURE_BAS})`,
+    overflowY: 'auto',
+  };
 }
 
 /**
@@ -196,6 +223,28 @@ export function panneauTelephone(): { right: string; maxHeight: string } {
     right: `max(${C.panneauRetraitLargeur / 2}px, ${SURE_DROITE})`,
     maxHeight: `max(${auDessusDuRail}, min(${PLANCHER_PANNEAU_TELEPHONE}px, calc(100vh - ${C.panneauRetraitMaquette}px)))`,
   };
+}
+
+/**
+ * Le bandeau d'arrivée au téléphone (`#nban` · une notification arrivée pendant
+ * la visite) · la maquette le pose comme la cloche, `right:max(20px,…)` avec
+ * `width:min(400px,calc(100vw - 24px))` · la largeur suppose deux marges de
+ * 12 px, la droite en garde 20. Mesuré au banc (main f670c259, Playwright,
+ * notification insérée pendant la visite, entrée finie) ·
+ *
+ *  | écran     | gauche / droite | largeur |
+ *  | --------- | --------------- | ------- |
+ *  | 390 × 844 | 4 / 20 px       | 366     |
+ *  | 360 × 740 | 4 / 20 px       | 336     |
+ *  | 667 × 375 | 247 / 20 px     | 400     |
+ *
+ * Même correctif que la cloche (`panneauTelephone`) · la marge droite de
+ * l'application au téléphone (12 px) · le bandeau est centré jusqu'à 424 px,
+ * aligné à droite au-delà, sur le même bord que le panneau qu'il ouvre
+ * (« Toutes les notifications »).
+ */
+export function bandeauTelephone(): { right: string } {
+  return { right: `max(${C.panneauRetraitLargeur / 2}px, ${SURE_DROITE})` };
 }
 
 /**

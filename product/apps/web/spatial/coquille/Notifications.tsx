@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CHEMIN_MES_MENTIONS, FILTRES_NOTIF, grouperNotifs, libelleNonLues, nonLuesParFiltre, notifDansFiltre, presentationNotif, quandNotif, type FiltreNotif,
+  CHEMIN_MES_MENTIONS, FILTRES_NOTIF, bandeauTelephone, grouperNotifs, libelleNonLues, nonLuesParFiltre, notifDansFiltre, presentationNotif, quandNotif, type FiltreNotif,
 } from '@tiktrends/core';
 import { fetchNotifications, markAllNotificationsRead, markNotificationRead, type NotifItem } from '../../app/actions/notifications';
 import { Ic, Lien } from '../communs/base';
+import { useTelephone } from '../communs/client';
 
 /**
  * Le panneau Notifications de la maquette (`renderNotif` · fragment
@@ -115,8 +116,11 @@ export function VueNotifications({ items, nonLues, filtre, maintenant, onFiltre,
 /** Le bandeau d'arrivée (`#nban`) · une VRAIE notification non lue, arrivée depuis l'ouverture de la page. */
 export function BandeauNotification({ n, maintenant, onOuvrir, onTout, onFermer }: { n: NotifItem; maintenant: Date; onOuvrir: (n: NotifItem) => void; onTout: () => void; onFermer: () => void }) {
   const p = presentationNotif(n.type);
+  // Au téléphone, la marge droite de l'application · la maquette le laissait à 4 px
+  // à gauche et 20 à droite, décalé de la cloche qu'il ouvre (`bandeauTelephone`, couches basses).
+  const telephone = useTelephone();
   return (
-    <div className="nban glass in" id="nban" role="status" aria-live="polite">
+    <div className="nban glass in" id="nban" role="status" aria-live="polite" style={telephone ? bandeauTelephone() : undefined}>
       <Pastille type={n.type} />
       <div className="nbody">
         <div className="nmeta"><span>{p.libelle}</span><span>·</span><span>{quandNotif(n.createdAt, maintenant)}</span></div>

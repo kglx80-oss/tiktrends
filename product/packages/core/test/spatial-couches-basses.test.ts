@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '../src';
+import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, bandeauTelephone, basOrbe, feuilleTelephone, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '../src';
 
 /**
  * Évalue une valeur CSS de `couches-basses` à une largeur d'écran donnée · le
@@ -11,10 +11,13 @@ function resoudre(css: string, vw: number): number {
   const sansSure = css.replace(/env\([^)]*\)/g, '0px');
   const px = (t: string): number => {
     const e = t.trim();
-    // Une somme au premier niveau (hors parenthèses) d'abord.
-    let p = 0;
-    for (let i = 0; i < e.length; i++) { const c = e[i]; if (c === '(') p++; else if (c === ')') p--; else if (p === 0 && e.startsWith(' + ', i)) return px(e.slice(0, i)) + px(e.slice(i + 3)); }
+    // Une somme ou une différence au premier niveau (hors parenthèses) d'abord · la dernière, de gauche à droite.
+    let p = 0, op = -1;
+    for (let i = 0; i < e.length; i++) { const c = e[i]; if (c === '(') p++; else if (c === ')') p--; else if (p === 0 && (e.startsWith(' + ', i) || e.startsWith(' - ', i))) op = i; }
+    if (op >= 0) return e[op + 1] === '+' ? px(e.slice(0, op)) + px(e.slice(op + 3)) : px(e.slice(0, op)) - px(e.slice(op + 3));
     if (/^max\(/.test(e)) return Math.max(...decouper(e.slice(4, -1)).map(px));
+    if (/^min\(/.test(e)) return Math.min(...decouper(e.slice(4, -1)).map(px));
+    if (/^[\d.]+vw$/.test(e)) return (Number.parseFloat(e) * vw) / 100;
     if (/^calc\(/.test(e)) return px(e.slice(5, -1));
     if (/^clamp\(/.test(e)) { const [a, v, b] = decouper(e.slice(6, -1)).map(px); return Math.max(a!, Math.min(v!, b!)); }
     const produit = /^\((.+)\)\s\*\s(\d+)$/.exec(e);
@@ -98,6 +101,23 @@ describe('Spatial · couches basses de la coquille (rail, orbe, barre d’action
     }
   });
 
+  it('au téléphone, la feuille (« Tous les modules », marques) est centrée · les marges de l’application tant qu’elle remplit la largeur, centrée à 360 px au-delà', () => {
+    const f = feuilleTelephone();
+    expect([typeof f.right, typeof f.width], 'la feuille du téléphone ne pose ni marge ni largeur · la maquette la laisse à 10 px à gauche, 22 à droite').toEqual(['string', 'string']);
+    for (const vw of [320, 360, 375, 384, 390, 414, 430, 568, 667, 760]) {
+      const droite = resoudre(f.right, vw);
+      const largeur = resoudre(f.width, vw);
+      const gauche = vw - droite - largeur;
+      expect([vw, gauche], `à ${vw} px, la feuille est décalée · ${gauche} px à gauche, ${droite} à droite`).toEqual([vw, droite]);
+      expect(largeur, `à ${vw} px, la feuille dépasse sa largeur de la maquette`).toBeLessThanOrEqual(C.sheetLargeurMax);
+      if (vw - 2 * C.appMargeTelephone <= C.sheetLargeurMax) expect(droite, `à ${vw} px, la feuille ne prend pas la marge de l’application au téléphone`).toBe(C.appMargeTelephone);
+      else expect(largeur, `à ${vw} px, la feuille n’a plus sa largeur de la maquette`).toBe(C.sheetLargeurMax);
+    }
+    // Relevé (main f670c259) · la maquette laissait 10 px à gauche et 22 à droite à 390 et 360 px.
+    const maquette = (vw: number) => vw - C.sheetDroiteMaquette - Math.min(C.sheetLargeurMax, vw - C.sheetRetraitLargeur);
+    expect([maquette(390), maquette(360)], 'la cause relevée a changé · relire le tableau de `feuilleTelephone`').toEqual([10, 10]);
+  });
+
   it('au téléphone, la cloche et le profil prennent la marge de l’application · la cloche centrée jusqu’à 454 px, le profil jusqu’à 384, alignés à droite au-delà', () => {
     const p = panneauTelephone();
     // `.notif{width:min(430px,calc(100vw - 24px))}` et `.memenu{width:min(360px,…)}` · les largeurs de la feuille, inchangées.
@@ -110,6 +130,20 @@ describe('Spatial · couches basses de la coquille (rail, orbe, barre d’action
       const gaucheProfil = vw - droite - largeurs.profil(vw);
       if (vw <= C.profilLargeurMax + C.panneauRetraitLargeur) expect([vw, gaucheProfil], `à ${vw} px, le profil est décalé · ${gaucheProfil} px à gauche`).toEqual([vw, droite]);
       else expect(gaucheProfil, `à ${vw} px, le profil déborde à gauche`).toBeGreaterThan(droite);
+    }
+  });
+
+  it('au téléphone, le bandeau d’arrivée prend la marge de l’application · centré jusqu’à 424 px, aligné à droite au-delà, sur le bord de la cloche qu’il ouvre', () => {
+    const b = bandeauTelephone();
+    expect(typeof b.right, 'le bandeau du téléphone ne pose pas de marge · la maquette le laisse à 4 px à gauche, 20 à droite').toBe('string');
+    const largeur = (vw: number) => Math.min(C.bandeauLargeurMax, vw - C.panneauRetraitLargeur);
+    for (const vw of [320, 360, 390, 414, 424, 430, 568, 667, 760]) {
+      const droite = resoudre(b.right, vw);
+      expect(droite, `à ${vw} px, la marge droite du bandeau n’est plus celle de l’application au téléphone`).toBe(C.appMargeTelephone);
+      expect(droite, `à ${vw} px, le bandeau et la cloche qu’il ouvre ne partagent plus leur bord droit`).toBe(resoudre(panneauTelephone().right, vw));
+      const gauche = vw - droite - largeur(vw);
+      if (vw - C.panneauRetraitLargeur <= C.bandeauLargeurMax) expect([vw, gauche], `à ${vw} px, le bandeau est décalé · ${gauche} px à gauche, ${droite} à droite`).toEqual([vw, droite]);
+      else expect(gauche, `à ${vw} px, le bandeau déborde à gauche`).toBeGreaterThan(droite);
     }
   });
 
