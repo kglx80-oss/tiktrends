@@ -1,6 +1,6 @@
 import {
   VALEUR_ABSENTE, MARGE_BRUTE_CIBLE, adminEuros, corporateTaxRate, creditMarkup, eurosFinance, financeParFormule, adminMois, adminMoisLong, adminPluriel, adminPourcent, estPayant, ltvMoyenne,
-  etatExportTour, margeBrutePonderee, mrrPlateforme, noteRepartitionMrr, partsMrr, rentabiliteForfaits, tauxChurn30,
+  etatExportTour, margeBrutePonderee, mrrPlateforme, noteRepartitionMrr, partsMrr, rentabiliteForfaits, tableTvaTour, tauxChurn30,
 } from '@tiktrends/core';
 import { PLAN_CREDITS, PLAN_LABEL, PLAN_PRICE } from '../../../../../lib/rbac';
 import { Revenus, type PropsFinanceFormules } from '../../../../../spatial/vues/admin/Revenus';
@@ -92,6 +92,8 @@ export default async function RevenusSpatial() {
         formules: parts.map((f) => ({ libelle: f.libelle, mrr: f.mrr, mrrTexte: adminEuros(f.mrr), part: adminPourcent(f.part) })),
         note: noteRepartitionMrr(parts, depassements),
       }}
+      // La TVA à côté du MRR HT, jamais mêlée au revenu · ses cellules par formule sont celles de l'export de rentabilité.
+      tva={tableTvaTour(m.parForfait)}
       rentabilite={lignes}
       exportRentabilite={etatExportTour(lignes.length, { un: 'forfait', plusieurs: 'forfaits' })}
       financeFormules={financeFormules(espaces.map((e) => e.forfait))}
