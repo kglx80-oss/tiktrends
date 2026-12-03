@@ -66,6 +66,11 @@ export const COUCHES_BASSES = {
   sheetBas: 206,
   /** La marge laissée au-dessus de la feuille, sous le haut de l'écran. */
   sheetMargeHaut: 16,
+  /** `.sheet{right:calc(22px + safe)}` · la marge droite de la maquette, la même au téléphone et au bureau. */
+  sheetDroiteMaquette: 22,
+  /** `.sheet{width:min(360px,calc(100vw - 32px))}` · la largeur maximale de la feuille et ce que sa largeur retire à l'écran. */
+  sheetLargeurMax: 360,
+  sheetRetraitLargeur: 32,
   /** `.notif{top:calc(86px + safe)}` · les panneaux de l'en-tête (cloche, profil) partent de là. */
   panneauHaut: 86,
   /** `.notif{width:min(430px,calc(100vw - 24px))}` · ce que la largeur retire à l'écran, deux marges égales supposées. */
@@ -151,9 +156,29 @@ export function hauteurFilTelephone(haut: number, plancher = 300): { height: str
  * cinq marques et plus (iPhone SE · ~548 px visibles) ou en paysage, son titre
  * et ses premières entrées sortaient par le haut, inatteignables. Elle est
  * bornée à l'écran visible (`100svh`, barres du navigateur affichées) et défile.
+ *
+ * Elle est aussi CENTRÉE · la maquette garde au téléphone la marge droite du
+ * bureau (`right:22px`) avec une largeur qui retire 32 px à l'écran
+ * (`width:min(360px,calc(100vw - 32px))`). Mesuré au banc (main f670c259,
+ * Playwright, « Tous les modules » et marques) ·
+ *
+ *  | écran     | gauche / droite | largeur |
+ *  | --------- | --------------- | ------- |
+ *  | 390 × 844 | 10 / 22 px      | 358     |
+ *  | 360 × 740 | 10 / 22 px      | 328     |
+ *  | 667 × 375 | 285 / 22 px     | 360     |
+ *
+ * Même famille que la cloche (`panneauTelephone`) · la feuille prend les marges
+ * de l'application au téléphone (12 px de chaque côté) tant qu'elle remplit la
+ * largeur (jusqu'à 384 px), et reste centrée au-delà, à 360 px de large.
  */
-export function feuilleTelephone(): { maxHeight: string; overflowY: 'auto' } {
-  return { maxHeight: `calc(100svh - ${C.sheetBas + C.sheetMargeHaut}px - ${SURE_BAS})`, overflowY: 'auto' };
+export function feuilleTelephone(): { right: string; width: string; maxHeight: string; overflowY: 'auto' } {
+  return {
+    right: `max(${C.appMargeTelephone}px, ${SURE_DROITE}, calc(50vw - ${C.sheetLargeurMax / 2}px))`,
+    width: `min(${C.sheetLargeurMax}px, calc(100vw - ${2 * C.appMargeTelephone}px))`,
+    maxHeight: `calc(100svh - ${C.sheetBas + C.sheetMargeHaut}px - ${SURE_BAS})`,
+    overflowY: 'auto',
+  };
 }
 
 /**
