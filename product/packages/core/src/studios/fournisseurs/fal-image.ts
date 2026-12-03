@@ -110,7 +110,14 @@ export function parametresImageDuDevis(e: {
 
 /* ─────────────────────────────── Style figé ──────────────────────────────── */
 
-/** Le mode de style d'un instantané · entière si la pub est dessinée, sinon calques (l'image clé vidéo reçoit le même bloc). */
+/**
+ * Le mode de style d'un instantané · entière si la pub est dessinée, sinon
+ * calques. Une image clé vidéo est vue ici comme « calques » : l'instantané
+ * ne dit pas encore qu'il s'agit d'une image clé. Sans effet aujourd'hui (les
+ * deux modes rendent le même bloc, garde `styles-catalogue.test.ts`), mais le
+ * mode exact devra être porté par l'instantané en L3b, quand la vidéo fige
+ * son style.
+ */
 export function modeStyleDesParametres(p: Pick<ParametresImageSnapshot, 'pubEntiere'>): ModeStyle {
   return p.pubEntiere ? 'entiere' : 'calques';
 }

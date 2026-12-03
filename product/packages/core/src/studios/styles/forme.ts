@@ -86,6 +86,22 @@ export function violationsStyleFige(x: unknown, chemin = '/parametres/style'): s
 }
 
 /**
+ * Filet · un style figé dont la CHARTE ne passerait pas la relecture est figé
+ * SANS sa charte, et la raison est rendue (à journaliser). La charte de la
+ * marque ne doit jamais faire échouer une compilation déjà payée.
+ * `charteVisuelleMarque` la rend valide par construction ; ce filet couvre ce
+ * qu'elle ne prévoirait pas.
+ */
+export function sansCharteInvalide(s: StyleFige): { style: StyleFige; charteRetiree: string[] } {
+  if (!s.charte) return { style: s, charteRetiree: [] };
+  const v = violationsStyleFige(s).filter((x) => x.includes('/charte'));
+  if (!v.length) return { style: s, charteRetiree: [] };
+  const { charte: _retiree, ...sans } = s;
+  void _retiree;
+  return { style: sans, charteRetiree: v };
+}
+
+/**
  * Ce que la consigne PERSISTÉE dans le projet garde d'un style · sa référence,
  * jamais son texte (la consigne compilée revient au navigateur). Le bloc est
  * recalculé depuis le catalogue quand les paramètres du job sont construits.

@@ -169,6 +169,25 @@ describe('L3 · style reconnu · de la compilation au corps fal et à la trace',
     }
   });
 
+  it('F1 · une charte avec emojis et « {{devise}} » compile, part au worker, et arrive neutralisée dans le corps fal', async () => {
+    const regles = [...Array.from({ length: 400 }, (_, i) => `Règle ${i} 🙂🎯 jamais de fond noir ✨`), 'Prix toujours affiché en {{devise}}.'].join('\n');
+    const marque = { creativeRules: `Prix toujours affiché en {{devise}}.\n${regles}`, brandKit: { style: '🎨'.repeat(590), photo: '📸'.repeat(590) }, colors: ['#0A7F5A'], fonts: ['Satoshi'] };
+    const [avant] = await db.select({ creativeRules: schema.brands.creativeRules, brandKit: schema.brands.brandKit }).from(schema.brands).where(eq(schema.brands.id, ids.brandA1));
+    await db.update(schema.brands).set(marque).where(eq(schema.brands.id, ids.brandA1));
+    try {
+      const { compilation, jobId } = await jusquAuJob(await projet('Nuit cinématique'));
+      expect(compilation.consigne.style?.charte, 'charte retirée ou compilation refusée pour une charte valide').toBeDefined();
+      const r = await prepare()({ cleIdempotence: 'styles-l3-charte-f1', operations: [], parametres: {} }, jobId);
+      if (!r.ok) throw new Error(r.motif);
+      const p = r.corps.prompt as string;
+      expect(p).toContain(PRIORITE_CHARTE_MARQUE);
+      expect(p).toContain('Prix toujours affiché en { {devise} }');
+      expect(/\{\{|\}\}|\$\{/.test(p)).toBe(false);
+    } finally {
+      await db.update(schema.brands).set({ creativeRules: avant!.creativeRules, brandKit: avant!.brandKit }).where(eq(schema.brands.id, ids.brandA1));
+    }
+  });
+
   it('sans style reconnu · ni la consigne, ni l’instantané, ni la trace ne portent de style', async () => {
     const { compilation, jobId } = await jusquAuJob(await projet('Doux et lumineux'));
     expect('style' in compilation.consigne).toBe(false);
