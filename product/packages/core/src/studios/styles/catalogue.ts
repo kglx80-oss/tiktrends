@@ -43,11 +43,10 @@
  *
  * Le texte d'un style est une consigne INTERNE, à garder côté serveur (même
  * règle que `VIDE_PROMPTS_SPATIAL`). Ce module n'est donc PAS atteint depuis
- * le baril `@tiktrends/core` (voir `styles/index.ts`) · ce qui protège
- * AUJOURD'HUI le texte des 8 RECETTES seulement. Les fragments des 14
- * directions restent publics : ils viennent d'`AD_DIRECTIONS`
- * (`ad-directions.ts`), exporté par le baril depuis avant ce lot · fuite
- * antérieure, traitée par une PR dédiée (fragments hors baril, mêmes gardes).
+ * le baril `@tiktrends/core` (voir `styles/index.ts`). Les fragments des 14
+ * directions viennent d'`AD_DIRECTIONS` (`ad-directions.ts`), hors du baril
+ * lui aussi · seuls leurs clés et libellés y restent
+ * (`ad-directions-publiques.ts`).
  */
 
 import { AD_DIRECTIONS } from '../../ad-directions';

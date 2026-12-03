@@ -40,7 +40,6 @@
  *    de similarité reste à MESURER avant d'en poser un.
  */
 
-import { AD_DIRECTIONS } from '../../ad-directions';
 
 /* ─────────────────────────────── Persona ─────────────────────────────────── */
 
@@ -117,6 +116,13 @@ export function lignePersona(r: PersonaResume): string {
 export interface RecetteStyleLue { id: string; title: string; material: string; lighting: string }
 
 /**
+ * Une direction artistique telle que le SERVEUR la transmet (`AD_DIRECTIONS`,
+ * hors du baril) · ce module est dans le baril, il ne lit donc pas le texte
+ * des directions lui-même : il le reçoit.
+ */
+export interface DirectionLue { key: string; label: string; lumiere: string; finition: string }
+
+/**
  * La direction retenue · sa clé, son libellé, et les SEULS attributs qui
  * passent dans l'intention de style · lumière et finition (ou matière). Jamais
  * sa scène (la scène vient de l'angle, sinon toutes les créas d'un lot auraient
@@ -155,9 +161,9 @@ function explicites(...noms: string[][]): string[][] {
   return noms.filter((n) => n.length).flatMap((n) => [['direction', ...n], ['direction', 'artistique', ...n]]);
 }
 
-function candidats(recettes: readonly RecetteStyleLue[]): Candidat[] {
+function candidats(recettes: readonly RecetteStyleLue[], directions: readonly DirectionLue[]): Candidat[] {
   return [
-    ...AD_DIRECTIONS.map((d) => {
+    ...directions.map((d) => {
       const l = mots(d.label);
       return {
         formes: [...(l.length >= 2 ? [l] : []), ...explicites(l, [d.key])],
@@ -188,11 +194,11 @@ function nommee(proposition: readonly string[], forme: readonly string[]): boole
  * pas. Plusieurs nommées : la forme la plus longue l'emporte ; à égalité,
  * aucune. En cas de doute : `null` · rien n'est deviné, rien n'est inventé.
  */
-export function choisirDirection(styleIntent: string, recettes: readonly RecetteStyleLue[] = []): DirectionChoisie | null {
+export function choisirDirection(styleIntent: string, recettes: readonly RecetteStyleLue[], directions: readonly DirectionLue[]): DirectionChoisie | null {
   const propositions = styleIntent.split(PROPOSITION).map(mots).filter((p) => p.length);
   if (!propositions.length) return null;
   let meilleur: { n: number; d: DirectionChoisie | null } = { n: 0, d: null };
-  for (const c of candidats(recettes)) {
+  for (const c of candidats(recettes, directions)) {
     const n = Math.max(0, ...c.formes.filter((f) => propositions.some((p) => nommee(p, f))).map((f) => f.length));
     if (n === 0) continue;
     if (n > meilleur.n) meilleur = { n, d: c.d };

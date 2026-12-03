@@ -8,6 +8,7 @@ import {
 import type { ContexteStudio } from '../garde';
 import { estUuid, lireProjetsDeLaPortee, lireVersion } from '../depot';
 import { chargerSource } from '../prompts/source';
+import { AD_DIRECTIONS } from '../directions';
 
 /**
  * Studios · ce que la compilation `image.compile` RELIT pour l'idée visuelle
@@ -26,7 +27,7 @@ import { chargerSource } from '../prompts/source';
  */
 export async function ideeDuBriefPour(ctx: ContexteStudio, brandId: string, brief: BriefCanonique): Promise<IdeeBrief> {
   const recettes = chargerSource().pack.styleRecipes.map((r) => ({ id: r.id, title: r.title, material: r.material, lighting: r.lighting }));
-  return { persona: await personaDuBrief(ctx, brandId, brief), direction: choisirDirection(brief.styleIntent, recettes) };
+  return { persona: await personaDuBrief(ctx, brandId, brief), direction: choisirDirection(brief.styleIntent, recettes, AD_DIRECTIONS) };
 }
 
 async function personaDuBrief(ctx: ContexteStudio, brandId: string, brief: BriefCanonique) {

@@ -80,7 +80,8 @@ export * from './adsmap/recap-hebdo-planifie';
 export * from './adsmap/milestones';
 export * from './adsmap/curation';
 export * from './adsmap/format-generation';
-export * from './ad-directions';
+// Clés, libellés, type et formateurs seulement · le TEXTE des directions (`ad-directions.ts`) reste hors du baril.
+export * from './ad-directions-publiques';
 export * from './ad-layouts';
 export * from './production-mode';
 export * from './da-visuelle';
