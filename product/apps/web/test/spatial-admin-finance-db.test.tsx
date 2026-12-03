@@ -60,7 +60,7 @@ describe('Spatial · Revenus & MRR · indicateurs de l’ancienne page Finance',
     expect(kpi(sec, 'MRR')).toBe(eurosFinance(398));
     expect(kpi(sec, 'ARR')).toBe(eurosFinance(398 * 12));
     expect(kpi(sec, 'Bénéfice net / mois')).toBe(eurosFinance(net));
-    expect(kpi(sec, 'Clients payants')).toBe('2');
+    expect(kpi(sec, 'Espaces sur formule payante')).toBe('2');
     expect(sec).toContain(`ARPA ${eurosFinance(199)}`);
     expect(sec).toContain('la définition du MRR reste à décider');
     // Par formule · une ligne par formule payante, ses clients et son net.

@@ -156,7 +156,7 @@ export function niveauRisque(e: EspacePlateforme, maintenant: Date): NiveauRisqu
 export const CLASSE_RISQUE: Readonly<Record<NiveauRisque, '' | 'g' | 'w' | 'r'>> = { critique: 'r', attention: 'w', sain: 'g' };
 
 export function libelleRisque(n: number): string {
-  return n === 0 ? 'Aucun signal' : `${n} signal${n > 1 ? 'aux' : ''}`;
+  return n === 0 ? 'Aucun signal' : `${n} ${n > 1 ? 'signaux' : 'signal'}`;
 }
 
 export interface CompteARisque {

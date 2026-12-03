@@ -75,8 +75,13 @@ export function financeParFormule(p: {
   };
 }
 
-/** Le format monétaire de l'ancienne page · 3 décimales sous 1 €, aucune dès 100 €, 2 sinon. */
+/**
+ * Le format monétaire de l'ancienne page · 3 décimales sous 1 €, aucune dès
+ * 100 €, 2 sinon. Zéro s'écrit « 0 € » · au millième, une formule sans abonné
+ * affichait « 0,000 € » de MRR, une précision qui n'existe pas.
+ */
 export function eurosFinance(n: number): string {
+  if (n === 0) return '0 €';
   const d = Math.abs(n) < 1 ? 3 : Math.abs(n) >= 100 ? 0 : 2;
   return n.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' €';
 }
