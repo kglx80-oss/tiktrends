@@ -17,6 +17,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Trois tentatives au plus · une erreur définitive (Pages désactivé, droits) échoue en un temps borné.
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -29,6 +31,31 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
+      # Le déploiement échoue parfois juste après l'envoi · « No artifacts named
+      # github-pages were found » : l'artefact n'est pas encore visible pour l'API.
+      # Deux nouvelles tentatives espacées, dans le MÊME run (relancer le job
+      # entier renvoie un second artefact et échoue sur « Multiple artifacts »).
       - name: Deploy to GitHub Pages
-        id: deployment
+        id: deploy1
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+      - name: Attente avant la deuxième tentative
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 45
+      - name: Deploy to GitHub Pages · deuxième tentative
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Attente avant la troisième tentative
+        if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
+        run: sleep 90
+      - name: Deploy to GitHub Pages · troisième tentative
+        id: deploy3
+        if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      - name: Adresse publiée
+        id: deployment
+        env:
+          URL_PUBLIEE: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
+        run: echo "page_url=$URL_PUBLIEE" >> "$GITHUB_OUTPUT"
