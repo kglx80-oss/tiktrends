@@ -12,8 +12,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
  * 1,72 €. Un Pro annuel les payait chaque mois sur 28,58 € HT, alors que
  * Stripe prélève 411,60 € TTC une fois par an.
  *
- * L'offre actuelle ne change pas · son Checkout n'ajoute aucune TVA (ni
- * `automatic_tax` ni taux) · le montant prélevé est son prix, tel quel.
+ * L'offre actuelle ne change pas · le montant qu'elle prélève n'est pas connu
+ * du code (le prix Stripe n'est jamais lu) · ses frais restent sur son prix HT.
  *
  * Chaque chiffre est recalculé ICI, à la main · aucune fonction du noyau n'est
  * appelée pour l'attendu. Frais Stripe · 2,9 % + 0,30 € par prélèvement.

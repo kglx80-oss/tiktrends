@@ -72,9 +72,9 @@ export function revenuMensuelHt(forfait: string, prix: number, facturation?: Fac
  * Les frais de paiement d'un mois d'abonnement, pris comme Stripe sur le montant
  * réellement PRÉLEVÉ (`fraisPaiementMois`, `offre/marges.ts`) · offre V2 ·
  * l'échéance TTC (taxe incluse, Stripe Tax), l'annuel remisé prélevé une fois
- * par an · offre actuelle · son prix, tel quel · son Checkout n'active ni
- * Stripe Tax ni taux de TVA, aucune TVA n'y est donc ajoutée par l'outil (le
- * montant du prix Stripe n'est pas lu · rien n'est supposé de plus).
+ * par an · offre actuelle · INCHANGÉE, sur son prix HT, comme avant · le
+ * montant qu'elle prélève n'est pas connu du code (le prix Stripe posé dans le
+ * tableau de bord n'est jamais lu) · rien n'est supposé.
  */
 export function fraisPaiementAbonnementMois(forfait: string, prix: number, facturation?: FacturationPlateforme | null): number {
   if (!estForfaitV2(forfait)) return fraisPaiementMois(prix);
