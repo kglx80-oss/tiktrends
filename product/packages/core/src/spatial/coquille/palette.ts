@@ -160,3 +160,36 @@ export function modulesMobiles(c: {
   // En tête · un lot attend ses mesures, l'action la plus utile de la feuille (sous Résultats au bureau).
   return i ? [{ cle: 'importer', href: i.href, icone: 'down', titre: i.titre, pastille: { valeur: i.valeur, libelle: i.libelle } }, ...modules] : modules;
 }
+
+/**
+ * L'entrée « Changer de marque » en tête de « Tous les modules » (téléphone) ·
+ * le disque dessine l'INITIALE de la marque active, comme le sélecteur du rail.
+ *
+ * Sans marque active (connexion fraîche · le cookie de marque n'est posé qu'au
+ * premier choix), la coquille passait `nom: null` et le disque dessinait « ? »
+ * sur le dégradé rose-orangé de l'accent · relevé au banc (main 52aab636,
+ * Playwright, 390 × 844 et 360 × 740, admin et fondateur sans cookie) · une
+ * pastille d'alerte rouge, `aria-hidden`, qui ne signale rien et que rien ne
+ * dit en mots. Un nom vide aurait dessiné un disque vide.
+ *
+ * L'absence de marque est une information · elle est DITE (« Aucune marque
+ * active », sous le libellé) et le disque laisse la place à l'icône neutre des
+ * marques (`tag`, celle de la feuille des marques). `initiale` · `null` quand
+ * il n'y a rien à dessiner.
+ */
+export function entreeChangerMarque(nom: string | null | undefined): { initiale: string | null; detail: string } {
+  const propre = (nom ?? '').normalize('NFC').trim();
+  // Un nom fait de caractères invisibles (espace de largeur nulle…) n'a rien à dessiner.
+  if (!propre.replace(/[\p{Cf}\s]/gu, '')) return { initiale: null, detail: 'Aucune marque active' };
+  const premiere = premierGrapheme(propre.replace(/^[\p{Cf}\s]+/u, ''));
+  // Une seule lettre en majuscule · « ß » ne devient pas « SS » dans un disque de 22 px.
+  const majuscule = premiere.toLocaleUpperCase('fr');
+  return { initiale: Array.from(majuscule).length === 1 ? majuscule : premiere, detail: propre };
+}
+
+/** Le premier GRAPHÈME (ce que l'œil voit comme un caractère) · un drapeau ou un emoji composé reste entier. */
+function premierGrapheme(texte: string): string {
+  const Segmenter = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: 'grapheme' }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter;
+  if (Segmenter) for (const { segment } of new Segmenter('fr', { granularity: 'grapheme' }).segment(texte)) return segment;
+  return Array.from(texte)[0] ?? '';
+}
