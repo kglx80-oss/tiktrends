@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { COUCHES_BASSES, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, basOrbe, encartKpiJarvis, entreesRail, entreesRailEspace, margeDroiteApplication, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '@tiktrends/core';
+import { COUCHES_BASSES, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, basOrbe, encartKpiJarvis, entreesRail, entreesRailEspace, feuilleTelephone, margeDroiteApplication, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '@tiktrends/core';
 
 /**
  * Spatial · les couches basses de la coquille · rail, orbe Jarvis, barre `#orn`,
@@ -198,6 +198,38 @@ describe('Spatial · couches basses · la marque se change au téléphone', () =
     await cliquer($('#sheet [data-ouvre-marques]'), 'l’entrée « Changer de marque »');
     borne('les marques');
     expect($('#sheet')!.querySelectorAll('a')).toHaveLength(13);
+  });
+
+  it('la feuille garde au téléphone la marge droite du bureau (la cause) · ses mesures sont celles du noyau', () => {
+    const regle = /\.sheet\{position:fixed;right:calc\((\d+)px \+ env\(safe-area-inset-right,0px\)\);[^}]*width:min\((\d+)px,calc\(100vw - (\d+)px\)\)/.exec(CSS);
+    expect(regle, 'la règle `.sheet` de la feuille a changé · relire `feuilleTelephone`').not.toBeNull();
+    expect(regle!.slice(1).map(Number), 'la marge droite ou la largeur de la feuille a changé · relire `COUCHES_BASSES.sheetDroiteMaquette` / `sheetLargeurMax` / `sheetRetraitLargeur`').toEqual([COUCHES_BASSES.sheetDroiteMaquette, COUCHES_BASSES.sheetLargeurMax, COUCHES_BASSES.sheetRetraitLargeur]);
+  });
+
+  it('au téléphone, « Tous les modules » et les marques s’ouvrent centrés · la feuille ne garde plus 10 px à gauche et 22 à droite', async () => {
+    telephone = true;
+    await monter(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    await cliquer($('#morebtn'), '« Plus de modules »');
+    // jsdom garde les termes · les valeurs sont résolues par la garde du noyau.
+    const centree = (quoi: string) => {
+      const f = $('#sheet')!;
+      expect(f.hidden).toBe(false);
+      // jsdom réécrit `calc()` (`-180px + 50vw`) · on lit les termes.
+      const termes = (v: string) => v.match(/-?[\d.]+(?:px|vw)|safe-area-inset-[a-z]+/g)?.map((t) => t.replace(/^-/, '')).sort() ?? [];
+      expect(termes(f.style.right), `${quoi} · la feuille garde la marge droite de la maquette (22 px) · 10 px à gauche, 22 à droite`).toEqual(termes(feuilleTelephone().right));
+      expect(termes(f.style.width), `${quoi} · la feuille garde la largeur de la maquette (100vw - 32px) · elle ne peut pas être centrée sur les marges de l’application`).toEqual(termes(feuilleTelephone().width));
+    };
+    centree('« Tous les modules »');
+    await cliquer($('#sheet [data-ouvre-marques]'), 'l’entrée « Changer de marque »');
+    centree('les marques');
+  });
+
+  it('au bureau, la feuille des marques reste ancrée sous son bouton, à la largeur de la maquette', async () => {
+    expect(styleDe(renderToStaticMarkup(<Coquille donnees={DONNEES}><div className="view" /></Coquille>), 'sheet'), 'la feuille fermée du rendu serveur porte un style').toBeNull();
+    await monter(<Coquille donnees={DONNEES}><div className="view" /></Coquille>);
+    await cliquer($('#brandsw'), 'le sélecteur de marque');
+    const f = $('#sheet')!;
+    expect([f.hidden, f.style.right, f.style.width], 'la feuille du bureau prend la place ou la largeur du téléphone').toEqual([false, 'auto', '']);
   });
 
   it('une feuille ouverte au bureau puis rouverte au téléphone reprend la place du téléphone · l’ancre du bureau ne la suit pas', async () => {
