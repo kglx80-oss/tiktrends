@@ -21,11 +21,26 @@ import { MARGE_CIBLE } from '../../offre/marges';
  */
 export const MARGE_CIBLE_PCT = Math.round(MARGE_CIBLE * 100);
 
+/**
+ * Ce que dit la marge brute de `rentabiliteForfaits` · toute l'allocation
+ * consommée, chaque crédit coûtant sa valeur divisée par le markup cible
+ * (`crédits × CREDIT_EUR ÷ creditMarkup()`, `analyzePlanNet`). Ce calcul ne
+ * lit PAS le barème (`CREDIT_COSTS` / `COST_MODEL`) et n'est pas une moyenne ·
+ * c'est le coût que le markup cible SUPPOSE. Le libellé ne porte pas la valeur
+ * du markup · elle vient de `CREDIT_MARKUP` (variable serveur).
+ *
+ * Ce n'est pas non plus le pire cas · le pire cas met toute l'allocation sur
+ * l'action la moins margée (`analyzePlanRisk`) et donne une marge plus basse
+ * (Core · 61,4 % contre 63,1 %, frais compris). L'écran disait « Pire cas » ·
+ * il promettait un plancher qu'il ne calculait pas.
+ */
+export const BASE_MARGE_BRUTE = 'Allocation pleine · coût au markup cible';
+
 export interface RentabiliteForfait extends LigneForfait {
-  /** Coût IA par abonné si toute l'allocation est consommée (pire cas, €). */
+  /** Coût IA par abonné si toute l'allocation est consommée, au markup cible (€) · nom historique, ce n'est PAS un pire cas (`BASE_MARGE_BRUTE`). */
   coutIaPireCas: number;
   fraisPaiement: number;
-  /** Marge brute en pourcents · prix − coût IA pire cas − frais de paiement. */
+  /** Marge brute en pourcents · prix − coût IA (allocation pleine, markup cible) − frais de paiement. */
   margePct: number;
 }
 
