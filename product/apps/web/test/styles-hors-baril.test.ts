@@ -45,23 +45,30 @@ function sources(dossier: string): string[] {
 const APPS = resolve(process.cwd(), '..');
 /** Les seules sources autorisées à atteindre le catalogue par chemin profond · serveur seulement. */
 const AUTORISES = ['web/lib/studios/styles.ts'];
-/** Le chemin profond, écrit en morceaux pour que ce test ne se dénonce pas lui-même. */
-const PROFOND = ['@tiktrends', 'core', 'src', 'studios', 'styles'].join('/');
+/**
+ * Le chemin profond, écrit en morceaux pour que ce test ne se dénonce pas
+ * lui-même · par le paquet (`@tiktrends/core/src/…`) OU par chemin relatif
+ * (`…/packages/core/src/…`), les deux atteignent le même module.
+ */
+const RACINE_CORE = String.raw`(?:@tiktrends/core|packages/core)/src/`;
+const PROFOND = new RegExp(RACINE_CORE + ['studios', 'styles'].join('/'));
+/** Le CODE d'une source · ses commentaires retirés (un chemin cité dans un commentaire n'importe rien). */
+const code = (p: string): string => readFileSync(join(APPS, p), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 describe('L1 · le catalogue n’est atteint par chemin profond que depuis le module serveur', () => {
   it('aucune source de apps/ n’importe le catalogue par chemin profond, sauf lib/studios/styles.ts (server-only)', () => {
     const toutes = sources(APPS).map((p) => relative(APPS, p));
     expect(toutes.length, 'aucune source lue · le parcours de apps/ est cassé').toBeGreaterThan(500);
-    const fautifs = toutes.filter((p) => readFileSync(join(APPS, p), 'utf8').includes(PROFOND) && !AUTORISES.includes(p));
+    const fautifs = toutes.filter((p) => PROFOND.test(code(p)) && !AUTORISES.includes(p));
     expect(fautifs, `chemin profond vers le catalogue hors du module serveur : ${fautifs.join(', ')}`).toEqual([]);
     expect(readFileSync(join(APPS, AUTORISES[0]!), 'utf8')).toMatch(/^import 'server-only';/);
   });
 
   it('aucune source de apps/ n’importe le texte des directions par chemin profond, sauf lib/studios/directions.ts (server-only)', () => {
     // Le chemin profond, écrit en morceaux · `ad-directions-publiques` (sans texte) n'est pas visé.
-    const directions = new RegExp(['@tiktrends', 'core', 'src', 'ad-directions'].join('/') + '(?![-\\w])');
+    const directions = new RegExp(RACINE_CORE + 'ad-directions' + String.raw`(?![-\w])`);
     const autorise = 'web/lib/studios/directions.ts';
-    const fautifs = sources(APPS).map((p) => relative(APPS, p)).filter((p) => directions.test(readFileSync(join(APPS, p), 'utf8')) && p !== autorise);
+    const fautifs = sources(APPS).map((p) => relative(APPS, p)).filter((p) => directions.test(code(p)) && p !== autorise);
     expect(fautifs, `chemin profond vers le texte des directions hors du module serveur : ${fautifs.join(', ')}`).toEqual([]);
     expect(readFileSync(join(APPS, autorise), 'utf8')).toMatch(/^import 'server-only';/);
   });
