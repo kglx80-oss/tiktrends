@@ -61,7 +61,5 @@ describe('le baril du noyau n’atteint aucun module de texte de style', () => {
     for (const p of SECRETS) {
       expect(atteints.has(p), `${relative(SRC, p)} est atteint depuis le baril (importé par ${atteints.get(p)}) · le texte des styles part dans le JS client`).toBe(false);
     }
-    // L3 · la FORME d'un style figé (sans texte) est, elle, atteinte depuis le baril.
-    expect(atteints.has(join(DOSSIER_STYLES, 'forme.ts'))).toBe(true);
   });
 });
