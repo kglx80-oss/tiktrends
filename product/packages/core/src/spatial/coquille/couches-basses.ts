@@ -153,6 +153,32 @@ export function hauteurFilTelephone(haut: number, plancher = 300): { height: str
 }
 
 /**
+ * La marge de défilement du champ d'un fil de Jarvis posé DANS la page (le
+ * panneau Jarvis d'un projet), au téléphone · `sousLeChamp` · ce qui suit le
+ * champ jusqu'au bas de « Envoyer » (écart et rangée d'envoi, px).
+ *
+ * Le rail est fixé en bas de l'écran ; le fil, lui, défile avec la page. Quand
+ * on touche le champ visible juste au-dessus du rail, le navigateur ne le fait
+ * pas défiler (il est déjà à l'écran) et « Envoyer », dessous, reste SOUS le
+ * rail. Mesuré au banc (main 52aab636, Playwright, conversation liée au projet,
+ * champ amené juste au-dessus du rail puis touché) ·
+ *
+ *  | écran     | « Envoyer » (haut → bas) | rail (haut → bas) | recouvert |
+ *  | --------- | ------------------------ | ----------------- | --------- |
+ *  | 390 × 844 | 770 → 814                | 764 → 830         | 44 / 44   |
+ *  | 360 × 740 | 666 → 710                | 660 → 726         | 44 / 44   |
+ *  | 667 × 375 | 301 → 345                | 295 → 361         | 44 / 44   |
+ *
+ * La marge (`scroll-margin-bottom`) compte « Envoyer » et le dégagement du rail
+ * (`DEGAGEMENT_RAIL_TELEPHONE`, zone sûre comprise) · la mise au point du champ
+ * (toucher, Tab) fait défiler la page jusqu'à ce que « Envoyer » soit au-dessus
+ * du rail, d'un écart. Rien ne bouge tant que la zone est déjà dégagée.
+ */
+export function margeChampAuDessusDuRail(sousLeChamp: number): { scrollMarginBottom: string } {
+  return { scrollMarginBottom: `calc(${Math.max(0, Math.round(sousLeChamp)) + DEGAGEMENT_RAIL_TELEPHONE}px + ${SURE_BAS})` };
+}
+
+/**
  * La feuille du téléphone (`#sheet` · marques, « Tous les modules ») · la
  * maquette la pose à 206 px du bas SANS hauteur maximale ni défilement · avec
  * cinq marques et plus (iPhone SE · ~548 px visibles) ou en paysage, son titre

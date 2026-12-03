@@ -3,14 +3,14 @@
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CIBLE_CONCEPT, EFFET_GESTE_PROJET, demandeProposition, gesteIterationProjet, gestesEssaiTexteJarvis, texteTourJarvis, verrouAction, visibleWhileStreaming, sansTiretCadratin,
+  CIBLE_CONCEPT, CIBLE_TACTILE_MIN, EFFET_GESTE_PROJET, margeChampAuDessusDuRail, demandeProposition, gesteIterationProjet, gestesEssaiTexteJarvis, texteTourJarvis, verrouAction, visibleWhileStreaming, sansTiretCadratin,
   type CandidatProjetJarvis, type ConceptActionKey, type VarianteEssaiJarvis,
 } from '@tiktrends/core';
 import { GestesEssaiTexte } from '../jarvis/GestesEssaiTexte';
 import { chatThreadAction } from '../../../app/actions/jarvis-chat';
 import { proposerPatch } from '../../../app/actions/studios/propositions';
 import { useSpatial } from '../../coquille/contexte';
-import { Ic, Lien } from '../../communs';
+import { Ic, Lien, useTelephone } from '../../communs';
 import { STYLE_QUESTION_JARVIS } from '../../communs/message-jarvis';
 import { Ad, Message } from './briques';
 import { boutonAction, replacerFocus } from './action-serveur';
@@ -59,6 +59,9 @@ export function PanneauJarvis(p: PropsJarvisProjet & { ouvrirBrief: () => void }
   const [enCours, setEnCours] = useState<string | null>(null);
   const verrou = useRef(verrouAction());
   const fil = useRef<HTMLDivElement>(null);
+  // Au téléphone, le rail fixé en bas recouvrait « Envoyer » quand on touchait le champ juste au-dessus de lui
+  // (44 px sur 44 à 390, 360 et 667 × 375) · la mise au point du champ fait défiler jusqu'à dégager le rail.
+  const telephone = useTelephone();
   const id = useId();
 
   useEffect(() => { fil.current?.scrollTo?.({ top: fil.current.scrollHeight }); }, [tours.length, partiel, ouvert]);
@@ -207,7 +210,7 @@ export function PanneauJarvis(p: PropsJarvisProjet & { ouvrirBrief: () => void }
       {retour && <Message ton={retour.ton} horsLigne={retour.horsLigne}>{retour.texte}</Message>}
 
       {ouvert && (
-        <div style={{ display: 'grid', gap: 10 }} data-fil="projet">
+        <div style={{ display: 'grid', gap: ECART_FIL }} data-fil="projet">
           <div ref={fil} style={{ display: 'grid', gap: 10, maxHeight: '46vh', overflowY: 'auto' }}>
             {tours.length === 0 && !partiel && <p className="faint" style={{ fontSize: '12.5px' }}>Décris ce que tu veux créer pour {p.marque || 'ta marque'} · Jarvis t’aide à cadrer le concept, chaque proposition reste à valider.</p>}
             {tours.map((t) => (
@@ -223,7 +226,7 @@ export function PanneauJarvis(p: PropsJarvisProjet & { ouvrirBrief: () => void }
           </div>
           {erreur && <Message ton="err" horsLigne={filHorsLigne}>{erreur}</Message>}
           {/* Pendant l'envoi, le champ passe en lecture seule (pas `disabled`) · Entrée ne fait pas tomber le focus au document. */}
-          <textarea className="ta" value={saisie} rows={2} readOnly={enCours === 'message'} aria-busy={enCours === 'message' || undefined} aria-label="Écrire à Jarvis sur ce projet" placeholder={`Continue le concept pour ${p.marque || 'ta marque'}…`}
+          <textarea className="ta" value={saisie} rows={2} style={telephone ? margeChampAuDessusDuRail(ECART_FIL + CIBLE_TACTILE_MIN) : undefined} readOnly={enCours === 'message'} aria-busy={enCours === 'message' || undefined} aria-label="Écrire à Jarvis sur ce projet" placeholder={`Continue le concept pour ${p.marque || 'ta marque'}…`}
             onChange={(e) => setSaisie(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void envoyer(); } }} />
           <div className="kc">
             {/* « Envoyer » vidé par l'envoi reste focalisable (`aria-disabled`) · `envoyer` ignore un clic sans texte ou pendant l'envoi. */}
@@ -236,6 +239,9 @@ export function PanneauJarvis(p: PropsJarvisProjet & { ouvrirBrief: () => void }
     </aside>
   );
 }
+
+/** L'écart entre le champ du fil et la rangée « Envoyer » (et entre les blocs du fil). */
+const ECART_FIL = 10;
 
 /**
  * « Créer l'itération » sous la dernière réponse du projet · PRÉSENT seulement
