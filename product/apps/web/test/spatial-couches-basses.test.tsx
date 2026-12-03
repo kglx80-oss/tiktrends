@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { COUCHES_BASSES, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, basOrbe, encartKpiJarvis, entreesRail, entreesRailEspace, feuilleTelephone, margeDroiteApplication, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '@tiktrends/core';
+import { COUCHES_BASSES, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, bandeauTelephone, basOrbe, encartKpiJarvis, entreesRail, entreesRailEspace, feuilleTelephone, margeDroiteApplication, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '@tiktrends/core';
 
 /**
  * Spatial · les couches basses de la coquille · rail, orbe Jarvis, barre `#orn`,
@@ -45,6 +45,8 @@ const { attendreEtat } = await import('./helpers/attendre-etat');
 const { Coquille } = await import('../spatial/coquille/Coquille');
 const { Jarvis } = await import('../spatial/vues/jarvis/Jarvis');
 const { FournisseurSpatial } = await import('../spatial/coquille/contexte');
+const { BandeauNotification } = await import('../spatial/coquille/Notifications');
+const { avecSpatial } = await import('./spatial/fournisseur');
 type Donnees = Parameters<typeof Coquille>[0]['donnees'];
 
 const CSS = readFileSync(join(__dirname, '..', 'spatial', 'spatial.css'), 'utf8');
@@ -282,6 +284,29 @@ describe('Spatial · couches basses · la cloche et le profil au téléphone (re
     await monter(<Coquille donnees={DONNEES}><EnTete titre="T" /></Coquille>);
     await cliquer($('#bell'), 'la cloche');
     expect([$('#notif')!.style.right, $('#notif')!.style.maxHeight], 'la cloche du bureau est déplacée').toEqual(['', '']);
+  });
+});
+
+describe('Spatial · couches basses · le bandeau d’arrivée au téléphone', () => {
+  const ARRIVEE = { id: 'n1', type: 'system', title: 'Lot prêt', body: 'Le lot est prêt à relire.', href: '/adsmap/lots', read: false, createdAt: '2026-12-03T08:00:00.000Z' };
+  const bandeau = () => avecSpatial(<BandeauNotification n={ARRIVEE} maintenant={new Date('2026-12-03T08:01:00.000Z')} onOuvrir={() => {}} onTout={() => {}} onFermer={() => {}} />);
+
+  it('la feuille le pose comme la cloche, décalé (la cause) · ses mesures sont celles du noyau', () => {
+    const regle = /\.nban\{position:fixed;top:calc\((\d+)px \+ env\(safe-area-inset-top,0px\)\);right:max\(20px,[^;]*\);width:min\((\d+)px,calc\(100vw - (\d+)px\)\)/.exec(CSS);
+    expect(regle, 'la règle `.nban` de la feuille a changé · relire `bandeauTelephone`').not.toBeNull();
+    expect(regle!.slice(1).map(Number), 'le haut ou la largeur du bandeau a changé · relire `COUCHES_BASSES.bandeauLargeurMax` / `panneauRetraitLargeur`').toEqual([COUCHES_BASSES.panneauHaut, COUCHES_BASSES.bandeauLargeurMax, COUCHES_BASSES.panneauRetraitLargeur]);
+  });
+
+  it('au téléphone, le bandeau prend la marge de l’application · il ne reste plus à 4 px à gauche et 20 à droite', async () => {
+    telephone = true;
+    await monter(bandeau());
+    expect($('#nban')!.style.right, 'le bandeau garde la marge droite de la maquette · 4 px à gauche, 20 à droite').toBe(bandeauTelephone().right);
+  });
+
+  it('au bureau, le bandeau garde la place de la maquette · aucun style en ligne, au rendu serveur comme monté', async () => {
+    expect(styleDe(renderToStaticMarkup(bandeau()), 'nban'), 'le bandeau du rendu serveur porte un style').toBeNull();
+    await monter(bandeau());
+    expect($('#nban')!.getAttribute('style'), 'le bandeau du bureau est déplacé').toBeNull();
   });
 });
 
