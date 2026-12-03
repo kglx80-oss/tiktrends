@@ -130,7 +130,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <section style={pitch}>
           <div style={{ marginBlock: 'auto', display: 'grid', gap: 14 }}>
             <h2 style={{ margin: 0, fontFamily: AERO_FEUILLE.policeTitre, fontSize: 'clamp(26px, 3.4vw, 32px)', fontWeight: 600, lineHeight: 1.12, letterSpacing: '-.02em' }}>
-              Des créatives <span style={{ color: 'var(--accent-strong)' }}>qui gagnent</span>, en statique comme en vidéo.
+              Des créatives <span style={{ color: 'var(--accent-strong)', whiteSpace: 'nowrap' }}>qui gagnent</span>, en statique comme en vidéo.
             </h2>
             <p style={{ color: 'var(--ink-2)', fontSize: 14, lineHeight: 1.6 }}>
               Chaque pub devient une hypothèse · Jarvis analyse les résultats, tu itères, tu gardes ce qui gagne.

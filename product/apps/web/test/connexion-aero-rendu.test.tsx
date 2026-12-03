@@ -160,6 +160,7 @@ describe('Connexion Aero · la coquille ne peut pas déborder (rendu)', () => {
       const accent = h2?.querySelector('span');
       expect(accent?.textContent, `${nom} · la couleur d’accent ne porte pas « qui gagnent »`).toBe('qui gagnent');
       expect(style(accent), `${nom} · « qui gagnent » n’est pas en couleur d’accent`).toContain('color:var(--accent-strong)');
+      expect(style(accent), `${nom} · « qui gagnent » peut se couper entre deux lignes (« qui » seul en fin de ligne)`).toContain('white-space:nowrap');
       const textes = [...(pitch?.querySelectorAll('p') ?? [])].map((p) => p.textContent?.trim());
       expect(textes, `${nom} · le paragraphe ou le pied du pitch a changé`).toEqual([
         'Chaque pub devient une hypothèse · Jarvis analyse les résultats, tu itères, tu gardes ce qui gagne.',
