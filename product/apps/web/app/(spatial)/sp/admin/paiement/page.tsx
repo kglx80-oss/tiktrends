@@ -1,7 +1,7 @@
 import { desc, inArray } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import {
-  VALEUR_ABSENTE, adminEuros, adminIlYa, adminNombre, adminPluriel, enDefautDePaiement, mrrEspace, mrrPlateforme, rapprochementStripe,
+  VALEUR_ABSENTE, adminEuros, adminIlYa, adminNombre, adminPluriel, enDefautDePaiement, libellePrixForfait, mrrEspace, mrrPlateforme, rapprochementStripe,
 } from '@tiktrends/core';
 import { stripeConfigured } from '../../../../../lib/stripe';
 import { personnelPlateforme } from '../../../../../lib/personnel-plateforme';
@@ -43,7 +43,7 @@ export default async function PaiementsSpatial() {
           cle: 'stripe', nom: 'Stripe', sous: 'Abonnements et recharges de crédits', connecte: configure, etat: configure ? 'Connecté' : 'Non configuré',
           stats: [
             { libelle: 'Abonnés', valeur: adminPluriel(m.payants, 'abonné') },
-            { libelle: 'MRR', valeur: adminEuros(m.mrr) },
+            { libelle: 'MRR HT', valeur: adminEuros(m.mrr) },
             { libelle: 'Paiements en défaut', valeur: adminPluriel(defauts.length, 'défaut') },
           ],
           note: configure ? `Mode ${mode === 'live' ? 'production (paiements réels)' : mode === 'test' ? 'test' : 'inconnu'} · dernier webhook ${dernier ? adminIlYa(dernier, maintenant) : 'jamais reçu'}` : 'Aucune clé Stripe sur le serveur · le paiement est coupé.',
@@ -60,7 +60,7 @@ export default async function PaiementsSpatial() {
         lignes: defauts.map((e) => {
           const c = clientDe.get(e.id);
           return {
-            id: e.id, nom: e.nom, forfait: tarifs.libelles[e.forfait] ?? e.forfait, prix: adminEuros(tarifs.prix[e.forfait] ?? 0),
+            id: e.id, nom: e.nom, forfait: tarifs.libelles[e.forfait] ?? e.forfait, prix: libellePrixForfait(e.forfait, tarifs.prix[e.forfait] ?? 0),
             motif: MOTIF[e.statutAbonnement ?? ''] ?? (e.statutAbonnement ?? ''), statut: STATUT[e.statutAbonnement ?? ''] ?? 'Défaut',
             lien: c ? `${tableau}/customers/${encodeURIComponent(c)}` : null,
           };

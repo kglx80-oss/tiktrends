@@ -22,7 +22,7 @@ import { VALEUR_ABSENTE } from '../../ponctuation-ecran';
 import { adminDateCourte, adminEuros, adminNombre, adminPourcent } from './format';
 import type { RentabiliteForfait } from './finances';
 import {
-  CLASSE_RISQUE, JOURS_INACTIVITE, enDefautDePaiement, estEnEssai, estPayant, libelleForfait, libelleRisque, mrrEspace, niveauRisque,
+  CLASSE_RISQUE, JOURS_INACTIVITE, enDefautDePaiement, estEnEssai, estPayant, libelleForfait, libellePrixForfait, libelleRisque, mrrEspace, niveauRisque,
   partCreditsUtilises, prixForfait, signauxRisque,
   type EspacePlateforme, type TarifsPlateforme,
 } from './plateforme';
@@ -303,7 +303,7 @@ export function ligneCompteTour(e: EspacePlateforme, t: TarifsPlateforme, mainte
 }
 
 /** Les colonnes de la table « Comptes » · les MÊMES dans l'export (la dernière colonne de la table, sans titre, ne porte aucun texte). */
-export const COLONNES_COMPTES_TOUR = ['Compte', 'Forfait', 'MRR', 'Crédits utilisés', 'Santé', 'Profil', 'Inscrit le'] as const;
+export const COLONNES_COMPTES_TOUR = ['Compte', 'Forfait', 'MRR HT', 'Crédits utilisés', 'Santé', 'Profil', 'Inscrit le'] as const;
 export const cellulesCompteTour = (l: LigneCompteTour): string[] => [l.nom, l.forfait.libelle, l.mrr, l.credits.texte, l.sante.libelle, l.profil, l.inscrit];
 
 export interface TableComptesTour {
@@ -336,12 +336,12 @@ export interface LigneRentabiliteTour { libelle: string; prix: string; abonnes: 
 
 export function ligneRentabiliteTour(r: RentabiliteForfait): LigneRentabiliteTour {
   return {
-    libelle: r.libelle, prix: adminEuros(r.prix), abonnes: adminNombre(r.abonnes), mrr: adminEuros(r.mrr),
+    libelle: r.libelle, prix: libellePrixForfait(r.forfait, r.prix), abonnes: adminNombre(r.abonnes), mrr: adminEuros(r.mrr),
     coutIa: adminEuros(r.coutIaPireCas, 2), frais: adminEuros(r.fraisPaiement, 2), marge: r.margePct, margeTexte: adminPourcent(r.margePct),
     churn: VALEUR_ABSENTE, ltv: VALEUR_ABSENTE,
   };
 }
 
 /** La première cellule de la table réunit le forfait et son prix · l'export les sépare en deux colonnes. */
-export const COLONNES_RENTABILITE_TOUR = ['Forfait', 'Prix', 'Abonnés', 'MRR', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV'] as const;
+export const COLONNES_RENTABILITE_TOUR = ['Forfait', 'Prix', 'Abonnés', 'MRR HT', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV'] as const;
 export const cellulesRentabiliteTour = (l: LigneRentabiliteTour): string[] => [l.libelle, l.prix, l.abonnes, l.mrr, l.coutIa, l.frais, l.margeTexte, l.churn, l.ltv];

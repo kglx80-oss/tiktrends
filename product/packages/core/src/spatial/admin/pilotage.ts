@@ -4,7 +4,7 @@
  */
 import type { RolePlateforme, MatriceDroits } from '../../equipe-plateforme';
 import { roleVoitRubrique, CLES_RUBRIQUES } from '../../equipe-plateforme';
-import { adminIlYa, adminNombre, adminPluriel } from './format';
+import { adminEuros, adminIlYa, adminNombre, adminPluriel } from './format';
 
 /* ──────────────────────────────── Alertes ──────────────────────────────── */
 
@@ -31,7 +31,7 @@ export function alertesPlateforme(s: SignauxPlateforme): AlertePlateforme[] {
   const a: AlertePlateforme[] = [];
   if (s.depensePct >= 80) a.push({ ton: s.depensePct >= 100 ? 'r' : 'w', icone: 'warn', titre: `Dépense IA à ${Math.round(s.depensePct)} % du plafond`, detail: s.depenseResume, lien: { href: '/admin/depenses', libelle: 'Voir les coûts' } });
   if (s.depensesAReconcilier > 0) a.push({ ton: 'w', icone: 'spark', titre: `${adminPluriel(s.depensesAReconcilier, 'dépense')} à réconcilier`, detail: 'Issue incertaine chez le fournisseur · le montant facturé reste à rapprocher.', lien: { href: '/admin/depenses', libelle: 'Réconcilier' } });
-  if (s.defautsPaiement > 0) a.push({ ton: 'r', icone: 'card', titre: `${adminPluriel(s.defautsPaiement, 'paiement')} en défaut sur Stripe`, detail: `${adminNombre(s.mrrEnDefaut)} € de MRR concernés.`, lien: { href: '/admin/paiement', libelle: 'Voir les paiements' } });
+  if (s.defautsPaiement > 0) a.push({ ton: 'r', icone: 'card', titre: `${adminPluriel(s.defautsPaiement, 'paiement')} en défaut sur Stripe`, detail: `${adminEuros(s.mrrEnDefaut)} de MRR concernés.`, lien: { href: '/admin/paiement', libelle: 'Voir les paiements' } });
   if (s.ticketsSansReponse > 0) a.push({ ton: 'r', icone: 'chat', titre: `${adminPluriel(s.ticketsSansReponse, 'ticket')} sans réponse`, detail: 'Le dernier message vient du client.', lien: { href: '/admin/sav', libelle: 'Répondre' } });
   if (s.payantsSansCredit > 0) a.push({ ton: 'c', icone: 'users', titre: `${adminPluriel(s.payantsSansCredit, 'compte payant')} sans crédit`, detail: 'Solde épuisé · une recharge ou une formule supérieure les débloque.', lien: { href: '/admin/signups', libelle: 'Voir les comptes' } });
   return a;

@@ -40,15 +40,19 @@ export interface RentabiliteForfait extends LigneForfait {
   /** Coût IA par abonné si toute l'allocation est consommée, au markup cible (€) · nom historique, ce n'est PAS un pire cas (`BASE_MARGE_BRUTE`). */
   coutIaPireCas: number;
   fraisPaiement: number;
-  /** Marge brute en pourcents · prix − coût IA (allocation pleine, markup cible) − frais de paiement. */
+  /** Marge brute en pourcents · revenu HT par abonné − coût IA (allocation pleine, markup cible) − frais de paiement. */
   margePct: number;
 }
 
 /** La rentabilité par formule payante · `analyzePlanNet` (modèle économique du code). */
 export function rentabiliteForfaits(lignes: readonly LigneForfait[], markup?: number): RentabiliteForfait[] {
   return lignes.map((l) => {
-    const n = analyzePlanNet(l.libelle, l.prix, l.credits, markup);
-    return { ...l, coutIaPireCas: n.apiCostEur, fraisPaiement: n.paymentFeeEur, margePct: l.prix > 0 ? (n.grossEur / l.prix) * 100 : 0 };
+    // La marge se lit sur le revenu HT RÉEL d'un abonné · le MRR de la formule ÷ ses abonnés (un annuel V2 est
+    // remisé, un prix V2 est TTC et sa TVA n'est pas un revenu). Sans abonné · le prix catalogue mensuel HT.
+    // Lire `prixHt` seul donnait à un Pro annuel 67,8 % de marge sur 40,83 € qu'il ne paie pas (28,58 € HT par mois).
+    const ht = l.abonnes > 0 ? l.mrr / l.abonnes : (l.prixHt ?? l.prix);
+    const n = analyzePlanNet(l.libelle, ht, l.credits, markup);
+    return { ...l, coutIaPireCas: n.apiCostEur, fraisPaiement: n.paymentFeeEur, margePct: ht > 0 ? (n.grossEur / ht) * 100 : 0 };
   });
 }
 
