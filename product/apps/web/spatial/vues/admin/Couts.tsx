@@ -155,7 +155,7 @@ export function Couts(p: PropsCouts) {
           <div className="atable" data-table="appels" style={styleTableDefilante(LARGEUR_MIN_TABLE_TELEPHONE.appelsCouts)}>
             {p.appels.length > 0 && <div className="atr ath" style={{ gridTemplateColumns: COL_A }}><span>Quand</span><span>Fournisseur</span><span>Modèle</span><span>Poste</span><span>Jetons</span><span>Coût</span></div>}
             {p.appels.map((a) => (
-              <div className="atr" key={a.id} style={{ gridTemplateColumns: COL_A }}><span className="faint">{a.quand}</span><span>{a.fournisseur}</span><span className="faint">{a.modele}</span><span>{a.poste}</span><span className="faint">{a.jetons}</span><span><b>{a.cout}</b></span></div>
+              <div className="atr" key={a.id} style={{ gridTemplateColumns: COL_A }}><span className="faint">{a.quand}</span><span>{a.fournisseur}</span><span className="faint" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{a.modele}</span><span>{a.poste}</span><span className="faint">{a.jetons}</span><span><b>{a.cout}</b></span></div>
             ))}
             {p.appels.length === 0 && <Vide>Rien pour l’instant.</Vide>}
           </div>

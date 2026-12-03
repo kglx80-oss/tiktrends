@@ -8,8 +8,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
  * « Derniers appels » montrait « 0,… $ », « Marge par opération » 17 cellules
  * rognées, la console « Tous les espaces » 12). Chaque table porte une largeur
  * minimale MESURÉE (`LARGEUR_MIN_TABLE_TELEPHONE`, tableau dans `outils.ts`) ;
- * aucune ne dépasse sa zone au bureau (866 px pleine largeur, 406 px demi-tuile
- * à 1280) · le bureau ne défile pas de plus. On rend les vues et on lit le style.
+ * chacune vit en PLEINE largeur (jamais dans une demi-tuile `.agrid2`) et sa
+ * largeur tient dans cette zone (866 px à 1280). Un vrai nom long de modèle
+ * (Kling) passe à la ligne au lieu de se rogner. On rend les vues et on lit
+ * le DOM et le style.
  */
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/admin', useRouter: () => ({ push: () => {}, refresh: () => {} }), redirect: () => {} }));
@@ -23,12 +25,14 @@ import { Console } from '../spatial/vues/admin/Console';
 import { avecSpatial } from './spatial/fournisseur';
 import { BANDEAU, propsCouts } from './spatial/props-admin';
 
-const ZONE_BUREAU = { pleine: 866, demi: 406 } as const;
+/** Zone pleine largeur du bureau à 1280 (menu déplié) · une table hors `.agrid2` y vit. */
+const ZONE_PLEINE = 866;
+const MODELE_LONG = 'fal-ai/kling-video/v2.1/standard/image-to-video';
 
 const doc = (html: string) => { const t = document.createElement('template'); t.innerHTML = html; return t.content; };
 const rendre = (n: React.ReactElement) => doc(renderToStaticMarkup(avecSpatial(n)));
 
-const couts = rendre(<Couts {...propsCouts()} parPoste={[{ poste: 'studio:image', montant: '0,080 $', appels: '1 appel', part: 50 }]} appels={[{ id: 'a', quand: '2 déc.', fournisseur: 'fal', modele: 'fal-ai/nano-banana/edit', poste: 'studio:image', jetons: 'n.c.', cout: '0,080 $' }]} />);
+const couts = rendre(<Couts {...propsCouts()} parPoste={[{ poste: 'studio:image', montant: '0,080 $', appels: '1 appel', part: 50 }]} appels={[{ id: 'a', quand: '2 déc.', fournisseur: 'fal', modele: MODELE_LONG, poste: 'studio:image', jetons: 'n.c.', cout: '0,080 $' }]} />);
 const consoleVue = rendre(<Console
   bandeau={BANDEAU} message={null}
   deploiement={{ etat: { libelle: 'ok', c: 'g' }, resume: 'r', cases: [] }}
@@ -38,11 +42,11 @@ const consoleVue = rendre(<Console
 />);
 
 const CAS = [
-  { vue: couts, table: 'operations', cle: 'operationsCouts', zone: ZONE_BUREAU.pleine },
-  { vue: couts, table: 'postes', cle: 'postesCouts', zone: ZONE_BUREAU.pleine },
-  { vue: couts, table: 'appels', cle: 'appelsCouts', zone: ZONE_BUREAU.pleine },
-  { vue: consoleVue, table: 'espaces', cle: 'espacesConsole', zone: ZONE_BUREAU.pleine },
-  { vue: consoleVue, table: 'essais', cle: 'essaisConsole', zone: ZONE_BUREAU.pleine },
+  { vue: couts, table: 'operations', cle: 'operationsCouts' },
+  { vue: couts, table: 'postes', cle: 'postesCouts' },
+  { vue: couts, table: 'appels', cle: 'appelsCouts' },
+  { vue: consoleVue, table: 'espaces', cle: 'espacesConsole' },
+  { vue: consoleVue, table: 'essais', cle: 'essaisConsole' },
 ] as const;
 
 describe('Tour de contrôle · les tables d’argent défilent au téléphone, sans rogner', () => {
@@ -54,9 +58,19 @@ describe('Tour de contrôle · les tables d’argent défilent au téléphone, s
       const min = /minmax\((\d+)px, 1fr\)/.exec(t!.style.gridTemplateColumns);
       expect(min, `« ${c.table} » sans largeur minimale`).not.toBeNull();
       expect(Number(min![1])).toBe(LARGEUR_MIN_TABLE_TELEPHONE[c.cle]);
-      expect(Number(min![1]), `« ${c.table} » défilerait au bureau (zone ${c.zone} px)`).toBeLessThanOrEqual(c.zone);
+      // La zone se lit dans le rendu · une table posée dans une demi-tuile (`.agrid2`) n'a plus la pleine largeur.
+      expect(t!.closest('.agrid2'), `« ${c.table} » posée en demi-tuile · sa largeur minimale ferait défiler le bureau`).toBeNull();
+      expect(Number(min![1]), `« ${c.table} » défilerait au bureau (zone pleine ${ZONE_PLEINE} px)`).toBeLessThanOrEqual(ZONE_PLEINE);
       // Les lignes gardent leurs propres colonnes · une ligne sans colonnes s'empilerait en une cellule.
-      for (const l of t!.querySelectorAll<HTMLElement>('.atr')) expect(l.style.gridTemplateColumns).not.toBe('');
+      for (const l of t!.querySelectorAll<HTMLElement>('.atr')) expect(l.style.gridTemplateColumns, `la ligne de « ${c.table} » perd ses colonnes`).not.toBe('');
     });
   }
+
+  it('Derniers appels · un vrai nom long de modèle (Kling) passe à la ligne, il ne se rogne pas', () => {
+    const t = couts.querySelector<HTMLElement>('.atable[data-table="appels"]')!;
+    const cellule = [...t.querySelectorAll<HTMLElement>('.atr:not(.ath) > span')].find((s) => s.textContent === MODELE_LONG);
+    expect(cellule, 'le nom de modèle n’est pas rendu en entier').toBeDefined();
+    expect(cellule!.style.whiteSpace, `« ${MODELE_LONG} » rogné · 168 px de texte pour 146 px de colonne à 760`).toBe('normal');
+    expect(cellule!.style.overflowWrap, 'un nom sans espace ne passe à la ligne qu’avec overflow-wrap').toBe('anywhere');
+  });
 });
