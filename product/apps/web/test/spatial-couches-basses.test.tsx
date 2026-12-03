@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { nomAccessible } from './helpers/noms-accessibles';
 import { COUCHES_BASSES, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, bandeauTelephone, basOrbe, encartKpiJarvis, entreesRail, entreesRailEspace, feuilleTelephone, margeDroiteApplication, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '@tiktrends/core';
 
 /**
@@ -424,6 +425,7 @@ describe('Spatial · couches basses · « Tous les modules » ne montre aucune p
       }
       expect(entree.querySelector('[data-initiale-marque]'), 'le disque de l’initiale est dessiné sans marque').toBeNull();
       expect(entree.textContent, 'l’entrée ne dit pas qu’aucune marque n’est active').toBe('Changer de marqueAucune marque active');
+      expect(nomAccessible(entree), 'un lecteur d’écran n’entend pas qu’aucune marque n’est active').toBe('Changer de marqueAucune marque active');
     });
   }
 
@@ -431,6 +433,7 @@ describe('Spatial · couches basses · « Tous les modules » ne montre aucune p
     const entree = await ouvrir(DONNEES.marque);
     expect(entree.querySelector('[data-initiale-marque]')?.textContent).toBe('N');
     expect(entree.textContent).toBe('NChanger de marqueNeva');
+    expect(nomAccessible(entree), 'l’initiale décorative est lue, ou le nom de la marque ne l’est pas').toBe('Changer de marqueNeva');
     for (const p of pastilles()) expect((p.textContent ?? '').trim(), p.outerHTML.slice(0, 120)).not.toMatch(/^\??$/);
   });
 });

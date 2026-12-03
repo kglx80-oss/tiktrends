@@ -178,7 +178,18 @@ export function modulesMobiles(c: {
  * il n'y a rien à dessiner.
  */
 export function entreeChangerMarque(nom: string | null | undefined): { initiale: string | null; detail: string } {
-  const propre = (nom ?? '').trim();
-  const premiere = Array.from(propre)[0];
-  return premiere ? { initiale: premiere.toUpperCase(), detail: propre } : { initiale: null, detail: 'Aucune marque active' };
+  const propre = (nom ?? '').normalize('NFC').trim();
+  // Un nom fait de caractères invisibles (espace de largeur nulle…) n'a rien à dessiner.
+  if (!propre.replace(/[\p{Cf}\s]/gu, '')) return { initiale: null, detail: 'Aucune marque active' };
+  const premiere = premierGrapheme(propre.replace(/^[\p{Cf}\s]+/u, ''));
+  // Une seule lettre en majuscule · « ß » ne devient pas « SS » dans un disque de 22 px.
+  const majuscule = premiere.toLocaleUpperCase('fr');
+  return { initiale: Array.from(majuscule).length === 1 ? majuscule : premiere, detail: propre };
+}
+
+/** Le premier GRAPHÈME (ce que l'œil voit comme un caractère) · un drapeau ou un emoji composé reste entier. */
+function premierGrapheme(texte: string): string {
+  const Segmenter = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: 'grapheme' }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter;
+  if (Segmenter) for (const { segment } of new Segmenter('fr', { granularity: 'grapheme' }).segment(texte)) return segment;
+  return Array.from(texte)[0] ?? '';
 }

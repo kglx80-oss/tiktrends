@@ -228,6 +228,12 @@ describe('Spatial · « Changer de marque » de « Tous les modules » · une in
     expect(entreeChangerMarque('🌿 Herbier').initiale, 'un caractère hors plan de base est coupé en deux').toBe('🌿');
   });
   it('sans marque, ou un nom vide · rien à dessiner (ni « ? » ni disque vide), « Aucune marque active »', () => {
-    for (const nom of [null, undefined, '', '   ']) expect(entreeChangerMarque(nom), String(nom)).toEqual({ initiale: null, detail: 'Aucune marque active' });
+    for (const nom of [null, undefined, '', '   ', '\u200B', ' \u200B\uFEFF ']) expect(entreeChangerMarque(nom), String(nom)).toEqual({ initiale: null, detail: 'Aucune marque active' });
+    // Relecture · l'initiale est un GRAPHÈME, normalisé, et une seule lettre.
+    expect(entreeChangerMarque('🇫🇷 Maison').initiale, 'un drapeau coupé en indicateur régional seul').toBe('🇫🇷');
+    expect(entreeChangerMarque('👩\u200D🎨 Atelier').initiale, 'un emoji composé coupé').toBe('👩\u200D🎨');
+    expect(entreeChangerMarque('e\u0301cole').initiale, 'un accent décomposé perdu').toBe('É');
+    expect(entreeChangerMarque('ßeta').initiale, '« ß » devenu deux lettres dans le disque').toBe('ß');
+    expect(entreeChangerMarque('\u200BNeva').initiale, 'un invisible en tête dessiné comme initiale').toBe('N');
   });
 });
