@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MENTION_COUT_MESSAGE_CONCEPT, actionsConceptResolues } from '@tiktrends/core';
+import { CIBLE_TACTILE_MIN, COUCHES_BASSES, MENTION_COUT_MESSAGE_CONCEPT, actionsConceptResolues } from '@tiktrends/core';
 
 /**
  * Spatial · fiche projet · le panneau Jarvis du projet, MONTÉ · les gardes du
@@ -168,5 +168,56 @@ describe('E · la question du fil ne recouvre plus la réponse', () => {
     }
     const reponse = hote.querySelector<HTMLElement>('[data-fil="projet"] .msg:not(.me)')!;
     expect(reponse.getAttribute('style'), 'la réponse de Jarvis reçoit le style de la question').toBeNull();
+  });
+});
+
+/**
+ * F · au téléphone, le rail ne recouvre plus « Envoyer » · le rail est fixé en
+ * bas de l'écran, le fil défile avec la page. Mesuré au banc (main 52aab636,
+ * Playwright, conversation liée au projet, champ amené juste au-dessus du rail
+ * puis touché) · le navigateur ne fait pas défiler un champ déjà visible, et
+ * « Envoyer » restait SOUS le rail · 44 px recouverts sur 44 à 390 × 844,
+ * 360 × 740 et 667 × 375, le centre du bouton touchait le rail.
+ *
+ * RÉSULTAT lu sur le panneau monté · la mise au point du champ amène son bas à
+ * `scroll-margin-bottom` du bas de l'écran (le défilement « au plus près ») ;
+ * « Envoyer » suit le champ (écart de la grille du fil, 44 px de cible au
+ * téléphone) · son bas doit tomber au-dessus du haut du rail.
+ */
+describe('F · au téléphone, « Envoyer » du fil reste au-dessus du rail', () => {
+  const ECRAN = 844;
+  let telephone = false;
+  const matchMedia = window.matchMedia;
+  beforeEach(() => {
+    telephone = false;
+    window.matchMedia = ((q: string) => ({ matches: telephone && q.includes('760'), media: q, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+  });
+  afterEach(() => { window.matchMedia = matchMedia; });
+
+  const ouvrir = async () => {
+    await monter({ ...props(), fil: { conversationId: 'c1', tours: [{ id: 't1', role: 'user', texte: 'Trois angles ?' }, { id: 't2', role: 'assistant', texte: 'Voici trois angles.' }] } });
+    await cliquer(puce('Écrire à Jarvis'));
+    const fil = hote.querySelector<HTMLElement>('[data-fil="projet"]')!;
+    const champ = fil.querySelector<HTMLTextAreaElement>('textarea')!;
+    return { fil, champ };
+  };
+
+  it('la mise au point du champ amène « Envoyer » au-dessus du rail (géométrie résolue sur le rendu)', async () => {
+    telephone = true;
+    const { fil, champ } = await ouvrir();
+    const rangee = champ.nextElementSibling;
+    expect(rangee?.querySelector('[data-geste="envoyer"]'), '« Envoyer » ne suit plus le champ · relire la marge (ce qui suit le champ)').toBeTruthy();
+    const marge = /^calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\)$/.exec(champ.style.scrollMarginBottom);
+    expect(marge, `le champ n’a pas de marge de défilement au téléphone (« ${champ.style.scrollMarginBottom} ») · touché juste au-dessus du rail, il ne défile pas et « Envoyer » reste dessous`).not.toBeNull();
+    const ecart = parseFloat(fil.style.gap);
+    const basChamp = ECRAN - Number(marge![1]);
+    const basEnvoyer = basChamp + ecart + CIBLE_TACTILE_MIN;
+    const hautRail = ECRAN - COUCHES_BASSES.railBas - COUCHES_BASSES.railHauteur;
+    expect(basEnvoyer, `« Envoyer » finit à ${basEnvoyer} px, le rail commence à ${hautRail} · le rail le recouvre de ${Math.max(0, basEnvoyer - hautRail)} px, ou le touche sans l’écart de ${COUCHES_BASSES.ecart} px`).toBeLessThanOrEqual(hautRail - COUCHES_BASSES.ecart);
+  });
+
+  it('au bureau, le champ ne change pas (aucun style)', async () => {
+    const { champ } = await ouvrir();
+    expect(champ.getAttribute('style'), 'le champ du bureau reçoit la marge du téléphone').toBeNull();
   });
 });
