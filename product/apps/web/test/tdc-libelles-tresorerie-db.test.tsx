@@ -7,10 +7,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
  * calcule. VRAIES pages rendues sur pglite.
  *
  *  · « Marge brute » (vue d'ensemble, Coûts IA) disait « Pire cas · allocation
- *    pleine » · elle est calculée au coût MOYEN du barème (`analyzePlanNet`),
- *    pas au pire cas (`analyzePlanRisk`), qui est plus bas · le libellé
- *    promettait un plancher qu'il ne calculait pas. Même chose pour « Coût API
- *    pire cas » des recommandations, posé à côté du vrai pire cas ;
+ *    pleine » · elle est calculée au coût que suppose le markup cible
+ *    (`crédits × CREDIT_EUR ÷ markup`, `analyzePlanNet`, qui ne lit pas le
+ *    barème et ne fait aucune moyenne), pas au pire cas (`analyzePlanRisk`),
+ *    qui est plus bas · le libellé promettait un plancher qu'il ne calculait
+ *    pas. Même chose pour « Coût API pire cas » des recommandations, posé à
+ *    côté du vrai pire cas ;
+ *  · « Pire cas de marge » (recommandations) est calculé hors frais de
+ *    paiement · le libellé le dit ;
  *  · « Clients payants » (bloc de l'ancienne page Finance) compte la formule de
  *    chaque espace, payée ou non ;
  *  · « 3 signalaux » · le pluriel de « signal » est « signaux » ;
@@ -40,7 +44,7 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
   return { ...actual, db: await pgMemoire(actual.schema as unknown as Record<string, unknown>) };
 });
 
-import { PAYMENT_FEE_FIXED_EUR, PAYMENT_FEE_PCT, analyzePlanRisk, libelleRisque } from '@tiktrends/core';
+import { PAYMENT_FEE_FIXED_EUR, PAYMENT_FEE_PCT, analyzePlanRisk, creditMarkup, libelleRisque } from '@tiktrends/core';
 import { avecSpatial } from './spatial/fournisseur';
 
 const env = { cap: process.env.AI_SPEND_CAP_USD };
@@ -76,19 +80,24 @@ describe('Libellés de trésorerie · le mot dit le calcul', () => {
     const m = MARGE.exec(t);
     expect(m, 'tuile « Marge brute » absente').not.toBeNull();
     expect(m![1]).toBe('63,1');
-    expect(m![2]!.trim(), 'la marge au coût moyen est présentée comme un pire cas').toBe('Allocation pleine · coût moyen du barème');
+    expect(m![2]!.trim(), 'la tuile ne dit pas la base exacte du calcul (allocation pleine au markup cible)').toBe('Allocation pleine · coût au markup cible');
     expect(t).not.toMatch(/Pire cas · allocation pleine/);
+    expect(t, 'un « coût moyen du barème » que `analyzePlanNet` ne calcule pas').not.toMatch(/coût moyen/);
   });
 
   it('Coûts IA & marges · même tuile, même base dite', async () => {
     const t = await rendre('admin/depenses', { searchParams: Promise.resolve({}) });
-    expect(MARGE.exec(t)?.[2]?.trim(), 'la marge au coût moyen est présentée comme un pire cas').toBe('Allocation pleine · coût moyen du barème');
+    expect(MARGE.exec(t)?.[2]?.trim(), 'la tuile ne dit pas la base exacte du calcul (allocation pleine au markup cible)').toBe('Allocation pleine · coût au markup cible');
+    expect(t, 'un « coût moyen du barème » que `analyzePlanNet` ne calcule pas').not.toMatch(/coût moyen/);
   });
 
   it('Revenus · le coût API n’est plus appelé « pire cas », les espaces ne sont plus des « clients payants », « 47 % » espacé', async () => {
     const t = await rendre('admin/finance');
     expect(t, '« Coût API pire cas » posé à côté du vrai pire cas').not.toContain('Coût API pire cas');
     expect(t).toContain('Coût API · allocation pleine 33,33 €');
+    expect(t, 'le pire cas de marge est calculé hors frais · le libellé doit le dire').toMatch(/Pire cas de marge · hors frais \d+ % · /);
+    expect(t, 'l’intro de Revenus parle d’un « coût moyen du barème »').not.toMatch(/coût moyen/);
+    expect(t, 'l’intro ne lit pas le markup réglé (CREDIT_MARKUP)').toContain(`coût au markup cible · ×${creditMarkup().toLocaleString('fr-FR')}, variable CREDIT_MARKUP`);
     expect(t).toContain('Espaces sur formule payante 2');
     expect(t).not.toContain('Clients payants');
     expect(t, 'un pourcentage sans espace avant %').not.toMatch(/\d%/);
