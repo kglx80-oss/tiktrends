@@ -66,6 +66,25 @@ export const COUCHES_BASSES = {
   sheetBas: 206,
   /** La marge laissée au-dessus de la feuille, sous le haut de l'écran. */
   sheetMargeHaut: 16,
+  /** `.notif{top:calc(86px + safe)}` · les panneaux de l'en-tête (cloche, profil) partent de là. */
+  panneauHaut: 86,
+  /** `.notif{width:min(430px,calc(100vw - 24px))}` · ce que la largeur retire à l'écran, deux marges égales supposées. */
+  panneauRetraitLargeur: 24,
+  /** `.memenu{width:min(360px,calc(100vw - 24px))}` · le profil plafonne plus bas que la cloche. */
+  profilLargeurMax: 360,
+  /** `.notif{max-height:calc(100vh - 110px)}` · la borne de la maquette, gardée comme plafond du plancher. */
+  panneauRetraitMaquette: 110,
+  /**
+   * Mesurés au banc (Playwright, cloche ouverte, 390 à 740 px de large, main 83bf2a76) ·
+   * tout le panneau sauf sa liste (rembourrage 2 × 18, en-tête sur deux rangées 79,
+   * deux écarts de 12, filtres 50) = 191 ; le titre de groupe (« Plus tôt ») 17 ;
+   * l'écart entre deux notifications 8 ; la plus courte notification 67 (lue, sans
+   * actions · celles à actions font 141 à 388 selon le texte et la largeur).
+   */
+  panneauChassis: 191,
+  notifGroupe: 17,
+  notifEcart: 8,
+  notifCourte: 67,
   /** L'écart entre deux couches empilées, et entre le contenu et la couche la plus haute. */
   ecart: 10,
 } as const;
@@ -135,6 +154,48 @@ export function hauteurFilTelephone(haut: number, plancher = 300): { height: str
  */
 export function feuilleTelephone(): { maxHeight: string; overflowY: 'auto' } {
   return { maxHeight: `calc(100svh - ${C.sheetBas + C.sheetMargeHaut}px - ${SURE_BAS})`, overflowY: 'auto' };
+}
+
+/**
+ * Le plancher du panneau au téléphone (px) · de quoi lire deux notifications
+ * courtes sous l'en-tête et les filtres (mesures du banc, `COUCHES_BASSES`) ·
+ * 191 + 17 + 67 + 8 + 67 = 350.
+ */
+export const PLANCHER_PANNEAU_TELEPHONE = C.panneauChassis + C.notifGroupe + 2 * C.notifCourte + C.notifEcart;
+
+/**
+ * Les panneaux de l'en-tête au téléphone (`.notif` · la cloche `#notif`, le
+ * profil `#memenu`) · la maquette les pose à 86 px du haut avec
+ * `right:max(20px,…)`, `width:min(430px,calc(100vw - 24px))` et
+ * `max-height:calc(100vh - 110px)`. Mesuré au banc (main a6e8372b, Playwright) ·
+ *
+ *  | écran     | cloche · gauche / droite | bas du panneau / haut du rail |
+ *  | --------- | ------------------------ | ----------------------------- |
+ *  | 390 × 664 | 4 / 20 px                | 640 / 584 · 56 px dessous     |
+ *  | 360 × 740 | 4 / 20 px                | 716 / 660 · 56 px dessous     |
+ *
+ * Le panneau (z-index 36) couvrait la barre de navigation (z-index 5). Mêmes
+ * bornes que la feuille (`feuilleTelephone` · `100svh`, zone sûre) · le bas
+ * s'arrête au-dessus du rail d'un écart (`DEGAGEMENT_RAIL_TELEPHONE`). La
+ * marge droite est celle de l'application au téléphone (12 px, la moitié de ce
+ * que la largeur de la cloche retire) · la cloche est centrée jusqu'à 454 px,
+ * le profil (360 px au plus) jusqu'à 384 px ; au-delà, ils sont alignés à
+ * droite sur cette marge.
+ *
+ * Un plancher (`PLANCHER_PANNEAU_TELEPHONE`) · en paysage, l'écran est trop
+ * court pour s'arrêter au-dessus du rail · la liste tombait à 8 px (667 × 375)
+ * et 0 px (740 × 360), contre 72 et 57 avant. Le panneau garde alors de quoi
+ * lire deux notifications courtes, sans jamais dépasser la borne de la
+ * maquette (`100vh - 110px`) · il recouvre le rail, comme avant, plutôt que de
+ * perdre sa liste. Au plus court (375 px de haut), la place sous l'en-tête ne
+ * permet pas deux notifications · la liste retrouve celle de la maquette.
+ */
+export function panneauTelephone(): { right: string; maxHeight: string } {
+  const auDessusDuRail = `calc(100svh - ${C.panneauHaut + DEGAGEMENT_RAIL_TELEPHONE}px - env(safe-area-inset-top, 0px) - ${SURE_BAS})`;
+  return {
+    right: `max(${C.panneauRetraitLargeur / 2}px, ${SURE_DROITE})`,
+    maxHeight: `max(${auDessusDuRail}, min(${PLANCHER_PANNEAU_TELEPHONE}px, calc(100vh - ${C.panneauRetraitMaquette}px)))`,
+  };
 }
 
 /**
