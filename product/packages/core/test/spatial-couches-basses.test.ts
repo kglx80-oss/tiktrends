@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, bandeauTelephone, basOrbe, feuilleTelephone, hauteurFilTelephone, margeDroiteApplication, orbeSurChemin, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '../src';
+import { COUCHES_BASSES as C, DEGAGEMENT_RAIL_TELEPHONE, HAUT_COUCHES_TELEPHONE, MARGE_DROITE_BUREAU, ORBE_BAS_TELEPHONE, ancrageSousDeclencheur, bandeauTelephone, basOrbe, feuilleTelephone, hauteurFilTelephone, margeChampAuDessusDuRail, margeDroiteApplication, orbeSurChemin, panneauTelephone, PLANCHER_PANNEAU_TELEPHONE } from '../src';
 
 /**
  * Évalue une valeur CSS de `couches-basses` à une largeur d'écran donnée · le
@@ -80,6 +80,21 @@ describe('Spatial · couches basses de la coquille (rail, orbe, barre d’action
     expect(DEGAGEMENT_RAIL_TELEPHONE).toBeGreaterThanOrEqual(C.railBas + C.railHauteur);
     expect(f.minHeight).toBe('300px');
     expect(hauteurFilTelephone(-40).height).toContain(`- ${DEGAGEMENT_RAIL_TELEPHONE}px -`);
+  });
+
+  it('le champ d’un fil dans la page · sa marge de défilement amène ce qui le suit au-dessus du rail, d’un écart', () => {
+    // Le cas mesuré · « Envoyer » (44 px) à 10 px sous le champ.
+    const sous = 10 + 44;
+    const m = margeChampAuDessusDuRail(sous);
+    expect(m.scrollMarginBottom).toBe(`calc(${sous + DEGAGEMENT_RAIL_TELEPHONE}px + env(safe-area-inset-bottom, 0px))`);
+    // Résolu à l'écran (zone sûre nulle) · le champ défile jusqu'à `marge` du bas ; ce qui le suit finit au-dessus du rail.
+    const marge = Number(/calc\((\d+)px/.exec(m.scrollMarginBottom)![1]);
+    for (const ecran of [375, 740, 844]) {
+      const basSuite = ecran - marge + sous;
+      const hautRail = ecran - C.railBas - C.railHauteur;
+      expect(hautRail - basSuite, `écran de ${ecran} px · « Envoyer » finit à ${basSuite}, le rail commence à ${hautRail}`).toBe(C.ecart);
+    }
+    expect(margeChampAuDessusDuRail(-5).scrollMarginBottom, 'une hauteur négative ne retire rien au dégagement').toContain(`${DEGAGEMENT_RAIL_TELEPHONE}px`);
   });
 
   it('l’orbe n’est pas posée sur la page Jarvis (son compositeur y est déjà), partout ailleurs oui', () => {
