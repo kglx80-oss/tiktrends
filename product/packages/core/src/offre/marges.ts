@@ -23,6 +23,9 @@
  *        Stripe Tax NON compté · il n'est pas appliqué aux abonnés basculés
  *        par l'échéancier (`phasesBascule`, sans `automatic_tax`), et rien
  *        dans les données ne les distingue d'une souscription V2.
+ *      - Crédits & marges (`credits-marges.ts`) et bloc Finance de Revenus
+ *        (`finance-formules.ts`) · `analyzePlanNet` par défaut · traitement
+ *        seul, sur le prix catalogue, sans Billing ni Tax (dit à l'écran).
  *  · PIRE CAS · 100 % des crédits consommés sur l'action la plus chère par
  *    crédit (`pireCoutEurParCreditV2`, au plus la borne), sur l'ANNUEL (−30 %).
  *

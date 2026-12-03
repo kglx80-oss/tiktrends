@@ -91,7 +91,7 @@ export function rentabiliteForfaits(lignes: readonly LigneForfait[], markup?: nu
     // Lire `prixHt` seul donnait à un Pro annuel 67,8 % de marge sur 40,83 € qu'il ne paie pas (28,58 € HT par mois).
     const ht = l.abonnes > 0 ? l.mrr / l.abonnes : (l.prixHt ?? l.prix);
     // Les frais · sur le montant PRÉLEVÉ (décision du 03/12, comme Stripe) · le TTC d'une formule V2, l'échéance annuelle
-    // une fois par an · moyenne des abonnés de la formule. Sur le HT, un Pro mensuel payait 1,48 € de frais au lieu de 1,72 €.
+    // une fois par an · moyenne des abonnés de la formule. Sur le HT et sans Billing, un Pro mensuel payait 1,48 € de frais au lieu de 2,06 €.
     const frais = l.abonnes > 0 && l.fraisPaiementMois != null ? l.fraisPaiementMois / l.abonnes : fraisPaiementAbonnementMois(l.forfait, l.prix, 'mensuel');
     const n = analyzePlanNet(l.libelle, ht, l.credits, markup, undefined, frais);
     const pire = coutPireCasEur(l.libelle, ht, l.credits, regimeTarifaire(l.forfait, o.tarifsV2 ?? false));

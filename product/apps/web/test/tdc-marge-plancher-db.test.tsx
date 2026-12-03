@@ -9,7 +9,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
  * (migrations du dépôt).
  *
  * Avant · la tuile (vue d'ensemble, Coûts IA) affichait la marge au markup
- * cible (`crédits × 0,005 € ÷ 3`), 63,1 % pour un Core seul.
+ * cible (`crédits × 0,005 € ÷ 3`), 63,1 % pour un Core seul (62,4 % depuis que
+ * Stripe Billing est compté).
  *
  * Hypothèse dite à l'écran · allocation du mois seule (ni report ni
  * recharges), sur l'action DÉBITÉE la moins margée (les appels inclus sans

@@ -19,12 +19,12 @@ function financeFormules(formules: readonly string[]): PropsFinanceFormules {
   const f = financeParFormule({ formules, prix: PLAN_PRICE, credits: PLAN_CREDITS, libelles: PLAN_LABEL, markup, taux });
   const cible = `${Math.round(MARGE_BRUTE_CIBLE * 100)} %`;
   return {
-    intro: `Revenu récurrent et bénéfice net de la plateforme. La marge nette déduit coût API (allocation pleine, coût au markup cible · ×${markup.toLocaleString('fr-FR')}, variable CREDIT_MARKUP), frais de paiement et IS (${Math.round(taux * 100)} %).`,
+    intro: `Revenu récurrent et bénéfice net de la plateforme. La marge nette déduit coût API (allocation pleine, coût au markup cible · ×${markup.toLocaleString('fr-FR')}, variable CREDIT_MARKUP), frais de traitement seuls (2,9 % + 0,30 € sur le prix catalogue, sans Stripe Billing ni Stripe Tax) et IS (${Math.round(taux * 100)} %).`,
     base: 'Base de ce calcul · la formule de chaque espace, abonnement Stripe actif ou non, × le prix du catalogue. Le MRR en tête d’écran compte les seuls abonnements Stripe actifs, aux tarifs en vigueur · les deux résultats peuvent différer, la définition du MRR reste à décider.',
     kpis: [
       { lbl: 'MRR', v: eurosFinance(f.mrr), d: 'Revenu mensuel récurrent' },
       { lbl: 'ARR', v: eurosFinance(f.arr), d: 'Annualisé (MRR × 12)' },
-      { lbl: 'Bénéfice net / mois', v: eurosFinance(f.beneficeNetMensuel), d: 'Après coût API, frais, IS', c: f.beneficeNetMensuel > 0 ? 'up' : '' },
+      { lbl: 'Bénéfice net / mois', v: eurosFinance(f.beneficeNetMensuel), d: 'Après coût API, frais de traitement seuls, IS', c: f.beneficeNetMensuel > 0 ? 'up' : '' },
       // Cette base compte la formule de chaque espace, payée ou non · ce ne sont pas des clients payants (la tête d'écran les compte, eux).
       { lbl: 'Espaces sur formule payante', v: String(f.clientsPayants), d: `ARPA ${eurosFinance(f.arpa)}` },
     ],
