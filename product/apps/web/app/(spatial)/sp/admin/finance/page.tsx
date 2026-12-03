@@ -77,7 +77,7 @@ export default async function RevenusSpatial() {
       bandeau={bandeau(espaces, tarifs, await navAdmin())}
       hero={{
         titre: `MRR · ${adminMoisLong(maintenant)}`, valeur: adminEuros(m.mrr), variation: null,
-        detail: `ARR estimé ${adminEuros(m.arr)} · aucun relevé des mois précédents`,
+        detail: `Revenu HT · ARR estimé ${adminEuros(m.arr)} · aucun relevé des mois précédents`,
         // Seul le mois en cours a un relevé · les autres restent vides (aucune valeur reconstituée).
         serie: adminMois(maintenant).map((x) => ({ libelle: x.libelle, enCours: x.enCours, valeur: x.enCours ? m.mrr : null })),
       }}

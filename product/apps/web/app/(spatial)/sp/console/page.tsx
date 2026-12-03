@@ -1,6 +1,6 @@
 import { and, count, desc, eq } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
-import { VALEUR_ABSENTE, adminDateCourte, adminEuros, adminNombre, diagnosticDeploiementAdmin, etatEssaiAdmin } from '@tiktrends/core';
+import { ORDRE_FORFAITS_PLATEFORME, VALEUR_ABSENTE, adminDateCourte, adminEuros, adminNombre, diagnosticDeploiementAdmin, etatEssaiAdmin, libellePrixForfait } from '@tiktrends/core';
 import { ROLE_LABEL, PLAN_LABEL, type Plan, type Role } from '../../../../lib/rbac';
 import { computePlatformMetrics } from '../../../../lib/platform-metrics';
 import { getPlanConfig } from '../../../../lib/settings';
@@ -12,6 +12,8 @@ import { bandeauSeul, porteAdmin } from '../admin/donnees';
 export const dynamic = 'force-dynamic';
 
 const PLANS: Plan[] = ['starter', 'core', 'plus', 'business'];
+/** La répartition lit TOUTES les formules (offre V2 comprise) · ses lignes somment au MRR et aux espaces de la tuile. */
+const TOUS_PLANS: readonly Plan[] = ORDRE_FORFAITS_PLATEFORME;
 const ORDRE_ROLE: Record<Role, number> = { owner: 0, admin: 1, member: 2, client_viewer: 3 };
 const GROUPES: ReadonlyArray<{ role: Role; libelle: string }> = [
   { role: 'owner', libelle: 'Propriétaire' }, { role: 'admin', libelle: 'Administrateurs' }, { role: 'member', libelle: 'Membres' }, { role: 'client_viewer', libelle: 'Clients (lecture)' },
@@ -72,7 +74,8 @@ export default async function ConsoleSpatial({ searchParams }: { searchParams?: 
           { lbl: 'Crédits conso. 30 j', v: adminNombre(metrics.creditsConsumed30), s: `${adminNombre(metrics.creditsConsumedAll)} au total` },
           { lbl: 'Générations IA', v: adminNombre(metrics.generationsTotal), s: `${metrics.ticketsOpen} tickets ouverts` },
         ],
-        repartition: PLANS.map((p) => ({ libelle: PLAN_LABEL[p], prix: eur(cfg.prices[p]), n: metrics.byPlan[p], part: metrics.workspaces ? (metrics.byPlan[p] / metrics.workspaces) * 100 : 0, mrr: eur(metrics.byPlan[p] * cfg.prices[p]) })),
+        // Le prix dit sa base · « 99 € HT / mois », « 49 € TTC / mois », « Gratuit ».
+        repartition: TOUS_PLANS.map((p) => ({ libelle: PLAN_LABEL[p], prix: cfg.prices[p] > 0 ? `${libellePrixForfait(p, cfg.prices[p])} / mois` : libellePrixForfait(p, cfg.prices[p]), n: metrics.byPlan[p], part: metrics.workspaces ? (metrics.byPlan[p] / metrics.workspaces) * 100 : 0, mrr: eur(metrics.byPlan[p] * cfg.prices[p]) })),
         espaces: metrics.rows.map((r) => ({ id: r.id, nom: r.name, formule: PLAN_LABEL[r.plan], membres: r.members, credits: adminNombre(r.credits), actif: r.active30, creeLe: adminDateCourte(new Date(r.createdAt)) })),
         tarifs: PLANS.map((p) => ({ cle: p, libelle: PLAN_LABEL[p], prix: cfg.prices[p], credits: cfg.credits[p] })),
       }}

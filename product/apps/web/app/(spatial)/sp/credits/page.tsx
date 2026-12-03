@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { desc, eq } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import {
-  CREDIT_COSTS, CREDIT_EUR, LIBELLE_ACTION_CREDIT, PAYMENT_FEE_PCT, corporateTaxRate, creditMarkup, ecranCreditsMarges, libelleMotif,
+  CREDIT_COSTS, CREDIT_EUR, LIBELLE_ACTION_CREDIT, PAYMENT_FEE_PCT, corporateTaxRate, creditMarkup, ecranCreditsMarges, estForfaitActuel, libelleMotif,
   partConsommeeCycle, videHistoriqueCredits, type CreditAction,
 } from '@tiktrends/core';
 import { getSession } from '../../../../lib/auth';
@@ -56,7 +56,8 @@ export default async function CreditsMargesSpatial() {
         allocation: allocation.toLocaleString('fr-FR'), conso: conso.pct === null ? 'Sans objet' : `${conso.pct} %`, note: conso.note,
       }}
       regle={{ markup, credit: `${CREDIT_EUR.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €`, taux: Math.round(taux * 100), frais: Math.round(PAYMENT_FEE_PCT * 100) }}
-      ecran={ecranCreditsMarges({ forfaits: tarifs.ordre.map((k) => ({ libelle: tarifs.libelles[k] ?? k, prix: tarifs.prix[k] ?? 0, credits: tarifs.credits[k] ?? 0 })), markup, taux })}
+      // Le modèle de cet écran (prix HT, coût au markup) est celui de l'offre actuelle · l'offre V2 a le sien (`offre/marges.ts`).
+      ecran={ecranCreditsMarges({ forfaits: tarifs.ordre.filter(estForfaitActuel).map((k) => ({ libelle: tarifs.libelles[k] ?? k, prix: tarifs.prix[k] ?? 0, credits: tarifs.credits[k] ?? 0 })), markup, taux })}
       bareme={(Object.keys(CREDIT_COSTS) as CreditAction[]).map((k) => ({ cle: k, libelle: LIBELLE_ACTION_CREDIT[k], credits: CREDIT_COSTS[k] }))}
       historique={journal.map((l) => ({
         id: l.id, motif: libelleMotif(l.reason),
