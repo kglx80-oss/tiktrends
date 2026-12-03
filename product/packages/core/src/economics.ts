@@ -333,7 +333,7 @@ export interface PlanNet {
   plan: string;
   priceEur: number;        // prix HT / mois
   apiCostEur: number;      // coût API estimé (si allocation pleinement consommée, au markup)
-  paymentFeeEur: number;   // frais de paiement (Stripe)
+  paymentFeeEur: number;   // frais de paiement (Stripe) · sur le montant prélevé
   grossEur: number;        // marge brute € = prix - coût API - frais paiement
   grossPct: number;
   taxEur: number;          // impôt sur les sociétés (IS) sur le bénéfice
@@ -345,10 +345,15 @@ export interface PlanNet {
  * Marge nette par formule : prix - coût API - frais de paiement, puis IS (SAS France).
  * Donne « combien on gagne vraiment » par abonnement, une fois toutes les charges directes
  * et l'impôt société déduits. La TVA (20 %) est collectée puis reversée : neutre sur la marge.
+ *
+ * Les frais se prennent sur le montant PRÉLEVÉ. Par défaut, c'est `priceEur` (un prix HT
+ * prélevé tel quel). Quand le montant prélevé diffère (une offre vendue TTC, une échéance
+ * annuelle), l'appelant passe les frais réels du mois (`paymentFeeEur` · `fraisPaiementMois`,
+ * `offre/marges.ts`) · la marge reste calculée sur le revenu HT.
  */
-export function analyzePlanNet(plan: string, priceEur: number, credits: number, markup = creditMarkup(), taxRate = corporateTaxRate()): PlanNet {
+export function analyzePlanNet(plan: string, priceEur: number, credits: number, markup = creditMarkup(), taxRate = corporateTaxRate(), paymentFeeEurPreleve?: number): PlanNet {
   const apiCostEur = (credits * CREDIT_EUR) / markup;
-  const paymentFeeEur = priceEur > 0 ? priceEur * PAYMENT_FEE_PCT + PAYMENT_FEE_FIXED_EUR : 0;
+  const paymentFeeEur = paymentFeeEurPreleve ?? (priceEur > 0 ? priceEur * PAYMENT_FEE_PCT + PAYMENT_FEE_FIXED_EUR : 0);
   const grossEur = priceEur - apiCostEur - paymentFeeEur;
   const taxEur = Math.max(0, grossEur) * taxRate;
   const netEur = grossEur - taxEur;

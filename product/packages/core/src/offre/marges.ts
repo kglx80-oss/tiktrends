@@ -38,6 +38,19 @@ export const FRAIS_STRIPE_BILLING_PCT = 0.007;
 /** Stripe Tax · part de chaque paiement taxé (tarif public). */
 export const FRAIS_STRIPE_TAX_PCT = 0.005;
 
+/**
+ * Les frais de paiement d'une échéance, ramenés au mois. Stripe les prend sur
+ * le montant réellement PRÉLEVÉ · le TTC d'une offre vendue taxe incluse ·
+ * une fois par échéance · en annuel, les frais fixes sont étalés sur douze
+ * mois. `pct` · la part variable (le paiement seul par défaut ; Stripe Billing
+ * et Stripe Tax s'y ajoutent pour la grille V2). La SEULE écriture de cette
+ * règle · la marge V2, les recharges et la rentabilité du Tour de contrôle la
+ * lisent ici.
+ */
+export function fraisPaiementMois(montantPreleve: number, moisParEcheance = 1, pct = PAYMENT_FEE_PCT): number {
+  return montantPreleve > 0 ? (montantPreleve * pct + PAYMENT_FEE_FIXED_EUR) / moisParEcheance : 0;
+}
+
 /** Coût par crédit retenu pour le pire cas · jamais sous la borne de conception. */
 export function coutPireCasEurParCredit(): number {
   return Math.max(BORNE_EUR_PAR_CREDIT, pireCoutEurParCreditV2().eur);
@@ -63,7 +76,7 @@ export function margeForfaitV2(
   const echeance = prixEcheanceTtc(cle, facturation);
   const moisParEcheance = facturation === 'annuel' ? 12 : 1;
   const revenuHtMois = echeance / (1 + TVA_REFERENCE) / moisParEcheance;
-  const fraisMois = (echeance * (PAYMENT_FEE_PCT + FRAIS_STRIPE_BILLING_PCT + FRAIS_STRIPE_TAX_PCT) + PAYMENT_FEE_FIXED_EUR) / moisParEcheance;
+  const fraisMois = fraisPaiementMois(echeance, moisParEcheance, PAYMENT_FEE_PCT + FRAIS_STRIPE_BILLING_PCT + FRAIS_STRIPE_TAX_PCT);
   const credits = o.credits ?? FORFAITS_V2[cle].creditsMois;
   const coutMois = credits * (o.consommation ?? 1) * (o.coutEurParCredit ?? coutPireCasEurParCredit()) * (1 + (o.hausseCouts ?? 0));
   return { revenuHtMois, fraisMois, coutMois, marge: (revenuHtMois - fraisMois - coutMois) / revenuHtMois };
@@ -79,7 +92,7 @@ export function creditsMaxPourMarge(cle: CleForfaitV2, cible = MARGE_CIBLE): num
 /** Marge d'une recharge V2 dépensée en entier au pire cas (paiement unique, Stripe Tax, sans Billing). */
 export function margeRecharge(r: Recharge, o: { hausseCouts?: number } = {}): number {
   const ht = r.eur / (1 + TVA_REFERENCE);
-  const frais = r.eur * (PAYMENT_FEE_PCT + FRAIS_STRIPE_TAX_PCT) + PAYMENT_FEE_FIXED_EUR;
+  const frais = fraisPaiementMois(r.eur, 1, PAYMENT_FEE_PCT + FRAIS_STRIPE_TAX_PCT);
   const cout = r.credits * coutPireCasEurParCredit() * (1 + (o.hausseCouts ?? 0));
   return (ht - frais - cout) / ht;
 }
