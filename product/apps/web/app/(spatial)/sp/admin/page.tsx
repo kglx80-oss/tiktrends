@@ -1,6 +1,6 @@
 import {
   adminDollars, adminEuros, adminMois, adminNombre, adminPluriel, adminPourcent, alertesPlateforme, comptesARisque,
-  BASE_MARGE_BRUTE, enDefautDePaiement, estPayant, fluxDirect, indicateursSav, initialesEspace, margeBrutePonderee, mrrARisque, mrrEspace, mrrPlateforme,
+  BASE_MARGE_BRUTE, enDefautDePaiement, estPayant, fluxDirect, indicateursSav, initialesEspace, libellePrixForfait, margeBrutePonderee, mrrARisque, mrrEspace, mrrPlateforme,
   rentabiliteForfaits, resiliationsParMois, tauxChurn30, PASTILLE_TYPE_TICKET, type EvenementPlateforme,
 } from '@tiktrends/core';
 import { spendStatus, depensesAReconcilier } from '../../../../lib/spend-guard';
@@ -51,7 +51,7 @@ export default async function TourDeControleSpatial() {
     <TourDeControle
       bandeau={bandeau(espaces, tarifs, await navAdmin())}
       kpis={[
-        { lbl: 'MRR', v: adminEuros(m.mrr), d: `ARR ${adminEuros(m.arr)}` },
+        { lbl: 'MRR', v: adminEuros(m.mrr), d: `HT · ARR ${adminEuros(m.arr)}` },
         { lbl: 'Abonnés payants', v: adminNombre(m.payants), d: `sur ${adminPluriel(espaces.length, 'espace')}` },
         { lbl: 'Churn · 30 j', v: adminPourcent(churn), d: adminPluriel(r30, 'résiliation'), c: r30 > 0 ? 'dn' : '' },
         { lbl: 'Marge brute', v: adminPourcent(marge), d: BASE_MARGE_BRUTE },
@@ -73,7 +73,7 @@ export default async function TourDeControleSpatial() {
         mois: mois.map((x) => ({ libelle: x.libelle, enCours: x.enCours, hauteur: x.enCours && m.mrr > 0 ? 100 : 0, titre: x.enCours ? `${x.libelle} · ${adminEuros(m.mrr)}` : `${x.libelle} · pas de relevé` })),
       }}
       alertes={alertes}
-      forfaits={rentab.map((f) => ({ libelle: f.libelle, prix: adminEuros(f.prix), abonnes: adminNombre(f.abonnes), mrr: adminEuros(f.mrr), marge: f.margePct, margeTexte: adminPourcent(f.margePct) }))}
+      forfaits={rentab.map((f) => ({ libelle: f.libelle, prix: libellePrixForfait(f.forfait, f.prix), abonnes: adminNombre(f.abonnes), mrr: adminEuros(f.mrr), marge: f.margePct, margeTexte: adminPourcent(f.margePct) }))}
       direct={fluxDirect(evenements, maintenant).map((l) => ({ ...l, initiales: initialesEspace(l.espace) }))}
     />
   );

@@ -150,7 +150,7 @@ describe('Lot 14 · exports · la table affichée, neutralisée, sans fuite', ()
     if (!r.ok) throw new Error(r.message);
     expect(r.lignes).toBe(64);
     const [entete, ...lignes] = relire(r.csv);
-    expect(entete).toEqual(['Compte', 'Forfait', 'MRR', 'Crédits utilisés', 'Santé', 'Profil', 'Inscrit le']);
+    expect(entete).toEqual(['Compte', 'Forfait', 'MRR HT', 'Crédits utilisés', 'Santé', 'Profil', 'Inscrit le']);
     expect(lignes, 'l’export n’est pas la table affichée').toEqual(affichees.map((l) => l.map(celluleSansFuite)));
     // Le brut · la formule part neutralisée (apostrophe), jamais évaluable.
     expect(r.csv).toMatch(/\r\n'=1\+1 Studio;/);
@@ -171,7 +171,7 @@ describe('Lot 14 · exports · la table affichée, neutralisée, sans fuite', ()
     const r = await exporterTourAction({ ecran: 'rentabilite' });
     if (!r.ok) throw new Error(r.message);
     const [entete, ...lignes] = relire(r.csv);
-    expect(entete).toEqual(['Forfait', 'Prix', 'Abonnés', 'MRR', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV']);
+    expect(entete).toEqual(['Forfait', 'Prix', 'Abonnés', 'MRR HT', 'Coût IA / abonné', 'Frais paiement', 'Marge', 'Churn', 'LTV']);
     expect(lignes.map(([f, p, ...reste]) => [`${f} ${p}`, ...reste]), 'l’export n’est pas la table de rentabilité').toEqual(affichees);
     expect(d.querySelector('[data-export="rentabilite"]')!.textContent).toContain('Exporter (CSV)');
   });
