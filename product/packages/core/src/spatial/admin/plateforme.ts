@@ -29,7 +29,7 @@
  */
 import { initialesAvatar } from '../avatar';
 import { FORFAITS_ACTUELS_ORDRE, FORFAITS_V2_ORDRE, REMISE_ANNUELLE_V2, estForfaitV2, type CleForfait } from '../../offre/forfaits';
-import { TVA_REFERENCE } from '../../offre/marges';
+import { TVA_REFERENCE, fraisPaiementMois } from '../../offre/marges';
 import { adminEuros, adminMois } from './format';
 
 const JOUR = 86_400_000;
@@ -66,6 +66,20 @@ export function revenuMensuelHt(forfait: string, prix: number, facturation?: Fac
   if (!estForfaitV2(forfait)) return prix;
   const ttcMois = facturation === 'annuel' ? prix * (1 - REMISE_ANNUELLE_V2) : prix;
   return centimes(ttcMois / (1 + TVA_REFERENCE));
+}
+
+/**
+ * Les frais de paiement d'un mois d'abonnement, pris comme Stripe sur le montant
+ * réellement PRÉLEVÉ (`fraisPaiementMois`, `offre/marges.ts`) · offre V2 ·
+ * l'échéance TTC au tarif (prix « taxe incluse »), l'annuel remisé prélevé une fois
+ * par an · offre actuelle · INCHANGÉE, sur son prix HT, comme avant · le
+ * montant qu'elle prélève n'est pas connu du code (le prix Stripe posé dans le
+ * tableau de bord n'est jamais lu) · rien n'est supposé.
+ */
+export function fraisPaiementAbonnementMois(forfait: string, prix: number, facturation?: FacturationPlateforme | null): number {
+  if (!estForfaitV2(forfait)) return fraisPaiementMois(prix);
+  if (facturation === 'annuel') return fraisPaiementMois(centimes(prix * 12 * (1 - REMISE_ANNUELLE_V2)), 12);
+  return fraisPaiementMois(prix);
 }
 
 /**
@@ -171,6 +185,8 @@ export interface LigneForfait {
   credits: number; abonnes: number;
   /** Revenu mensuel HT des abonnés de la formule (annuels remisés compris). */
   mrr: number;
+  /** Frais de paiement du mois des abonnés de la formule, sur le montant prélevé (`fraisPaiementAbonnementMois`). Absent · calculés au prix catalogue mensuel. */
+  fraisPaiementMois?: number;
   /** TTC au tarif, par mois, des abonnés de la formule (prix catalogue, retards compris) · `null` quand la TVA n'est pas connue (offre actuelle, `ttcMensuel`). */
   ttc?: number | null;
   /** TVA due estimée par mois (TTC au tarif − HT, taux de référence) · `null` quand elle n'est pas connue. */
@@ -189,7 +205,7 @@ export interface MrrPlateforme {
 
 export function mrrPlateforme(espaces: readonly EspacePlateforme[], t: TarifsPlateforme): MrrPlateforme {
   const parForfait: LigneForfait[] = t.ordre.filter((f) => prixForfait(t, f) > 0).map((f) => ({
-    forfait: f, libelle: libelleForfait(t, f), prix: prixForfait(t, f), prixHt: revenuMensuelHt(f, prixForfait(t, f), 'mensuel'), credits: t.credits[f] ?? 0, abonnes: 0, mrr: 0,
+    forfait: f, libelle: libelleForfait(t, f), prix: prixForfait(t, f), prixHt: revenuMensuelHt(f, prixForfait(t, f), 'mensuel'), credits: t.credits[f] ?? 0, abonnes: 0, mrr: 0, fraisPaiementMois: 0,
     ttc: estForfaitV2(f) ? 0 : null, tva: estForfaitV2(f) ? 0 : null,
   }));
   let mrr = 0, payants = 0;
@@ -200,6 +216,7 @@ export function mrrPlateforme(espaces: readonly EspacePlateforme[], t: TarifsPla
     mrr += p; payants += 1;
     if (l) {
       l.abonnes += 1; l.mrr = centimes(l.mrr + p);
+      l.fraisPaiementMois = (l.fraisPaiementMois ?? 0) + fraisPaiementAbonnementMois(e.forfait, prixForfait(t, e.forfait), e.facturation);
       const ttc = ttcMensuel(e.forfait, prixForfait(t, e.forfait), e.facturation);
       if (l.ttc != null && ttc != null) { l.ttc = centimes(l.ttc + ttc); l.tva = centimes(l.ttc - l.mrr); }
     }

@@ -4,7 +4,7 @@ import {
   comptesARisque, coutsParFournisseur, estEnEssai, estPayant, etatAttente, fluxDirect, indicateursSav, inscriptions, ligneRisqueAffichee, ltvMoyenne,
   margeBrutePonderee, margesOperations, mrrPlateforme, niveauRisque, noteRepartitionMrr, parcoursInscription, partsMrr, rapprochementStripe,
   rentabiliteForfaits, margeBruteTuile, BASE_MARGE_BRUTE, resiliationsParMois, roleVoitRubrique, rubriquesApresBascule, signauxRisque, tauxChurn30, traceMrr, MARGE_CIBLE_PCT, VALEUR_ABSENTE,
-  libellePrixForfait, revenuMensuelHt, ORDRE_FORFAITS_PLATEFORME, ttcMensuel, tvaPlateforme, resumeTva, LIBELLE_TVA_NON_CONNUE,
+  libellePrixForfait, revenuMensuelHt, ORDRE_FORFAITS_PLATEFORME, ttcMensuel, tvaPlateforme, resumeTva, LIBELLE_TVA_NON_CONNUE, fraisPaiementAbonnementMois, fraisPaiementMois,
   type EspacePlateforme, type TarifsPlateforme, type TicketPlateforme,
 } from '../src';
 
@@ -310,6 +310,16 @@ describe('Tour de contrôle · revenu mensuel HT des deux offres', () => {
     expect(m.mrr).toBe(235.08);
     expect(m.parForfait.find((l) => l.forfait === 'agence')).toMatchObject({ abonnes: 1, mrr: 107.5, prix: 129, prixHt: 107.5 });
   });
+  it('frais de paiement (03/12) · sur le montant PRÉLEVÉ · TTC pour V2, l’annuel une fois par an, l’offre actuelle inchangée', () => {
+    // Pro mensuel · 49 × 2,9 % + 0,30 = 1,721 € (sur le HT · 1,48 €) ; Pro annuel · (411,60 × 2,9 % + 0,30) ÷ 12 = 1,0197 €.
+    expect(fraisPaiementAbonnementMois('pro', 49, 'mensuel')).toBeCloseTo(1.721, 9);
+    expect(fraisPaiementAbonnementMois('pro', 49, 'annuel')).toBeCloseTo((411.6 * 0.029 + 0.3) / 12, 9);
+    expect(fraisPaiementAbonnementMois('core', 99, 'mensuel')).toBeCloseTo(3.171, 9);
+    expect(fraisPaiementMois(0)).toBe(0);
+    const [pro] = rentabiliteForfaits([{ forfait: 'pro', libelle: 'Pro', prix: 49, prixHt: 40.83, credits: 7000, abonnes: 0, mrr: 0 }], 3);
+    expect(pro!.fraisPaiement, 'sans abonné · le prix catalogue mensuel, prélevé TTC').toBeCloseTo(1.721, 9);
+  });
+
   it('TVA (03/12) · V2 · TTC encaissé et TVA = TTC − HT ; offre actuelle · TVA non connue, jamais supposée nulle', () => {
     expect(ttcMensuel('pro', 49, 'annuel')).toBe(34.3);
     expect(ttcMensuel('agence', 129, 'mensuel')).toBe(129);
@@ -331,7 +341,8 @@ describe('Tour de contrôle · revenu mensuel HT des deux offres', () => {
     expect(resumeTva(seuleActuelle.tvaConnue, seuleActuelle)).toBe(LIBELLE_TVA_NON_CONNUE);
   });
   it('marge · un Pro ANNUEL se lit sur son revenu remisé (28,58 € HT), pas sur le prix mensuel (40,83 € HT)', () => {
-    // 7 000 crédits × 0,005 € ÷ 3 = 11,67 € de coût IA ; frais sur 28,58 € ; (28,58 − 11,67 − 1,13) ÷ 28,58 ≈ 55,2 %.
+    // 7 000 crédits × 0,005 € ÷ 3 = 11,67 € de coût IA ; frais sur 411,60 € TTC prélevés une fois par an (03/12) ·
+    // (411,60 × 2,9 % + 0,30) ÷ 12 = 1,02 € ; (28,58 − 11,67 − 1,02) ÷ 28,58 ≈ 55,6 % (55,2 % avec les frais sur le HT mensuel).
     // Sur le prix mensuel non remisé · 67,8 %, une marge qui ne se recoupe pas avec le MRR de la même ligne.
     const t = { ordre: ORDRE_FORFAITS_PLATEFORME, libelles: {}, prix: { pro: 49 }, credits: { pro: 7000 } };
     const e = (id: string, facturation: 'mensuel' | 'annuel') => ({
@@ -341,7 +352,7 @@ describe('Tour de contrôle · revenu mensuel HT des deux offres', () => {
     const marge = (fac: 'mensuel' | 'annuel') => rentabiliteForfaits(mrrPlateforme([e('p', fac)], t).parForfait, 3).find((l) => l.forfait === 'pro')!;
     const annuel = marge('annuel');
     expect(annuel.mrr).toBe(28.58);
-    expect(Math.round(annuel.margePct * 10) / 10, 'la marge d’un annuel lit le prix mensuel non remisé').toBe(55.2);
+    expect(Math.round(annuel.margePct * 10) / 10, 'la marge d’un annuel lit le prix mensuel non remisé').toBe(55.6);
     // La ligne se recoupe · MRR − coût IA − frais = marge × MRR.
     expect(annuel.mrr - annuel.coutIaPireCas - annuel.fraisPaiement).toBeCloseTo((annuel.margePct / 100) * annuel.mrr, 6);
     // Sans abonné · la marge reste lisible, au prix catalogue mensuel HT.

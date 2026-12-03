@@ -28,18 +28,19 @@ import { renderToStaticMarkup } from 'react-dom/server';
  *        325 crédits · 0,35 × 0,92 ÷ 325 = 0,000991 € (le rapport suit ·
  *        0,09 × 0,92 ÷ 85 = 0,000974 €).
  *    Coût au markup cible · 0,005 € ÷ 3 = 0,001667 € par crédit.
- *  · Frais de paiement · 2,9 % du revenu HT + 0,30 €.
+ *  · Frais de paiement · 2,9 % du montant PRÉLEVÉ + 0,30 € (décision du 03/12 ·
+ *    129 € TTC pour Agence, 411,60 € TTC une fois par an pour Pro annuel).
  *  · Semis · Core mensuel 99 € HT (20 000 crédits), Agence mensuel
  *    129 € TTC = 107,50 € HT (18 500 crédits), Pro ANNUEL 28,58 € HT par mois
  *    (49 € TTC − 30 %, TVA retirée · 7 000 crédits), un Starter gratuit.
  *
  *  | Formule | HT     | Frais   | Pire cas actuel | Pire cas V2 | Markup   |
  *  | Core    | 99     | 3,171   | 64,273 %        | (actuel)    | 63,127 % |
- *  | Agence  | 107,50 | 3,4175  | 69,119 %        | 79,770 %    | 68,139 % |
- *  | Pro an. | 28,58  | 1,12882 | 56,619 %        | 71,784 %    | 55,229 % |
+ *  | Agence  | 107,50 | 4,041   | 68,534 %        | 79,191 %    | 67,559 % |
+ *  | Pro an. | 28,58  | 1,0197  | 56,999 %        | 72,165 %    | 55,611 % |
  *
- *  Pondéré par le MRR (235,08 €) · sans `TARIFS_V2` 65,6 %, avec 72,3 % ·
- *  markup cible 64,5 % dans les deux cas. Le pire cas dépasse le markup ·
+ *  Pondéré par le MRR (235,08 €) · sans `TARIFS_V2` 65,3 %, avec 72,1 % ·
+ *  markup cible 64,2 % dans les deux cas. Le pire cas dépasse le markup ·
  *  c'est le barème, pas une erreur · converti en euros, un crédit vidéo coûte
  *  moins que les 0,001667 € que suppose le markup (et le barème V2 est calé
  *  pour qu'aucun crédit ne coûte plus de 0,001 €).
@@ -81,16 +82,16 @@ const USD_EUR = 0.92;
 const PIRE_ACTUEL = (0.35 * USD_EUR) / 200;     // vidéo IA, barème actuel
 const PIRE_V2 = (0.35 * USD_EUR) / 325;         // vidéo IA, barème V2
 const MARKUP_EUR_PAR_CREDIT = 0.005 / 3;        // valeur d'un crédit ÷ markup cible
-const frais = (ht: number) => ht * 0.029 + 0.30;
+const frais = (preleve: number, mois = 1) => (preleve * 0.029 + 0.30) / mois;
 const SEMIS = [
-  { ht: 99, credits: 20000, v2: false },     // Core mensuel
-  { ht: 107.5, credits: 18500, v2: true },   // Agence mensuel · 129 € TTC ÷ 1,2
-  { ht: 28.58, credits: 7000, v2: true },    // Pro annuel · 49 × 0,7 ÷ 1,2, au centime
+  { ht: 99, credits: 20000, v2: false, f: frais(99) },
+  { ht: 107.5, credits: 18500, v2: true, f: frais(129) },
+  { ht: 28.58, credits: 7000, v2: true, f: frais(411.6, 12) },
 ];
-const marge = (ht: number, cout: number) => ((ht - cout - frais(ht)) / ht) * 100;
+const marge = (ht: number, cout: number, f = frais(ht)) => ((ht - cout - f) / ht) * 100;
 const mrr = SEMIS.reduce((s, l) => s + l.ht, 0);
-const plancher = (tarifsV2: boolean) => SEMIS.reduce((s, l) => s + marge(l.ht, l.credits * (tarifsV2 && l.v2 ? PIRE_V2 : PIRE_ACTUEL)) * l.ht, 0) / mrr;
-const MARKUP = SEMIS.reduce((s, l) => s + marge(l.ht, l.credits * MARKUP_EUR_PAR_CREDIT) * l.ht, 0) / mrr;
+const plancher = (tarifsV2: boolean) => SEMIS.reduce((s, l) => s + marge(l.ht, l.credits * (tarifsV2 && l.v2 ? PIRE_V2 : PIRE_ACTUEL), l.f) * l.ht, 0) / mrr;
+const MARKUP = SEMIS.reduce((s, l) => s + marge(l.ht, l.credits * MARKUP_EUR_PAR_CREDIT, l.f) * l.ht, 0) / mrr;
 const pct = (n: number) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 
 const BASE = 'Pire cas · allocation du mois seule, sur l’action débitée la moins margée, frais de traitement seuls';
@@ -114,13 +115,13 @@ afterAll(() => {
 });
 
 describe('Tour de contrôle · la tuile « Marge brute » est le pire cas sous hypothèse, frais compris', () => {
-  it('l’attendu, recalculé à la main · Core seul 64,3 % (61,4 % en comptant des dollars comme des euros) ; le semis 65,6 % sans TARIFS_V2, 72,3 % avec', () => {
+  it('l’attendu, recalculé à la main · Core seul 64,3 % (61,4 % en comptant des dollars comme des euros) ; le semis 65,3 % sans TARIFS_V2, 72,1 % avec (frais sur le prélevé)', () => {
     expect(pct(marge(99, 20000 * PIRE_ACTUEL))).toBe('64,3 %');
     expect(pct(marge(99, 20000 * (0.35 / 200)))).toBe('61,4 %');
     expect(pct(marge(99, 20000 * MARKUP_EUR_PAR_CREDIT))).toBe('63,1 %');
-    expect(pct(plancher(false))).toBe('65,6 %');
-    expect(pct(plancher(true))).toBe('72,3 %');
-    expect(pct(MARKUP)).toBe('64,5 %');
+    expect(pct(plancher(false))).toBe('65,3 %');
+    expect(pct(plancher(true))).toBe('72,1 %');
+    expect(pct(MARKUP)).toBe('64,2 %');
   });
 
   for (const [regime, tarifsV2] of [['sans TARIFS_V2 · barème actuel partout', false], ['avec TARIFS_V2 · barème V2 pour Agence et Pro', true]] as const) {
