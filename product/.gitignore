@@ -1,10 +1,14 @@
-node_modules/
-.next/
-dist/
-.turbo/
+# Sans barre finale : un motif `x/` n'exclut que les DOSSIERS. Un lien
+# symbolique `.next -> /dev/shm/...` (build hors disque) passait sous `.next/`
+# et a été commité une fois · il cassait le build Docker. Garde :
+# apps/web/test/depot-sorties-ignorees.test.ts
+node_modules
+.next
+dist
+.turbo
 .env
 *.local
-coverage/
+coverage
 .env.deploy
 *.tsbuildinfo
 next-env.d.ts
