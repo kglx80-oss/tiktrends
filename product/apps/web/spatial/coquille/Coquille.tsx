@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, basOrbe, feuilleTelephone, margeDroiteApplication, panneauTelephone, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
+import { ENCRE_SUR_CORAIL, FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, encreSurAccent, basOrbe, feuilleTelephone, margeDroiteApplication, panneauTelephone, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
 import { railCookieString } from '../../lib/rail-preference';
 import { setActiveBrand } from '../../app/actions/brands';
 import { listerProjets } from '../../app/actions/studios/projets';
@@ -215,8 +215,15 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
   const creer = ouvert('/studio/projets') ? '/studio/projets/nouveau' : null;
 
   // La section d'accent et le rail suivent l'écran (le premier rendu les tient
-  // déjà du serveur · ceci couvre la navigation client).
-  useEffect(() => { if (section) document.body.dataset.sec = section; }, [section]);
+  // déjà du serveur · ceci couvre la navigation client). L'encre du corail
+  // (`--on`, `encre-corail`) suit la section · posée sur l'Accueil, retirée ailleurs.
+  useEffect(() => {
+    if (!section) return;
+    document.body.dataset.sec = section;
+    const encre = encreSurAccent(section);
+    if (encre) document.body.style.setProperty('--on', encre);
+    else document.body.style.removeProperty('--on');
+  }, [section]);
   // Au téléphone, les primitives de la maquette (boutons, puces, onglets, cloche,
   // avatar, interrupteurs) reçoivent une cible tactile de 44 px · après la
   // section, dont dépend le zoom de la vue.
@@ -398,11 +405,13 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
               en barre mobile (≤ 760 px) ses deux enfants sont masqués, mais elle
               réclamait toute la largeur et écrasait les onglets à 20 px. En
               bureau, `auto` rend la même largeur (rail fermé · déjà `auto` ;
-              rail ouvert · `align-items:stretch`). */}
+              rail ouvert · `align-items:stretch`). L'initiale de la marque
+              (sans logo) prend l'encre du corail · le blanc de la feuille y
+              fait 2,35 à 3,62:1 (`encre-corail`). */}
           <div className="brandrow" style={{ width: 'auto' }}>
             <button className={montrerLogo ? 'logo hasfav' : 'logo'} id="brandsw" type="button" aria-label={`Changer de marque${d.marque ? ` · ${d.marque.nom}` : ''}${signal ? ` · ${signal.libelle}` : ''}`}
               title={signal ? `${signal.libelle} · ${signal.raison}` : undefined} data-logo-etat={signal ? 'a_reimporter' : undefined}
-              onClick={(e) => { setAncreMarques(ancrageSousDeclencheur(e.currentTarget.getBoundingClientRect(), window.innerHeight)); basculer('marques'); }} aria-expanded={panneau === 'marques'} style={signal ? { position: 'relative' } : undefined}>
+              onClick={(e) => { setAncreMarques(ancrageSousDeclencheur(e.currentTarget.getBoundingClientRect(), window.innerHeight)); basculer('marques'); }} aria-expanded={panneau === 'marques'} style={{ color: ENCRE_SUR_CORAIL, ...(signal ? { position: 'relative' } : null) }}>
               {montrerLogo ? <img ref={imgLogo} src={logoAffiche!} alt="" width={32} height={32} onError={logoEchoue} /> : (d.marque?.nom ?? '?').slice(0, 1).toUpperCase()}
               {signal && <span className="rbadge" aria-hidden="true">!</span>}
             </button>

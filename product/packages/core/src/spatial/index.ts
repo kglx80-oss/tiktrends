@@ -34,6 +34,7 @@ export * from './studios';
 export * from './accueil';
 export * from './routes-css';
 export * from './theme-clair';
+export * from './encre-corail';
 export * from './connexion-meta';
 export * from './connexion-aero';
 export * from './largeur-minimale';
