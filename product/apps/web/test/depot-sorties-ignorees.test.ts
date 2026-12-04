@@ -30,10 +30,15 @@ const SORTIES = [
   'product/apps/web/sonde/coverage',
 ];
 
+/**
+ * Vrai seulement si la règle qui exclut vient de `product/.gitignore` : un
+ * fichier d'exclusion global du poste (`core.excludesFile`,
+ * `.git/info/exclude`) ne doit pas rendre la garde verte à tort.
+ */
 function ignore(chemin: string): boolean {
-  const r = spawnSync('git', ['check-ignore', '--no-index', '-q', chemin], { cwd: RACINE });
+  const r = spawnSync('git', ['check-ignore', '--no-index', '-v', chemin], { cwd: RACINE, encoding: 'utf8' });
   if (r.status !== 0 && r.status !== 1) throw new Error(`git check-ignore a échoué (${r.status}) · ${r.stderr}`);
-  return r.status === 0;
+  return r.status === 0 && r.stdout.startsWith('product/.gitignore:');
 }
 
 describe('dépôt · sorties de build ignorées, liens symboliques compris', () => {
