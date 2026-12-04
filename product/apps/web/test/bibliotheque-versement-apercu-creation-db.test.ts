@@ -255,11 +255,10 @@ describe('droits et portée', () => {
     etat.marqueActive = ids.brandB1;
     const t = await projetsPourVersement();
     expect(t.ok && t.creation).toMatchObject({ etat: 'sans-marque' });
-    // Membre restreint à A1 dont le cookie désigne A2 · hors de SA portée, la création n'est jamais proposée pour A2 ·
-    // le cookie n'est pas honoré et sa seule marque accessible, A1, est la marque active (`marqueActiveResolue`).
+    // Membre restreint à A1 dont la marque active est A2 · hors de SA portée, la création n'est pas proposée pour elle.
     etat.session = session(ids, 'ur'); etat.marqueActive = ids.brandA2;
     const u = await projetsPourVersement();
-    expect(u.ok && u.creation).toMatchObject({ etat: 'pret', marque: { id: ids.brandA1 } });
+    expect(u.ok && u.creation).toMatchObject({ etat: 'sans-marque' });
     etat.marqueActive = ids.brandA1;
     const w = await projetsPourVersement();
     expect(w.ok && w.creation).toMatchObject({ etat: 'pret', marque: { id: ids.brandA1 } });

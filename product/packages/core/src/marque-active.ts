@@ -4,11 +4,15 @@
  *
  * Pur. Trois cas, dans cet ordre :
  *  1. le cookie désigne une marque accessible → cette marque (le choix fait) ;
- *  2. le cookie est absent ou ne désigne aucune marque accessible (autre espace,
- *     marque restreinte, supprimée, valeur forgée) et l'utilisateur n'a accès
- *     qu'à UNE marque → celle-là · il n'y a rien à choisir ;
- *  3. zéro marque accessible, ou plusieurs → aucune · on ne devine JAMAIS parmi
- *     plusieurs marques, l'écran dit « Aucune marque active ».
+ *  2. AUCUN cookie (absent ou vide · une connexion neuve) et l'utilisateur
+ *     n'a accès qu'à UNE marque → celle-là · il n'y a rien à choisir ;
+ *  3. sinon → aucune · zéro ou plusieurs marques, ou un cookie PRÉSENT qui ne
+ *     désigne aucune marque accessible (autre espace, marque restreinte ou
+ *     supprimée depuis, valeur forgée). On ne devine JAMAIS parmi plusieurs
+ *     marques, et un choix périmé n'est jamais remplacé en silence · sinon une
+ *     action d'écriture sans `brandId` (connecteurs, réglages, Jarvis) agirait
+ *     sur une AUTRE marque que celle choisie · elle refuse « Sélectionne une
+ *     marque active. », comme avant.
  *
  * Relevé de #1179 · le cookie n'est posé qu'au premier choix d'une marque ;
  * une connexion neuve sur un espace à une seule marque affichait « Aucune
@@ -28,6 +32,6 @@ export interface EntreeMarqueActive {
 
 export function marqueActiveResolue({ accessibles, cookie }: EntreeMarqueActive): string | null {
   const marques = [...new Set(accessibles)];
-  if (cookie && marques.includes(cookie)) return cookie;
+  if (cookie) return marques.includes(cookie) ? cookie : null;
   return marques.length === 1 ? marques[0]! : null;
 }

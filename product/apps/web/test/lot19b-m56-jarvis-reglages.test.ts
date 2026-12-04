@@ -20,15 +20,14 @@ import type { AddressInfo } from 'node:net';
  *  - autorisé (admin Core, fondateur) · le faux fournisseur reçoit la requête,
  *    la dépense passe par `guardedAnthropic` (ligne `ai_spend`), l'écriture a lieu ;
  *  - périmètre · la marque active est déjà validée dans l'espace (une marque
- *    d'un autre espace, dans un espace à deux marques, donne « marque active »
- *    et zéro effet) · non reproduit.
+ *    d'un autre espace donne « marque active » et zéro effet) · non reproduit.
  *
  * Aucun vrai fournisseur · `ANTHROPIC_BASE_URL` pointe sur un serveur HTTP local.
  */
 
 const ids = vi.hoisted(() => {
   const { randomUUID } = require('node:crypto') as typeof import('node:crypto');
-  return { wsS: randomUUID(), wsB: randomUUID(), wsC: randomUUID(), bS: randomUUID(), bB: randomUUID(), bC: randomUUID(), bC2: randomUUID(), u: randomUUID() };
+  return { wsS: randomUUID(), wsB: randomUUID(), wsC: randomUUID(), bS: randomUUID(), bB: randomUUID(), bC: randomUUID(), u: randomUUID() };
 });
 const h = vi.hoisted(() => ({ session: null as unknown, marque: '' as string }));
 
@@ -77,9 +76,6 @@ beforeAll(async () => {
     { id: ids.bS, workspaceId: ids.wsS, name: 'Marque S', creativeRules: 'REGLES_AVANT', jarvisLearnings: 'APPRIS_AVANT', adsInsights: top },
     { id: ids.bB, workspaceId: ids.wsB, name: 'Marque B', creativeRules: 'REGLES_AVANT', jarvisLearnings: 'APPRIS_AVANT', adsInsights: top },
     { id: ids.bC, workspaceId: ids.wsC, name: 'Marque C', creativeRules: 'REGLES_AVANT', jarvisLearnings: 'APPRIS_AVANT', adsInsights: top },
-    // Deux marques dans l'espace Core · avec une seule, un cookie étranger laisse place à la seule marque
-    // de l'espace (`marqueActiveResolue`) · avec deux, rien n'est deviné · « marque active », zéro effet.
-    { id: ids.bC2, workspaceId: ids.wsC, name: 'Marque C2', creativeRules: 'REGLES_AVANT', jarvisLearnings: 'APPRIS_AVANT', adsInsights: top },
   ]);
 });
 afterAll(async () => { await new Promise<void>((ok) => serveur.close(() => ok())); });
@@ -89,7 +85,7 @@ const base = (ws: string, o: Record<string, unknown>) => ({ user: { id: ids.u, e
 
 /** L'état observable · marques, soldes, grand livre, dépense, fournisseur. */
 async function etat() {
-  const marques = await db.select({ id: schema.brands.id, r: schema.brands.creativeRules, l: schema.brands.jarvisLearnings, t: schema.brands.jarvisTrainedAt }).from(schema.brands).where(inArray(schema.brands.id, [ids.bS, ids.bB, ids.bC, ids.bC2]));
+  const marques = await db.select({ id: schema.brands.id, r: schema.brands.creativeRules, l: schema.brands.jarvisLearnings, t: schema.brands.jarvisTrainedAt }).from(schema.brands).where(inArray(schema.brands.id, [ids.bS, ids.bB, ids.bC]));
   const soldes = await db.select({ id: schema.workspaces.id, c: schema.workspaces.creditsBalance }).from(schema.workspaces).where(inArray(schema.workspaces.id, [ids.wsS, ids.wsB, ids.wsC]));
   const ledger = (await db.select({ n: sql<number>`count(*)::int` }).from(schema.creditLedger))[0]!.n;
   const depense = (await db.select({ n: sql<number>`count(*)::int` }).from(schema.aiSpend))[0]!.n;

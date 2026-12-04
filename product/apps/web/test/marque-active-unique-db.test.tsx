@@ -18,8 +18,14 @@ import type { IdsStudios, SessionTest } from './studios-semis';
  *  · espace B · une seule marque, aucun cookie → son nom ;
  *  · espace A · deux marques, aucun cookie → « Aucune marque active » ;
  *  · cookie d'un autre espace → jamais honoré (ni nom, ni bascule) ;
- *  · `ur`, restreint à A1 dans l'espace A · A1, même avec un cookie sur A2.
- * Rien n'est écrit · ni en base, ni cookie. 0 $.
+ *  · `ur`, restreint à A1 dans l'espace A · A1 sans cookie ; un cookie sur A2
+ *    (sans droit) n'est pas honoré et ne se replie pas sur A1.
+ * Relecture de #1182 · un cookie PRÉSENT mais périmé (marque supprimée depuis)
+ * sur un espace où il ne reste qu'une marque · aucune marque active, et une
+ * écriture sans `brandId` (`disconnectShopifyAction`) refuse « Sélectionne une
+ * marque active. » sans toucher la marque restante · avant le correctif, elle
+ * agissait en silence sur une autre marque que celle choisie.
+ * Rien n'est écrit par la lecture · ni en base, ni cookie. 0 $.
  */
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,11 +72,13 @@ vi.mock('../app/actions/jarvis-veille-studio', () => ({ creerStudioDepuisJarvis:
 vi.mock('../app/actions/adsmap-analyze', () => ({ analysisCoverageAction: vi.fn(async () => ({})), analyzeAssetsAction: vi.fn() }));
 vi.mock('../app/actions/jarvis', () => ({ trainJarvisAction: vi.fn(), saveJarvisLearningsAction: vi.fn(), proposeJarvisRulesAction: vi.fn(), saveJarvisRulesAction: vi.fn() }));
 
-import { db, schema } from '@tiktrends/db';
+import { randomUUID } from 'node:crypto';
+import { db, schema, eq } from '@tiktrends/db';
 import { semer, session } from './studios-semis';
 import { nomAccessible } from './helpers/noms-accessibles';
 import { chargerCoquille } from '../lib/spatial/coquille';
 import { Coquille } from '../spatial/coquille/Coquille';
+import { disconnectShopifyAction } from '../app/actions/connections';
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 180_000 });
 
@@ -174,20 +182,52 @@ describe('marque active · un cookie étranger n’est jamais honoré', () => {
     expect(await feuille()).toBe('Changer de marqueAucune marque active');
   });
 
-  it('espace à une marque, cookie sur la marque d’un autre espace · la seule marque de SON espace, jamais l’autre', async () => {
+  it('espace à une marque, cookie sur la marque d’un autre espace · aucune marque active · ni l’autre, ni un repli silencieux', async () => {
     h.session = session(ids, 'ub'); h.marque = ids.brandA1;
     const r = await rail();
-    expect(r.libelle, 'cookie d’un autre espace honoré, ou la seule marque perdue').toBe(NOM_B1);
+    expect(r.libelle, 'cookie d’un autre espace honoré, ou repli silencieux sur la seule marque').toBe('Aucune marque');
     expect(r.html.includes(NOM_A1), 'le nom d’une marque d’un autre espace est écrit dans la coquille').toBe(false);
   });
 });
 
 describe('marque active · droits compris (restriction de marque)', () => {
-  it('`ur`, restreint à A1 dans un espace à deux marques · A1 sans cookie, et un cookie sur A2 (sans droit) n’est pas honoré', async () => {
+  it('`ur`, restreint à A1 dans un espace à deux marques · A1 sans cookie ; un cookie sur A2 (sans droit) n’est ni honoré ni remplacé', async () => {
     h.session = session(ids, 'ur');
     expect((await rail()).libelle, 'la seule marque accessible n’est pas retenue').toBe(NOM_A1);
     h.marque = ids.brandA2;
     const r = await rail();
-    expect(r.libelle, 'cookie sur une marque sans droit honoré').toBe(NOM_A1);
+    expect(r.libelle, 'cookie sur une marque sans droit honoré, ou repli silencieux sur A1').toBe('Aucune marque');
+  });
+});
+
+describe('marque active · un cookie périmé ne se replie jamais sur la marque restante (relecture de #1182)', () => {
+  const B2 = randomUUID();
+  const jetonB1 = async () => (await db.select({ t: schema.brands.shopifyToken }).from(schema.brands).where(eq(schema.brands.id, ids.brandB1)))[0]?.t;
+
+  beforeAll(async () => {
+    // L'espace B a eu deux marques · B2, choisie par l'admin (cookie), a été supprimée depuis par un autre admin.
+    await db.insert(schema.brands).values({ id: B2, workspaceId: ids.wsB, name: 'Marque B2 supprimée' });
+    await db.delete(schema.brands).where(eq(schema.brands.id, B2));
+    await db.update(schema.brands).set({ shopifyToken: 'JETON_B1' }).where(eq(schema.brands.id, ids.brandB1));
+  });
+
+  it('cookie sur la marque supprimée · la coquille dit « Aucune marque », pas la marque restante', async () => {
+    h.session = session(ids, 'ub', { role: 'admin' }); h.marque = B2;
+    const r = await rail();
+    expect(r.libelle, 'cookie périmé · repli silencieux sur la seule marque restante').toBe('Aucune marque');
+    expect(await feuille()).toBe('Changer de marqueAucune marque active');
+  });
+
+  it('une écriture sans `brandId` (déconnecter Shopify) refuse et ne touche pas la marque restante', async () => {
+    h.session = session(ids, 'ub', { role: 'admin' }); h.marque = B2;
+    const r = await disconnectShopifyAction();
+    expect(r, 'cookie périmé · l’action a agi sur une autre marque que celle choisie').toEqual({ error: 'Sélectionne une marque active.' });
+    expect(await jetonB1(), 'la connexion Shopify de la marque restante a été retirée').toBe('JETON_B1');
+  });
+
+  it('témoin · SANS cookie (connexion neuve), la même action agit sur la seule marque · le refus ci-dessus vient bien du cookie périmé', async () => {
+    h.session = session(ids, 'ub', { role: 'admin' }); h.marque = null;
+    expect(await disconnectShopifyAction()).toEqual({ ok: true });
+    expect(await jetonB1()).toBeNull();
   });
 });
