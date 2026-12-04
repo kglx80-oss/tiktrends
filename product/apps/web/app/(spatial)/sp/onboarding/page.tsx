@@ -42,7 +42,7 @@ export default async function ParcoursSpatial({ searchParams }: { searchParams?:
     : [];
   if (w?.at && !redo) redirect('/dashboard');
 
-  const [marques, active] = await Promise.all([listBrands(s.workspaceId), getActiveBrand(s.workspaceId)]);
+  const [marques, active] = await Promise.all([listBrands(s.workspaceId), getActiveBrand(s.workspaceId, s.user.id)]);
   const fiche = active && db
     ? (await db.select({ description: schema.brands.description, tone: schema.brands.tone, industry: schema.brands.industry, oui: schema.brands.preferredWords, non: schema.brands.avoidWords })
       .from(schema.brands).where(eq(schema.brands.id, active.id)).limit(1))[0] ?? null

@@ -61,7 +61,7 @@ export async function preparerCreation(entree: { sources: unknown; brandId?: unk
     import('../../../lib/studios/prompts/adaptateur'),
   ]);
   const s = await getSession();
-  const active = s ? await getActiveBrand(s.workspaceId) : null;
+  const active = s ? await getActiveBrand(s.workspaceId, s.user.id) : null;
   return preparerCreationPour(g.ctx, { sources: entree?.sources, brandId: entree?.brandId }, {
     veilleOuverte: g.veilleOuverte,
     maintenant: new Date(),

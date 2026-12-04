@@ -117,7 +117,7 @@ export async function chargerCoquille(): Promise<DonneesCoquille> {
   const access = effectiveAccess(s);
   const [marques, active, ws, moi, nonLues] = await Promise.all([
     listBrands(s.workspaceId),
-    getActiveBrand(s.workspaceId),
+    getActiveBrand(s.workspaceId, s.user.id),
     db ? db.select({ c: schema.workspaces.creditsBalance, ob: schema.workspaces.onboardedAt }).from(schema.workspaces).where(eq(schema.workspaces.id, s.workspaceId)).limit(1) : Promise.resolve([]),
     db ? db.select({ n: schema.users.name }).from(schema.users).where(eq(schema.users.id, s.user.id)).limit(1) : Promise.resolve([]),
     unreadCount(s.user.id).catch(() => 0),

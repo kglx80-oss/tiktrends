@@ -15,7 +15,7 @@ export async function GET() {
   const s = await getSession();
   if (!s) return NextResponse.redirect(appUrl + '/login');
   if (!peutBrancherConnecteur(s.role)) return NextResponse.redirect(appUrl + RETOUR_CONNEXION_REFUSEE);
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return NextResponse.redirect(appUrl + '/assets?e=drive_nobrand');
   return NextResponse.redirect(buildGoogleAuthUrl(signState({ ws: s.workspaceId, brand: brand.id })));
 }

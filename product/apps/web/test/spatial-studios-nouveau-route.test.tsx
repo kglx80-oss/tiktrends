@@ -6,7 +6,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
  */
 const h = vi.hoisted(() => ({ sources: vi.fn(), portee: vi.fn(), detail: vi.fn(), ouvrir: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(to); } }));
-vi.mock('../lib/auth', () => ({ getSession: async () => ({ workspaceId: 'w', role: 'admin' }) }));
+vi.mock('../lib/auth', () => ({ getSession: async () => ({ workspaceId: 'w', user: { id: 'u' }, role: 'admin' }) }));
 vi.mock('../lib/brands', () => ({ getActiveBrand: async () => ({ id: 'b1', name: 'Marque' }), listBrands: async () => [{ id: 'b1', name: 'Marque' }] }));
 vi.mock('../lib/access', () => ({ effectiveAccess: () => ({}) }));
 vi.mock('../lib/rbac', () => ({ FEATURES: [{ key: 'adsmap' }], canAccess: () => true, roleAtLeast: () => true }));

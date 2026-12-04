@@ -36,7 +36,7 @@ export default async function SourcesJarvisSpatial() {
 
   const fondateur = aPouvoirsFondateur(s.user.email);
   const voitMemoire = canAccess(effectiveAccess(s), RESULTATS);
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return <SourcesJarvis marque={null} couches={[]} memoire={null} contexte={null} testsMesures={0} fondateur={null} />;
 
   const [row] = db

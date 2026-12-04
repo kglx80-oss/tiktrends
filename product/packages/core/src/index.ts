@@ -142,6 +142,7 @@ export * from './jarvis-onboarding';
 export * from './studios/erreurs';
 export * from './studios/permissions';
 export * from './studios/portee';
+export * from './marque-active';
 export * from './studios/version';
 export * from './studios/document';
 export * from './studios/jarvis-regles';

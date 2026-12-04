@@ -58,7 +58,7 @@ export async function askAssistant(history: ChatMessage[], question: string): Pr
     credits = w?.c ?? 0;
   }
 
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   try {
     const reply = await chatAssistant(
       client,

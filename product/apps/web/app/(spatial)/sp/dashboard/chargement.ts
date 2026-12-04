@@ -62,7 +62,7 @@ export async function chargerAccueilSpatial(s: Session, params: Record<string, s
   const pagesCompte = new Set(sectionsCompteOuvertes(acces).flatMap((g) => g.items.map((i) => i.href)));
   const admin = roleAtLeast(s.role, 'admin');
 
-  const ab = await getActiveBrand(s.workspaceId);
+  const ab = await getActiveBrand(s.workspaceId, s.user.id);
   const marque = ab ? { id: ab.id, nom: ab.name } : null;
 
   const tete = await chargerTeteAccueilProjets(s, ouvert);
