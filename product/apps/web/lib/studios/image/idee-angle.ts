@@ -2,7 +2,7 @@ import 'server-only';
 import { and, eq, notInArray } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import {
-  choisirDirection, consigneDuContenu, controlerVarieteLot, erreurStudio, objetDansPortee, resumerPersona,
+  choisirDirection, directionParCle, consigneDuContenu, controlerVarieteLot, erreurStudio, objetDansPortee, resumerPersona,
   type BriefCanonique, type ConsigneDuLot, type ContenuVersion, type ErreurStudio, type IdeeBrief, type VerdictVarieteLot,
 } from '@tiktrends/core';
 import type { ContexteStudio } from '../garde';
@@ -25,9 +25,20 @@ import { AD_DIRECTIONS } from '../directions';
  * Lecture seule · aucun appel, aucune écriture. Une panne de lecture du
  * persona retombe sur « pas de persona » (le contexte reste celui d'avant).
  */
+const recettesDuPack = () => chargerSource().pack.styleRecipes.map((r) => ({ id: r.id, title: r.title, material: r.material, lighting: r.lighting }));
+
 export async function ideeDuBriefPour(ctx: ContexteStudio, brandId: string, brief: BriefCanonique): Promise<IdeeBrief> {
-  const recettes = chargerSource().pack.styleRecipes.map((r) => ({ id: r.id, title: r.title, material: r.material, lighting: r.lighting }));
-  return { persona: await personaDuBrief(ctx, brandId, brief), direction: choisirDirection(brief.styleIntent, recettes, AD_DIRECTIONS) };
+  return { persona: await personaDuBrief(ctx, brandId, brief), direction: choisirDirection(brief.styleIntent, recettesDuPack(), AD_DIRECTIONS) };
+}
+
+/**
+ * Lot L2 · la direction d'un style CHOISI (explicite ou automatique), lue dans
+ * les mêmes sources que la reconnaissance · la ligne « Direction artistique »
+ * du résumé du brief nomme alors le style réellement figé, jamais celui que
+ * l'intention de style aurait nommé à côté.
+ */
+export function directionDuStyle(id: string): IdeeBrief['direction'] {
+  return directionParCle(id, recettesDuPack(), AD_DIRECTIONS);
 }
 
 async function personaDuBrief(ctx: ContexteStudio, brandId: string, brief: BriefCanonique) {

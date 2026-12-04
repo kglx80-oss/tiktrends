@@ -207,6 +207,16 @@ export function choisirDirection(styleIntent: string, recettes: readonly Recette
   return meilleur.d;
 }
 
+/**
+ * Lot L2 · la direction d'une CLÉ donnée (style choisi explicitement, ou par le
+ * choix automatique) · mêmes attributs que pour un style reconnu, pour que la
+ * ligne du résumé du brief nomme le style réellement figé. `null` si la clé
+ * n'est ni une direction ni une recette transmise.
+ */
+export function directionParCle(cle: string, recettes: readonly RecetteStyleLue[], directions: readonly DirectionLue[]): DirectionChoisie | null {
+  return candidats(recettes, directions).find((c) => c.d.cle === cle)?.d ?? null;
+}
+
 export function ligneDirection(d: DirectionChoisie): string {
   const attributs = d.origine === 'direction'
     ? `lumière · ${d.lumiere} ; finition · ${d.finition}`
