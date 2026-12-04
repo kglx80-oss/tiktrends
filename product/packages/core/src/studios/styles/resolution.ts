@@ -149,20 +149,53 @@ export type ResolutionStyle =
   | { statut: 'refuse'; styleId: string; motif: string };
 
 /**
+ * Les sorties GRATUITES d'un style explicite qui ne peut plus partir · une
+ * proposition manuelle sur `brief.styleRef` (`changementStyleCatalogue`),
+ * offerte sur la page du projet (`ParcoursImage`) et nommée dans le refus.
+ */
+export const SORTIE_STYLE_REPRENDRE = 'Reprendre la version actuelle';
+export const SORTIE_STYLE_LAISSER = 'Laisser choisir';
+const GRATUIT = 'gratuitement, sur la page du projet';
+
+/** Le motif d'un style explicite inadmis dans un mode · le même au serveur et à l'écran. */
+export function motifStyleInadmis(s: Pick<StylePublic, 'libelle' | 'modes'>, mode: ModeStyle): string {
+  return `Le style « ${s.libelle} » ne part pas en ${LIBELLES_MODE_STYLE[mode]} · il n’est admis qu’en ${s.modes.map((m) => LIBELLES_MODE_STYLE[m]).join(' ou ')}. Passe le texte en calques, ou « ${SORTIE_STYLE_LAISSER} », ${GRATUIT}.`;
+}
+
+/**
+ * Le verdict d'un style EXPLICITE (`brief.styleRef`), sans mode (existe-t-il, à
+ * la même version ?) ou pour un mode (y est-il admis ?). Un refus porte son
+ * motif, qui nomme la sortie gratuite, et le style actuel du catalogue quand
+ * seule la version a changé (« Reprendre la version actuelle »).
+ */
+export type VerdictRefStyle =
+  | { ok: true; style: StylePublic }
+  | { ok: false; styleId: string; motif: string; actuel: StylePublic | null };
+
+export function verdictRefStyle(ref: unknown, catalogue: readonly StylePublic[], mode: ModeStyle | null): VerdictRefStyle {
+  const r = (typeof ref === 'object' && ref !== null ? ref : {}) as { id?: unknown; version?: unknown };
+  const id = typeof r.id === 'string' ? r.id : '';
+  const s = parId(catalogue, id);
+  if (!s) return { ok: false, styleId: id, actuel: null, motif: `Le style choisi n’est plus au catalogue de l’agence · « ${SORTIE_STYLE_LAISSER} » le retire, ${GRATUIT}.` };
+  if (s.version !== r.version) return { ok: false, styleId: s.id, actuel: s, motif: `Le style « ${s.libelle} » a changé depuis ton choix (version ${String(r.version)} → ${s.version}) · « ${SORTIE_STYLE_REPRENDRE} » ou « ${SORTIE_STYLE_LAISSER} », ${GRATUIT}.` };
+  if (mode !== null && !admis(s, [mode])) return { ok: false, styleId: s.id, actuel: null, motif: motifStyleInadmis(s, mode) };
+  return { ok: true, style: s };
+}
+
+/**
  * Le style à figer pour une compilation · voir l'ordre de priorité en tête du
- * module. Un `styleRef` mal formé (ni objet, ni identifiant) est un refus,
- * pas un oubli · la forme est d'ordinaire déjà refusée à l'écriture du brief.
+ * module. Un `styleRef` présent mais mal formé (ni objet, ni identifiant) est
+ * un refus, pas un oubli. NB : l'écriture d'une version ne contrôle PAS la
+ * forme du brief (défaut préexistant, à traiter à part) · un brief dont la
+ * forme est fausse est lu « illisible » et la compilation le refuse avant tout
+ * appel ; cette règle ne voit donc d'ordinaire que des références bien formées.
  */
 export function resoudreStyle(brief: BriefPourStyle, c: ContexteResolutionStyle): ResolutionStyle {
   const mode = LIBELLES_MODE_STYLE[c.mode];
   const ref = brief.styleRef;
   if (ref !== undefined && ref !== null) {
-    const id = typeof ref === 'object' && typeof ref.id === 'string' ? ref.id : '';
-    const s = parId(c.catalogue, id);
-    if (!s) return { statut: 'refuse', styleId: id, motif: 'Le style choisi n’est plus au catalogue de l’agence · choisis-en un autre à l’étape Direction, ou laisse choisir.' };
-    if (s.version !== ref.version) return { statut: 'refuse', styleId: s.id, motif: `Le style « ${s.libelle} » a changé depuis ton choix (version ${ref.version} → ${s.version}) · choisis-le de nouveau à l’étape Direction.` };
-    if (!admis(s, [c.mode])) return { statut: 'refuse', styleId: s.id, motif: `Le style « ${s.libelle} » ne part pas en ${mode} · il n’est admis qu’en ${s.modes.map((m) => LIBELLES_MODE_STYLE[m]).join(' ou ')}. Choisis un autre style, ou change de mode.` };
-    return { statut: 'retenu', style: s, choix: 'explicite' };
+    const v = verdictRefStyle(ref, c.catalogue, c.mode);
+    return v.ok ? { statut: 'retenu', style: v.style, choix: 'explicite' } : { statut: 'refuse', styleId: v.styleId, motif: v.motif };
   }
   const r = parId(c.catalogue, c.reconnu);
   if (r) {

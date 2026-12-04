@@ -3,8 +3,10 @@ import { and, eq, notInArray } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import {
   choisirDirection, directionParCle, consigneDuContenu, controlerVarieteLot, erreurStudio, objetDansPortee, resumerPersona,
-  type BriefCanonique, type ConsigneDuLot, type ContenuVersion, type ErreurStudio, type IdeeBrief, type VerdictVarieteLot,
+  type BriefCanonique, type ConsigneDuLot, type ContenuVersion, type ErreurStudio, type IdeeBrief, type ResolutionStyle, type VerdictVarieteLot,
 } from '@tiktrends/core';
+import { styleAFiger, type ModeStyle } from '../styles';
+import { etatInterrupteurs } from '../interrupteurs';
 import type { ContexteStudio } from '../garde';
 import { estUuid, lireProjetsDeLaPortee, lireVersion } from '../depot';
 import { chargerSource } from '../prompts/source';
@@ -39,6 +41,31 @@ export async function ideeDuBriefPour(ctx: ContexteStudio, brandId: string, brie
  */
 export function directionDuStyle(id: string): IdeeBrief['direction'] {
   return directionParCle(id, recettesDuPack(), AD_DIRECTIONS);
+}
+
+/**
+ * Lot L2 · L'UNIQUE construction de l'idée d'une compilation, style compris ·
+ * appelée par la compilation (`compilerConsigneImagePour`) ET par le devis de
+ * recette (`scripts/recette/devis.ts`), pour que la requête calculée à blanc
+ * soit celle qui partira.
+ *
+ *  1. l'idée relue (persona, direction RECONNUE dans l'intention de style) ;
+ *  2. le style du projet résolu (`resoudreStyle` via `styleAFiger`) ·
+ *     explicite, reconnu, automatique si l'interrupteur `style_automatique`
+ *     est allumé pour l'espace ;
+ *  3. un style choisi (explicite ou automatique) devient la direction du
+ *     résumé, marquée `prime` (il l'emporte sur l'intention libre). Reconnu ou
+ *     aucun : l'idée relue, inchangée (sortie de main au caractère près).
+ *
+ * Un refus (`resolution.statut === 'refuse'`) est rendu tel quel · à
+ * l'appelant de refuser AVANT tout appel payant.
+ */
+export async function ideeEtStyleDuBriefPour(ctx: ContexteStudio, brandId: string, brief: BriefCanonique, mode: ModeStyle): Promise<{ idee: IdeeBrief; resolution: ResolutionStyle }> {
+  const lue = await ideeDuBriefPour(ctx, brandId, brief);
+  const automatique = (await etatInterrupteurs(ctx.workspaceId)).actif('style_automatique');
+  const resolution = styleAFiger({ brief, reconnu: lue.direction?.cle ?? null, mode, automatique });
+  const choisi = resolution.statut === 'retenu' && resolution.choix !== 'reconnu' ? resolution.style.id : null;
+  return { idee: choisi ? { ...lue, direction: directionDuStyle(choisi), prime: true } : lue, resolution };
 }
 
 async function personaDuBrief(ctx: ContexteStudio, brandId: string, brief: BriefCanonique) {

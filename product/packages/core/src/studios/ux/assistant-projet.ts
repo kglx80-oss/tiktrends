@@ -33,11 +33,12 @@
 
 import {
   validerFormeBrief, faitsHypothese, OBJECTIFS_V5, PLATEFORMES_V5,
-  type BriefCanonique, type ObjectifType, type PlateformeV5, type ViolationBrief,
+  type BriefCanonique, type ObjectifType, type PlateformeV5, type ViolationBrief, type RefStyleBrief,
 } from '../brief';
 import { FORMATS_DOCUMENT, ORDRE_FORMATS, estFormatDocument, formatDepuisBrief, FORMAT_PAR_DEFAUT, type FormatDocument } from '../calques/formats';
 import type { ChangementPatch } from '../patch';
-import type { StylePublic } from '../styles/resolution';
+import { verdictRefStyle, SORTIE_STYLE_LAISSER, SORTIE_STYLE_REPRENDRE, type StylePublic } from '../styles/resolution';
+import type { ModeStyle } from '../styles/catalogue';
 import type { HypotheseTest } from '../sources/hypotheses';
 import type { ReferenceAdsmap } from '../references-adsmap';
 import { faitsAvecOffre, offreDuBrief, type OffreBrief } from '../../spatial/marque/offres';
@@ -367,19 +368,54 @@ export function changementStyleManuel(style: string): ChangementPatch {
 
 const BRIEF_STYLE_REF = '/brief/styleRef';
 
+/** La référence d'un style de la liste publique · identifiant et version, rien d'autre. */
+export function refStyle(s: Pick<StylePublic, 'id' | 'version'>): RefStyleBrief {
+  return { id: s.id, version: s.version };
+}
+
 /**
  * Le CHANGEMENT (pur) qui écrit le style choisi dans le brief · `null` quand
- * rien ne change. `id` nul = « Laisser choisir » (la référence est retirée).
- * Identifiant et version seulement, lus dans la liste PUBLIQUE · jamais le
- * texte du style. Un identifiant absent de la liste n'écrit rien.
+ * rien ne change. `choix` nul = « Laisser choisir » (la référence est
+ * retirée). Le choix est une référence COMPLÈTE (identifiant ET version) : la
+ * référence du brief, inchangée, n'écrit rien même si le catalogue a monté la
+ * version · la nouvelle version ne s'écrit qu'une fois choisie (carte cliquée,
+ * « Reprendre la version actuelle »). Un choix absent de la liste publique, à
+ * cette version, n'écrit rien. Jamais le texte du style.
  */
-export function changementStyleCatalogue(brief: Pick<BriefCanonique, 'styleRef'>, id: string | null, liste: readonly StylePublic[]): ChangementPatch | null {
+export function changementStyleCatalogue(brief: Pick<BriefCanonique, 'styleRef'>, choix: RefStyleBrief | null, liste: readonly StylePublic[]): ChangementPatch | null {
   const actuel = brief.styleRef ?? null;
-  if (id === null) return actuel ? { op: 'remove', path: BRIEF_STYLE_REF, newValue: null, reason: 'Style du catalogue retiré · laisser choisir' } : null;
-  const s = liste.find((x) => x.id === id);
+  if (choix === null) return actuel ? { op: 'remove', path: BRIEF_STYLE_REF, newValue: null, reason: 'Style du catalogue retiré · laisser choisir' } : null;
+  if (actuel && actuel.id === choix.id && actuel.version === choix.version) return null;
+  const s = liste.find((x) => x.id === choix.id && x.version === choix.version);
   if (!s) return null;
-  if (actuel && actuel.id === s.id && actuel.version === s.version) return null;
-  return { op: actuel ? 'replace' : 'add', path: BRIEF_STYLE_REF, newValue: { id: s.id, version: s.version }, reason: `Style du catalogue choisi · ${s.libelle}` };
+  return { op: actuel ? 'replace' : 'add', path: BRIEF_STYLE_REF, newValue: refStyle(s), reason: `Style du catalogue choisi · ${s.libelle}` };
+}
+
+/** Une sortie GRATUITE d'un style choisi qui ne peut plus partir · une proposition manuelle sur `brief.styleRef`. */
+export interface SortieStyle { cle: 'reprendre' | 'laisser'; libelle: string; changement: ChangementPatch }
+
+/**
+ * L'état du style CHOISI d'un brief, pour la page du projet · lu au serveur
+ * (liste publique), rendu tel quel par `ParcoursImage` :
+ *  · `aucun` · pas de `styleRef` (le serveur résoudra reconnu ou automatique) ;
+ *  · `valide` · le style existe à cette version · ses modes disent s'il part en
+ *    pub entière ; « Laisser choisir » reste offert pour le cas où il n'y part pas ;
+ *  · `perime` · retiré du catalogue, ou changé de version · la compilation
+ *    refuserait ; les sorties gratuites (« Reprendre la version actuelle » s'il
+ *    existe encore, « Laisser choisir ») portent le changement à proposer.
+ */
+export type EtatStyleBrief =
+  | { statut: 'aucun' }
+  | { statut: 'valide'; libelle: string; modes: readonly ModeStyle[]; sorties: SortieStyle[] }
+  | { statut: 'perime'; motif: string; sorties: SortieStyle[] };
+
+export function etatStyleDuBrief(brief: Pick<BriefCanonique, 'styleRef'> | null, liste: readonly StylePublic[]): EtatStyleBrief {
+  if (!brief?.styleRef) return { statut: 'aucun' };
+  const laisser: SortieStyle = { cle: 'laisser', libelle: SORTIE_STYLE_LAISSER, changement: changementStyleCatalogue(brief, null, liste)! };
+  const v = verdictRefStyle(brief.styleRef, liste, null);
+  if (v.ok) return { statut: 'valide', libelle: v.style.libelle, modes: v.style.modes, sorties: [laisser] };
+  const reprendre = v.actuel ? changementStyleCatalogue(brief, refStyle(v.actuel), liste) : null;
+  return { statut: 'perime', motif: v.motif, sorties: [...(reprendre ? [{ cle: 'reprendre' as const, libelle: SORTIE_STYLE_REPRENDRE, changement: reprendre }] : []), laisser] };
 }
 
 /** Une carte de l'étape Direction · le style, et s'il est celui proposé pour l'angle. */

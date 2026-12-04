@@ -14,9 +14,7 @@ import type { AdaptateurModele } from '../prompts/adaptateur';
 import type { EnvironnementPrompts } from '../prompts/environnement';
 import { estUuid } from '../depot';
 import { chargerCatalogueProjet, type Resultat } from './catalogue';
-import { ideeDuBriefPour, directionDuStyle } from '../image/idee-angle';
-import { styleAFiger } from '../styles';
-import { etatInterrupteurs } from '../interrupteurs';
+import { ideeEtStyleDuBriefPour } from '../image/idee-angle';
 import type { ChoixStyle } from '@tiktrends/core';
 
 /**
@@ -104,19 +102,16 @@ export async function compilerConsigneImagePour(
   }
   if (!o.adaptateur) return erreurStudio('UNSUPPORTED_CAPABILITY', { traceId: ctx.traceId, message: MESSAGE_COMPILATION_SANS_FOURNISSEUR });
 
-  const ideeLue = await ideeDuBriefPour(ctx, cat.projet.brandId, cat.brief);
-  // Lot L2 · le style du PROJET, résolu AVANT l'appel payant · explicite (`brief.styleRef`), sinon reconnu dans
-  // l'intention de style (comportement de main), sinon automatique si l'interrupteur `style_automatique` est
-  // allumé (coupé par défaut). Un style explicite inconnu, changé ou inadmis dans ce mode est REFUSÉ ici.
-  const automatique = (await etatInterrupteurs(ctx.workspaceId)).actif('style_automatique');
-  const resolution = styleAFiger({ brief: cat.brief, reconnu: ideeLue.direction?.cle ?? null, mode: typographie === 'entiere' ? 'entiere' : 'calques', automatique });
+  // Lot L2 · le style du PROJET, résolu AVANT l'appel payant (`ideeEtStyleDuBriefPour`, partagée avec le devis de
+  // recette) · explicite (`brief.styleRef`), sinon reconnu (comportement de main), sinon automatique si l'interrupteur
+  // `style_automatique` est allumé (coupé par défaut). Un style explicite inconnu, changé ou inadmis est REFUSÉ ici,
+  // et le refus nomme la sortie gratuite de la page du projet.
+  const { idee, resolution } = await ideeEtStyleDuBriefPour(ctx, cat.projet.brandId, cat.brief, typographie === 'entiere' ? 'entiere' : 'calques');
   if (resolution.statut === 'refuse') {
     return erreurStudio('INVALID_SCHEMA', { traceId: ctx.traceId, targetIds: [cat.projet.id], violations: [{ chemin: '/brief/styleRef', raison: resolution.motif }], message: `${resolution.motif} Aucun appel IA n’a été lancé.` });
   }
   if (resolution.statut === 'aucun' && resolution.note) console.info(`[studios:style] ${ctx.traceId} ${resolution.note}`);
   const style = resolution.statut === 'retenu' ? { id: resolution.style.id, choix: resolution.choix } : null;
-  // Un style choisi (explicite ou automatique) est aussi celui que nomme le résumé du brief · reconnu ou aucun : inchangé.
-  const idee = style && style.choix !== 'reconnu' ? { ...ideeLue, direction: directionDuStyle(style.id) } : ideeLue;
   const entree = entreeCompilation({
     prep, brief: cat.brief, versionId: cat.version.id, mode, idee,
     largeur: typeof e.largeur === 'number' ? e.largeur : 1080, hauteur: typeof e.hauteur === 'number' ? e.hauteur : 1350,

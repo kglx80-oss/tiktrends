@@ -118,16 +118,43 @@ describe('L2 · étape Direction · les cartes du catalogue', () => {
 });
 
 describe('L2 · étape Direction · le choix s’écrit dans brief.styleRef', () => {
-  it('cliquer une carte la coche, seule · « Proposer ce style » écrit id et version, jamais le texte', async () => {
-    const changements: Array<{ c: ChangementPatch; explication: string }> = [];
-    await rendre(<Direction brief={brief} cycle={cycle(changements)} onApplied={() => {}} styles={{ liste: LISTE, automatique: false }} />);
-    const bouton = () => el.querySelector<HTMLButtonElement>('[data-bouton="ecrire-style-catalogue"]')!;
-    expect(bouton().disabled, 'rien à écrire tant que « Laisser choisir » est coché').toBe(true);
+  it('cliquer une carte la coche, seule · « Valider la direction » écrit id et version, jamais le texte · aucun bouton « Proposer ce style »', async () => {
+    const ref = createRef<EnregistrementDirection>();
+    await rendre(<Direction brief={brief} cycle={cycle()} onApplied={() => {}} enregistrementRef={ref} projectId="p" baseVersionId="v" styles={{ liste: LISTE, automatique: false }} />);
+    expect(el.querySelector('[data-bouton="ecrire-style-catalogue"]'), 'bouton mort « Proposer ce style » encore rendu').toBeNull();
     await clic('[data-style="nature"]');
     expect(coche()).toEqual(['nature']);
-    await clic('[data-bouton="ecrire-style-catalogue"]');
-    expect(changements).toEqual([{ c: { op: 'add', path: '/brief/styleRef', newValue: { id: 'nature', version: LISTE.find((s) => s.id === 'nature')!.version }, reason: 'Style du catalogue choisi · Nature organique' }, explication: 'Style du catalogue choisi à la main · direction' }]);
-    expect(fuites(JSON.stringify(changements))).toEqual([]);
+    await act(async () => { expect(await ref.current!.enregistrer()).toBe(true); });
+    const changes = h.creer.mock.calls[0]![0].changes;
+    expect(changes).toEqual([{ op: 'add', path: '/brief/styleRef', newValue: { id: 'nature', version: LISTE.find((s) => s.id === 'nature')!.version }, reason: 'Style du catalogue choisi · Nature organique' }]);
+    expect(fuites(JSON.stringify(changes))).toEqual([]);
+  });
+
+  it('un style changé de version depuis le choix · carte cochée et signalée, rien n’est réécrit sans clic ; le clic reprend la version actuelle', async () => {
+    const ref = createRef<EnregistrementDirection>();
+    const ancien = { ...brief, styleRef: { id: 'bold', version: '0.1.0' } };
+    await rendre(<Direction brief={ancien} cycle={cycle()} onApplied={() => {}} enregistrementRef={ref} projectId="p" baseVersionId="v" styles={{ liste: LISTE, automatique: false }} />);
+    expect(coche()).toEqual(['bold']);
+    expect(el.querySelector('[data-style="bold"] [data-mention="style-change"]')?.textContent).toContain('Ce style a changé depuis ton choix');
+    expect(el.querySelectorAll('[data-mention="style-change"]')).toHaveLength(1);
+    // Ouverte puis quittée sans geste · l'étape n'est pas « modifiée », rien n'est écrit.
+    expect(ref.current!.peutFermer(), 'l’étape se croit modifiée dès l’ouverture').toBe(true);
+    await act(async () => { expect(await ref.current!.enregistrer()).toBe(true); });
+    expect(h.creer, 'la nouvelle version a été écrite sans clic').not.toHaveBeenCalled();
+    // Le clic sur la carte reprend la version actuelle, et seulement lui.
+    await clic('[data-style="bold"]');
+    expect(el.querySelector('[data-mention="style-change"]')).toBeNull();
+    expect(ref.current!.peutFermer()).toBe(false);
+    await act(async () => { expect(await ref.current!.enregistrer()).toBe(true); });
+    expect(h.creer.mock.calls[0]![0].changes).toEqual([{ op: 'replace', path: '/brief/styleRef', newValue: { id: 'bold', version: '1.0.0' }, reason: 'Style du catalogue choisi · Aplat pop' }]);
+  });
+
+  it('un style retiré du catalogue · aucune carte cochée, c’est dit, rien n’est réécrit sans geste', async () => {
+    const ref = createRef<EnregistrementDirection>();
+    await rendre(<Direction brief={{ ...brief, styleRef: { id: 'maison', version: '1.0.0' } }} cycle={cycle()} onApplied={() => {}} enregistrementRef={ref} projectId="p" baseVersionId="v" styles={{ liste: LISTE, automatique: false }} />);
+    expect(coche()).toEqual([]);
+    expect(el.querySelector('[data-mention="style-retire"]')?.textContent).toContain('n’est plus au catalogue');
+    expect(ref.current!.peutFermer()).toBe(true);
   });
 
   it('« Valider la direction » porte le style choisi · revenir à « Laisser choisir » le retire', async () => {
@@ -149,12 +176,12 @@ describe('L2 · étape Direction · le choix s’écrit dans brief.styleRef', ()
     expect(h.creer.mock.calls[0]![0].changes).toEqual([{ op: 'remove', path: '/brief/styleRef', newValue: null, reason: 'Style du catalogue retiré · laisser choisir' }]);
   });
 
-  it('sans droit de proposer · le bouton reste éteint, rien n’est écrit', async () => {
-    const changements: Array<{ c: ChangementPatch; explication: string }> = [];
-    await rendre(<Direction brief={brief} cycle={cycle(changements, false)} onApplied={() => {}} styles={{ liste: LISTE, automatique: false }} />);
+  it('sans droit de proposer · le choix n’est pas écrit, la saisie reste affichée', async () => {
+    const ref = createRef<EnregistrementDirection>();
+    await rendre(<Direction brief={brief} cycle={cycle([], false)} onApplied={() => {}} enregistrementRef={ref} projectId="p" baseVersionId="v" styles={{ liste: LISTE, automatique: false }} />);
     await clic('[data-style="bold"]');
-    expect(el.querySelector<HTMLButtonElement>('[data-bouton="ecrire-style-catalogue"]')!.disabled).toBe(true);
-    await clic('[data-bouton="ecrire-style-catalogue"]');
-    expect(changements).toEqual([]);
+    await act(async () => { expect(await ref.current!.enregistrer()).toBe(false); });
+    expect(h.creer).not.toHaveBeenCalled();
+    expect(coche()).toEqual(['bold']);
   });
 });

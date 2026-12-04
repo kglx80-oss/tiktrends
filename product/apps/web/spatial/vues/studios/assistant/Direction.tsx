@@ -2,10 +2,10 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import {
-  cartesStyle, changementStyleCatalogue, changementStyleManuel, demandeDirectionDepuisBrief, ligneTexte, lireLigneTexte, palettePastilles,
+  cartesStyle, changementStyleCatalogue, changementStyleManuel, refStyle, demandeDirectionDepuisBrief, ligneTexte, lireLigneTexte, palettePastilles,
   phraseLaisserChoisir, styleProposePourAngle,
   ALLOWED_PATHS_BRIEF, OBJECTIF_MAX,
-  type BriefCanonique, type ChangementPatch, type StylePublic,
+  type BriefCanonique, type ChangementPatch, type RefStyleBrief, type StylePublic,
 } from '@tiktrends/core';
 import { appliquerProposition, creerPropositionManuelle, inspecterProposition } from '../../../../app/actions/studios/propositions';
 import type { CyclePropositionsBrief } from '../../../../lib/studios/propositions/use-propositions-brief';
@@ -65,9 +65,13 @@ export function Direction({ brief, cycle, onApplied, apercuProduitUrl, enregistr
   useEffect(() => { setStyle(brief.styleIntent); }, [brief.styleIntent]);
   useEffect(() => { setAccroche(accrocheRelue); }, [accrocheRelue]);
   useEffect(() => { setCta(ctaRelu); }, [ctaRelu]);
-  const styleRelu = brief.styleRef?.id ?? null;
-  const [styleChoisi, setStyleChoisi] = useState<string | null>(styleRelu);
-  useEffect(() => { setStyleChoisi(styleRelu); }, [styleRelu]);
+  // Lot L2 · le choix local est une référence COMPLÈTE (identifiant ET version) · une version montée au
+  // catalogue depuis le choix n'est réécrite qu'après un clic sur la carte, jamais à l'ouverture.
+  const idRelu = brief.styleRef?.id ?? null;
+  const versionRelue = brief.styleRef?.version ?? null;
+  const styleRelu = idRelu !== null && versionRelue !== null ? { id: idRelu, version: versionRelue } : null;
+  const [styleChoisi, setStyleChoisi] = useState<RefStyleBrief | null>(styleRelu);
+  useEffect(() => { setStyleChoisi(idRelu !== null && versionRelue !== null ? { id: idRelu, version: versionRelue } : null); }, [idRelu, versionRelue]);
   const changementCatalogue = styles ? changementStyleCatalogue(brief, styleChoisi, styles.liste) : null;
 
   const texteManuel = (type: 'hook' | 'cta', texte: string): ChangementPatch => {
@@ -262,20 +266,23 @@ export function Direction({ brief, cycle, onApplied, apercuProduitUrl, enregistr
                 <button type="button" role="radio" className="opt" aria-checked={styleChoisi === null} data-style="laisser-choisir" style={carte} onClick={() => setStyleChoisi(null)}>
                   <span className="t"><strong>Laisser choisir</strong><small>{phraseLaisserChoisir({ automatique: styles.automatique, propose })}</small></span>
                 </button>
-                {cartesStyle(styles.liste, propose).map((c) => (
-                  <button key={c.style.id} type="button" role="radio" className="opt" aria-checked={styleChoisi === c.style.id} data-style={c.style.id} data-propose={c.propose ? 'oui' : undefined} style={carte} onClick={() => setStyleChoisi(c.style.id)}>
-                    <span className="t">
-                      {c.propose && <span className="pill" data-mention="propose" style={{ justifySelf: 'start', marginBottom: 4 }}><Ic n="spark" />Proposé pour cet angle</span>}
-                      <strong>{c.style.libelle}</strong>
-                      <small>{c.repere}</small>
-                    </span>
-                  </button>
-                ))}
+                {cartesStyle(styles.liste, propose).map((c) => {
+                  const coche = styleChoisi?.id === c.style.id;
+                  const change = coche && styleChoisi.version !== c.style.version;
+                  return (
+                    <button key={c.style.id} type="button" role="radio" className="opt" aria-checked={coche} data-style={c.style.id} data-propose={c.propose ? 'oui' : undefined} style={carte} onClick={() => setStyleChoisi(refStyle(c.style))}>
+                      <span className="t">
+                        {c.propose && <span className="pill" data-mention="propose" style={{ justifySelf: 'start', marginBottom: 4 }}><Ic n="spark" />Proposé pour cet angle</span>}
+                        <strong>{c.style.libelle}</strong>
+                        <small>{c.repere}</small>
+                        {change && <small data-mention="style-change" style={{ color: 'var(--fg)' }}>Ce style a changé depuis ton choix · clique la carte pour reprendre sa version actuelle.</small>}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              {!enregistrementRef && (
-                <div className="kc" style={{ marginTop: 8 }}>
-                  <button className="btn sm" type="button" data-bouton="ecrire-style-catalogue" disabled={!peutProposer || !changementCatalogue || occupe} onClick={() => changementCatalogue && void cycle.ecrireManuel(changementCatalogue, 'Style du catalogue choisi à la main · direction')}>Proposer ce style</button>
-                </div>
+              {styleChoisi && !styles.liste.some((s) => s.id === styleChoisi.id) && (
+                <p className="faint" role="status" data-mention="style-retire" style={{ fontSize: '11.5px', marginTop: 8 }}>Le style choisi pour ce projet n’est plus au catalogue de l’agence · choisis-en un autre, ou laisse choisir.</p>
               )}
             </section>
           );

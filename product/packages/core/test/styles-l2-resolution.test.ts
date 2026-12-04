@@ -7,7 +7,11 @@ import { stylesPublics } from '../src/studios/styles/publics';
 import { CATALOGUE_STYLES, blocStyle, MODES_STYLE } from '../src/studios/styles/catalogue';
 import { ANGLE_KEYS } from '../src/angles';
 import { validerFormeBrief, type BriefCanonique } from '../src/studios/brief';
-import { changementStyleCatalogue, cartesStyle, phraseLaisserChoisir, ALLOWED_PATHS_BRIEF } from '../src/studios/ux/assistant-projet';
+import { changementStyleCatalogue, cartesStyle, phraseLaisserChoisir, etatStyleDuBrief, ALLOWED_PATHS_BRIEF } from '../src/studios/ux/assistant-projet';
+import { propositionDepuisBrief } from '../src/studios/propositions/construction';
+import { lignesIdee } from '../src/studios/image/idee-angle';
+import { resumeBrief } from '../src/studios/textes/textes';
+import { contenuVide } from '../src/studios/document';
 import { appliquerPatch } from '../src/studios/patch';
 
 /**
@@ -118,15 +122,20 @@ describe('L2 · le brief porte la référence (id, version), jamais plus', () =>
     }
   });
   it('le changement de l’étape Direction · ajout, remplacement, retrait, rien quand rien ne change', () => {
-    expect(changementStyleCatalogue(brief, 'bold', CAT)).toMatchObject({ op: 'add', path: '/brief/styleRef', newValue: { id: 'bold', version: '1.0.0' } });
+    expect(changementStyleCatalogue(brief, ref('bold'), CAT)).toMatchObject({ op: 'add', path: '/brief/styleRef', newValue: { id: 'bold', version: '1.0.0' } });
     const avec = { ...brief, styleRef: { id: 'bold', version: '1.0.0' } };
-    expect(changementStyleCatalogue(avec, 'bold', CAT)).toBeNull();
-    expect(changementStyleCatalogue(avec, 'nature', CAT)).toMatchObject({ op: 'replace', newValue: { id: 'nature', version: '1.0.0' } });
+    expect(changementStyleCatalogue(avec, ref('bold'), CAT)).toBeNull();
+    expect(changementStyleCatalogue(avec, ref('nature'), CAT)).toMatchObject({ op: 'replace', newValue: { id: 'nature', version: '1.0.0' } });
     expect(changementStyleCatalogue(avec, null, CAT)).toMatchObject({ op: 'remove', path: '/brief/styleRef', newValue: null });
     expect(changementStyleCatalogue(brief, null, CAT)).toBeNull();
-    expect(changementStyleCatalogue(brief, 'inconnu', CAT)).toBeNull();
+    expect(changementStyleCatalogue(brief, { id: 'inconnu', version: '1.0.0' }, CAT)).toBeNull();
+    expect(changementStyleCatalogue(brief, { id: 'bold', version: '0.1.0' }, CAT), 'une version absente du catalogue ne s’écrit pas').toBeNull();
+    // La référence du brief, inchangée, n'écrit rien même si le catalogue a monté la version · la nouvelle ne s'écrit qu'une fois choisie.
+    const ancienne = { ...brief, styleRef: { id: 'bold', version: '0.1.0' } };
+    expect(changementStyleCatalogue(ancienne, { id: 'bold', version: '0.1.0' }, CAT)).toBeNull();
+    expect(changementStyleCatalogue(ancienne, ref('bold'), CAT)).toMatchObject({ op: 'replace', newValue: { id: 'bold', version: '1.0.0' } });
     // Appliqué au contenu, le brief reste valide et ne porte que l'identifiant et la version.
-    const r = appliquerPatch({ brief }, [changementStyleCatalogue(brief, 'clay_playful', CAT)!], ALLOWED_PATHS_BRIEF);
+    const r = appliquerPatch({ brief }, [changementStyleCatalogue(brief, ref('clay_playful'), CAT)!], ALLOWED_PATHS_BRIEF);
     if (!r.ok) throw new Error(JSON.stringify(r.violations));
     const b = r.resultat.brief;
     expect(b.styleRef).toEqual({ id: 'clay_playful', version: '1.0.0' });
@@ -141,5 +150,70 @@ describe('L2 · le brief porte la référence (id, version), jamais plus', () =>
     expect(cartes.find((c) => c.style.id === 'clay_playful')!.repere).toBe('Texte en calques seulement');
     expect(phraseLaisserChoisir({ automatique: true, propose })).toContain('« Témoignage »');
     expect(phraseLaisserChoisir({ automatique: false, propose })).not.toContain('Témoignage');
+  });
+});
+
+describe('L2 · un style choisi qui ne peut plus partir · refus qui nomme la sortie gratuite, sorties prêtes', () => {
+  const brief = { objective: 'o', audience: '', hypothesisId: null, testedVariable: '', facts: [], invariants: [], variables: [], references: [], composition: '', styleIntent: '', texts: [], formats: [], exclusions: [] } as BriefCanonique;
+  it('changé de version · le refus nomme « Reprendre la version actuelle » et « Laisser choisir » ; les deux sorties portent leur changement', () => {
+    const b = { ...brief, styleRef: { id: 'bold', version: '0.1.0' } };
+    const r = resoudreStyle(b, ctx());
+    expect(r.statut).toBe('refuse');
+    expect((r as { motif: string }).motif).toContain('« Reprendre la version actuelle » ou « Laisser choisir », gratuitement, sur la page du projet');
+    expect(etatStyleDuBrief(b, CAT)).toEqual({
+      statut: 'perime', motif: (r as { motif: string }).motif, sorties: [
+        { cle: 'reprendre', libelle: 'Reprendre la version actuelle', changement: { op: 'replace', path: '/brief/styleRef', newValue: { id: 'bold', version: '1.0.0' }, reason: 'Style du catalogue choisi · Aplat pop' } },
+        { cle: 'laisser', libelle: 'Laisser choisir', changement: { op: 'remove', path: '/brief/styleRef', newValue: null, reason: 'Style du catalogue retiré · laisser choisir' } },
+      ],
+    });
+    // Chaque sortie, appliquée, rend un brief que la compilation accepte.
+    for (const s of (etatStyleDuBrief(b, CAT) as { sorties: Array<{ changement: unknown }> }).sorties) {
+      const p = appliquerPatch({ brief: b }, [s.changement], ALLOWED_PATHS_BRIEF);
+      if (!p.ok) throw new Error(JSON.stringify(p.violations));
+      expect(resoudreStyle(p.resultat.brief, ctx()).statut).not.toBe('refuse');
+    }
+  });
+  it('retiré du catalogue · seule « Laisser choisir » est offerte, et le refus la nomme', () => {
+    const b = { ...brief, styleRef: { id: 'maison', version: '1.0.0' } };
+    expect((resoudreStyle(b, ctx()) as { motif: string }).motif).toContain('« Laisser choisir » le retire, gratuitement, sur la page du projet');
+    const e = etatStyleDuBrief(b, CAT);
+    expect(e.statut === 'perime' && e.sorties.map((x) => x.cle)).toEqual(['laisser']);
+  });
+  it('valide · l’état porte ses modes (la page ferme la pub entière d’une recette) et la sortie « Laisser choisir »', () => {
+    expect(etatStyleDuBrief({ ...brief, styleRef: ref('clay_playful') }, CAT)).toMatchObject({ statut: 'valide', libelle: 'Décor modelé ludique', modes: ['calques', 'image_cle'], sorties: [{ cle: 'laisser' }] });
+    expect((resoudreStyle({ styleRef: ref('clay_playful') }, ctx({ mode: 'entiere' })) as { motif: string }).motif).toContain('Passe le texte en calques, ou « Laisser choisir »');
+    expect(etatStyleDuBrief(brief, CAT)).toEqual({ statut: 'aucun' });
+    expect(etatStyleDuBrief(null, CAT)).toEqual({ statut: 'aucun' });
+  });
+});
+
+describe('L2 · une proposition Jarvis de brief entier garde le style choisi', () => {
+  const base = { objective: 'o', audience: '', hypothesisId: null, testedVariable: '', facts: [], invariants: [], variables: [], references: [], composition: '', styleIntent: '', texts: [], formats: [], exclusions: [] } as BriefCanonique;
+  const sortie = (result: object) => ({ status: 'ready', questions: [], warnings: [], evidenceIds: [], result });
+  const propose = (r: ReturnType<typeof propositionDepuisBrief>) => ((r as { proposition: { changes: Array<{ newValue: Record<string, unknown> }> } }).proposition.changes[0]!.newValue);
+  it('la sortie sans styleRef reprend celui de la version de base', () => {
+    const contenuBase = { ...contenuVide(), brief: { ...base, styleRef: { id: 'bold', version: '1.0.0' } } as unknown as Record<string, unknown> };
+    const r = propositionDepuisBrief(sortie({ ...base, objective: 'Nouvel objectif' }), { baseVersionId: 'v1', contenuBase });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(propose(r)).toMatchObject({ objective: 'Nouvel objectif', styleRef: { id: 'bold', version: '1.0.0' } });
+  });
+  it('sans style dans la base · rien n’est ajouté ; les autres champs V5 ne sont pas reportés (hors lot)', () => {
+    const contenuBase = { ...contenuVide(), brief: { ...base, angle: 'Ancien angle' } as unknown as Record<string, unknown> };
+    const v = propose(propositionDepuisBrief(sortie(base), { baseVersionId: 'v1', contenuBase }));
+    expect('styleRef' in v).toBe(false);
+    expect('angle' in v).toBe(false);
+  });
+});
+
+describe('L2 · le résumé envoyé à la compilation dit que le style figé l’emporte sur l’intention libre', () => {
+  const b = { objective: 'o', audience: '', hypothesisId: null, testedVariable: '', facts: [], invariants: [], variables: [], references: [], composition: '', styleIntent: 'Nuit cinématique, ambiance de piste', texts: [], formats: [], exclusions: [] } as BriefCanonique;
+  const d = { origine: 'direction' as const, cle: 'bold', libelle: 'Aplat pop', lumiere: 'L', finition: 'F' };
+  it('style figé (explicite ou automatique) · la ligne de priorité suit la direction', () => {
+    const r = resumeBrief(b, { persona: null, direction: d, prime: true });
+    expect(r).toContain('Intention de style : Nuit cinématique, ambiance de piste\nDirection artistique : Aplat pop (bold) · lumière · L ; finition · F\nPriorité : le style « Aplat pop » est figé pour le projet · l’intention de style libre n’est qu’indicative, en cas d’écart le style figé l’emporte.');
+  });
+  it('style reconnu ou aucun · pas de ligne de priorité (résumé de main)', () => {
+    expect(lignesIdee(b, { persona: null, direction: d }).apresStyle).toHaveLength(1);
+    expect(resumeBrief(b, { persona: null, direction: null })).not.toContain('Priorité');
   });
 });

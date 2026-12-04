@@ -36,6 +36,9 @@ import { chargerCatalogueProjet } from '../lib/studios/produit/catalogue';
 import { epinglerProduitPour } from '../lib/studios/produit/commandes';
 import { compilerEtAttesterPour, retenirConsignePour } from '../lib/studios/image/consigne';
 import { preparerLotImagesPour, approuverLotImagesPour } from '../lib/studios/image/lot-images';
+import { lireParcoursImagePour } from '../lib/studios/image/parcours';
+import { creerPropositionManuelle } from '../lib/studios/propositions/proposer';
+import { appliquerProposition } from '../lib/studios/propositions/depot-propositions';
 import { semer, session } from './studios-semis';
 import { acteurPlateforme, publierRegistreDeTest } from './l2-outils';
 import { adaptateurSimule } from './l2-adaptateur-simule';
@@ -91,7 +94,7 @@ async function projet(changes: (b: BriefCanonique) => Array<ChangementPatch | nu
   return p.projectId;
 }
 const intention = (t: string): ChangementPatch => ({ op: 'replace', path: '/brief/styleIntent', newValue: t, reason: 'test' });
-const choisir = (id: string) => (b: BriefCanonique) => changementStyleCatalogue(b, id, stylesPublics());
+const choisir = (id: string) => (b: BriefCanonique) => changementStyleCatalogue(b, { id, version: styleParId(id)!.version }, stylesPublics());
 const ENTIERE: ChangementPatch = { op: 'replace', path: '/brief/texts', newValue: ['Hook (fr) · Voir la piste comme en plein jour', 'CTA (fr) · Découvrir'], reason: 'test' };
 
 async function jusquAuCorps(projectId: string, typographie?: 'entiere') {
@@ -155,6 +158,8 @@ describe('L2 · style explicite · du brief au corps fal', () => {
     // Le résumé du brief envoyé à l'appel texte nomme le style figé, pas celui de l'intention.
     expect(texte).toContain('Direction artistique : Aplat pop (bold)');
     expect(texte).not.toContain('(cinematic)');
+    // L'intention libre (« Nuit cinématique ») part aussi · le résumé dit que le style figé l'emporte.
+    expect(texte).toContain('Priorité : le style « Aplat pop » est figé pour le projet · l’intention de style libre n’est qu’indicative, en cas d’écart le style figé l’emporte.');
     expect((snapshot.parametres as { style?: { bloc: string } }).style?.bloc).toBe(blocStyle(s, 'calques'));
     expect(prompt).toContain(section('bold', 'calques'));
     expect(prompt).not.toContain(blocStyle(styleParId('cinematic')!, 'calques')!);
@@ -181,10 +186,48 @@ describe('L2 · style explicite refusé AVANT l’appel texte · rien n’est fa
     expect(ok.prompt).toContain(section('clay_playful', 'calques'));
   });
 
-  it('un style changé de version depuis le choix · refus, il faut le choisir de nouveau', async () => {
-    const id = await projet(() => [{ op: 'add', path: '/brief/styleRef', newValue: { id: 'bold', version: '0.1.0' }, reason: 'ancien choix' }]);
+  it('un style changé de version · refus qui nomme la sortie ; la page du projet l’offre, gratuite, et le projet se débloque', async () => {
+    const id = await projet(() => [intention('Doux et lumineux'), { op: 'add', path: '/brief/styleRef', newValue: { id: 'bold', version: '0.1.0' }, reason: 'ancien choix' }]);
+    const runs = (await db.select().from(schema.studioPromptRuns)).length;
+    const depenses = (await db.select().from(schema.aiSpend)).length;
     const r = await refus(id);
-    expect((r as { message: string }).message).toContain('« Aplat pop » a changé depuis ton choix (version 0.1.0 → 1.0.0)');
+    expect((r as { message: string }).message).toContain('« Aplat pop » a changé depuis ton choix (version 0.1.0 → 1.0.0) · « Reprendre la version actuelle » ou « Laisser choisir », gratuitement, sur la page du projet');
+    // La page du projet relit l'état et porte la sortie, prête à proposer.
+    const lu = await lireParcoursImagePour(ctx(), id, { ...O, releasePubliee: true, fournisseurTexte: true, plafondAtteint: false, fournisseurImage: true, coutCompilationUsd: 0.14 });
+    if (!lu.ok) throw new Error(JSON.stringify(lu));
+    const st = lu.vue.style!;
+    expect(st.statut).toBe('perime');
+    const reprendre = st.statut === 'perime' ? st.sorties.find((x) => x.cle === 'reprendre')! : null;
+    expect(reprendre?.libelle).toBe('Reprendre la version actuelle');
+    // Le geste de la page · proposition manuelle, appliquée.
+    const c = await creerPropositionManuelle(ctx(), { projectId: id, baseVersionId: lu.vue.version.id, cible: 'brief', changes: [reprendre!.changement], explication: 'Reprendre la version actuelle', allowedPaths: ['/brief'] });
+    if (!c.ok || c.statut !== 'proposee') throw new Error(JSON.stringify(c));
+    const a = await appliquerProposition(ctx(), { projectId: id, baseVersionId: lu.vue.version.id, proposalId: c.proposition.id });
+    if (!a.ok) throw new Error(JSON.stringify(a));
+    expect(appels, 'un appel texte est parti pour débloquer le style').toHaveLength(0);
+    expect((await db.select().from(schema.studioPromptRuns)).length).toBe(runs);
+    expect((await db.select().from(schema.aiSpend)).length).toBe(depenses);
+    // Débloqué · la page ne bloque plus, la compilation fige le style à sa version actuelle.
+    const relu = await lireParcoursImagePour(ctx(), id, { ...O, releasePubliee: true, fournisseurTexte: true, plafondAtteint: false, fournisseurImage: true, coutCompilationUsd: 0.14 });
+    expect(relu.ok && relu.vue.style?.statut).toBe('valide');
+    const { compilation, prompt } = await jusquAuCorps(id);
+    expect(compilation.consigne.style).toMatchObject({ id: 'bold', version: '1.0.0', choix: 'explicite' });
+    expect(prompt).toContain(section('bold', 'calques'));
+  });
+
+  it('retiré du catalogue · « Laisser choisir » le débloque sans appel ; la compilation suit alors l’intention de style', async () => {
+    const id = await projet(() => [intention('Nuit cinématique'), { op: 'add', path: '/brief/styleRef', newValue: { id: 'maison', version: '1.0.0' }, reason: 'ancien choix' }]);
+    expect(((await refus(id)) as { message: string }).message).toContain('« Laisser choisir » le retire, gratuitement, sur la page du projet');
+    const lu = await lireParcoursImagePour(ctx(), id, { ...O, releasePubliee: true, fournisseurTexte: true, plafondAtteint: false, fournisseurImage: true, coutCompilationUsd: 0.14 });
+    if (!lu.ok || lu.vue.style?.statut !== 'perime') throw new Error(JSON.stringify(lu));
+    const laisser = lu.vue.style.sorties.find((x) => x.cle === 'laisser')!;
+    const c = await creerPropositionManuelle(ctx(), { projectId: id, baseVersionId: lu.vue.version.id, cible: 'brief', changes: [laisser.changement], explication: 'Laisser choisir', allowedPaths: ['/brief'] });
+    if (!c.ok || c.statut !== 'proposee') throw new Error(JSON.stringify(c));
+    const a = await appliquerProposition(ctx(), { projectId: id, baseVersionId: lu.vue.version.id, proposalId: c.proposition.id });
+    if (!a.ok) throw new Error(JSON.stringify(a));
+    expect(appels).toHaveLength(0);
+    const { compilation } = await jusquAuCorps(id);
+    expect(compilation.consigne.style).toMatchObject({ id: 'cinematic', choix: 'reconnu' });
   });
 
   it('un styleRef mal formé (du texte glissé à côté de la référence) rend le brief illisible · la compilation refuse avant l’appel texte', async () => {
