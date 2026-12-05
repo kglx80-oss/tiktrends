@@ -103,10 +103,30 @@ export const TITRE_EN_TETE_TELEPHONE_PX = 25;
  *    `min-width:210px` de la feuille) sous le zoom de la vue · 44 px à l'écran,
  *    Veille comprise (une taille fixe de 44 n'y faisait que 39,6, mesuré).
  */
+/**
+ * Le plus court mot que la césure peut couper (`hyphenate-limit-chars`). La
+ * maquette équilibre le titre (`text-wrap:balance`) · avec `hyphens:auto`, le
+ * navigateur coupait un mot qui TIENT dans la colonne pour égaliser les
+ * lignes · « Nou- / veau projet » à 390 et 360 (relevé n° 2), et l'Accueil
+ * « Bon- / jour Kevin » (« Bonjour Marie » aussi) à 360, « Bon- / jour Bo » à
+ * 320 · tous les titres passent par cette règle (`EnTete`). Mesuré au banc
+ * (main 6cb383ab, Chromium, les 70 écrans sans paramètre, 320, 360 et 390 px) ·
+ * un mot de 7 lettres à 25 px fait ≈ 98 px, la colonne la plus étroite 107
+ * (320 px) · un mot de moins de 8 lettres tient toujours, il ne se coupe donc
+ * plus · « Bonjour » non plus, quel que soit le prénom (Kevin, Kévin,
+ * Marie, Bo, Alex, Léa, Fondateur, Guillaume essayés à 320, 360 et 390).
+ * Avec 8 · à 390, seul « Nouveau projet » change (« Nouveau /
+ * projet ») ; à 360 et 320, cinq autres titres se répartissent autrement sur
+ * leurs lignes (« Pubs du / moment » au lieu de « Pubs / du moment »), et les
+ * mots longs se coupent toujours (« Apprentissages », « Connaissances »,
+ * « Interrupteurs ») · aucun titre ne déborde de sa colonne, avant comme après.
+ */
+export const MOT_SECABLE_MIN_LETTRES = 8;
+
 export const STYLE_EN_TETE_TELEPHONE = {
   entete: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: '10px', rowGap: '6px', alignItems: 'center' },
   titre: { display: 'contents' },
-  h1: { gridColumn: '1', gridRow: '1', fontSize: `${TITRE_EN_TETE_TELEPHONE_PX}px`, hyphens: 'auto', WebkitHyphens: 'auto', overflowWrap: 'break-word' },
+  h1: { gridColumn: '1', gridRow: '1', fontSize: `${TITRE_EN_TETE_TELEPHONE_PX}px`, hyphens: 'auto', WebkitHyphens: 'auto', hyphenateLimitChars: `${MOT_SECABLE_MIN_LETTRES}`, overflowWrap: 'break-word' },
   sous: { gridColumn: '1 / -1', gridRow: '2' },
   outils: { gridColumn: '2', gridRow: '1', gap: '6px' },
   recherche: {

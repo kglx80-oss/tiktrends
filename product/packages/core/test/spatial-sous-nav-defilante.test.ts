@@ -5,9 +5,9 @@ describe('Spatial · sous-navigation au téléphone (règles)', () => {
   it('une seule rangée qui défile, barre masquée, jamais plus large que son conteneur · un onglet atteint au clavier reste hors du fondu', () => {
     expect(styleSousNavDefilante()).toEqual({ 'flex-wrap': 'nowrap', 'overflow-x': 'auto', 'scrollbar-width': 'none', 'max-width': '100%', 'scroll-padding-inline-start': `${FONDU_BORD_PX}px`, 'scroll-padding-inline-end': `${FONDU_BORD_PX}px` });
     expect(styleOngletDefilant(), 'un onglet comprimé à sa cible de 44 px laisse déborder son libellé').toEqual({ 'flex-shrink': '0' });
-    expect(RANGEES_ONGLETS.map((r) => r.selecteur), 'sous-navigation de rubrique, onglets de la fiche projet').toEqual(['nav.seg.subnav', '.wshead > .seg']);
-    expect(SELECTEUR_RANGEE_ONGLETS).toBe('nav.seg.subnav, .wshead > .seg');
-    expect(SELECTEUR_ONGLET_ACTIF).toBe('a[aria-current="page"], button[aria-pressed="true"]');
+    expect(RANGEES_ONGLETS.map((r) => r.selecteur), 'sous-navigation de rubrique, onglets de la fiche projet, étapes de « Nouveau projet »').toEqual(['nav.seg.subnav', '.wshead > .seg', 'nav.steps']);
+    expect(SELECTEUR_RANGEE_ONGLETS).toBe('nav.seg.subnav, .wshead > .seg, nav.steps');
+    expect(SELECTEUR_ONGLET_ACTIF).toBe('a[aria-current="page"], button[aria-pressed="true"], button[aria-current="step"]');
   });
 
   it('les bords masqués · au début, au milieu, au bout, rangée qui tient en entier (tolérance d’un pixel)', () => {
