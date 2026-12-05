@@ -57,6 +57,8 @@ function dernier(css: string, sel: string, prop: 'background' | 'color'): string
 const arrets = (fond: string) => [...fond.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((x) => x[0]);
 /** Le pire rapport d'un texte sur un dégradé (ou un aplat). */
 const pire = (texte: string, fonds: string[]) => Math.min(...fonds.map((f) => contrasteCouleurs(texte, f)));
+/** Une couleur lue sur un style (jsdom la rend en `rgb(…)`) · en `#rrggbb`. */
+const hexDe = (c: string) => (/^rgb/.test(c) ? `#${c.match(/\d+/g)!.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}` : c);
 
 type Theme = 'sombre' | 'clair';
 const CLAIR = 'html[data-theme="clair"]';
@@ -91,6 +93,7 @@ vi.mock('../app/actions/inspo', () => ({ saveAd: async () => ({ ok: true }), uns
 
 const { default: RootLayout } = await import('../app/layout');
 const { Coquille } = await import('../spatial/coquille/Coquille');
+const { FeuilleModules } = await import('../spatial/coquille/Surcouches');
 const { ChoixPersona } = await import('../spatial/vues/marque/personas-client');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -201,11 +204,44 @@ describe('Spatial · la coquille suit la section · l’encre du corail posée e
     expect(logo.textContent).toBe('N');
     for (const [css, sel] of [[CSS_SOMBRE, '.rail .logo'], [CSS_CLAIR, `${CLAIR} .rail .logo`]] as const) {
       const fond = dernier(css, sel, 'background')!;
-      const encre = logo.style.color ? logo.style.color : dernier(css, sel, 'color')!;
-      const hex = /^rgb/.test(encre) ? `#${encre.match(/\d+/g)!.map((n) => Number(n).toString(16).padStart(2, '0')).join('')}` : encre;
+      // Un fond sans couleur lisible (`var(--acc)`…) ne se mesure pas · la garde passerait à vide (min de rien = Infinity).
+      expect(arrets(fond).length, `${sel} · fond sans arrêts lisibles · ${fond}`).toBeGreaterThanOrEqual(2);
+      const hex = hexDe(logo.style.color ? logo.style.color : dernier(css, sel, 'color')!);
       const r = pire(hex, arrets(fond));
       expect(r, `${sel} · ${hex} sur ${fond} fait ${r.toFixed(2)}:1 (17,5 px gras · pas un « grand » texte)`).toBeGreaterThanOrEqual(TEXTE);
     }
+  });
+});
+
+describe('Spatial · rail ouvert · le sous-titre de l’entrée active (11 px) sur le corail', () => {
+  it('« Ta journée en un coup d’œil » passe 4,5:1 aux deux arrêts', () => {
+    const html = renderToStaticMarkup(<Coquille donnees={donnees()}><p>x</p></Coquille>);
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    const sous = t.content.querySelector<HTMLElement>('nav.rail a.on .lab small')!;
+    expect(sous, 'l’entrée active du rail').toBeTruthy();
+    const a = accent('sombre', 'accueil', { on: ENCRE_SUR_CORAIL });
+    // Sans style en ligne, la feuille · `.rail a.on .lab small{color:color-mix(in srgb,var(--on) 75%,transparent)}`.
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(a.on.slice(i, i + 2), 16));
+    const encre = sous.style.color === 'var(--on)' ? a.on : `rgba(${r},${g},${b},0.75)`;
+    const ratio = pire(encre, [a.acc, a.acc2]);
+    expect(ratio, `sous-titre actif · ${encre} sur ${a.acc} → ${a.acc2} fait ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(TEXTE);
+  });
+});
+
+describe('Spatial · « Tous les modules » · l’initiale de la marque active, seul logo visible au téléphone', () => {
+  it('passe 4,5:1 sur son dégradé corail (11,5 px gras)', () => {
+    const html = renderToStaticMarkup(<FeuilleModules modules={[]} marque={{ nom: 'Neva', onOuvrir: () => {} }} />);
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    const initiale = t.content.querySelector<HTMLElement>('[data-initiale-marque]')!;
+    expect(initiale?.textContent).toBe('N');
+    const fond = initiale.style.background;
+    const arretsFond = arrets(fond).length ? arrets(fond) : [...fond.matchAll(/rgba?\([^)]*\)/g)].map((m) => hexDe(m[0]));
+    expect(arretsFond.length, `fond sans arrêts lisibles · ${fond}`).toBeGreaterThanOrEqual(2);
+    const encre = hexDe(initiale.style.color);
+    const r = pire(encre, arretsFond);
+    expect(r, `initiale « Tous les modules » · ${encre} sur ${fond} fait ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(TEXTE);
   });
 });
 

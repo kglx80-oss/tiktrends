@@ -126,13 +126,19 @@ function EntreeAImporter({ p }: { p: PastilleAImporter }) {
  * nom du lien et dans la bulle (`title`).
  */
 const LIGNE_RAIL = { overflow: 'hidden', textOverflow: 'ellipsis' } as const;
+/**
+ * Le sous-titre de l'entrée ACTIVE sur le corail (rail ouvert, 11 px) · la feuille le peint en
+ * `color-mix(var(--on) 75%, transparent)` · 4,03:1 à l'arrêt #f43f73 même avec l'encre du corail
+ * (`encre-corail`) · il prend l'encre pleine, 5,44:1.
+ */
+const SOUS_TITRE_ACTIF_CORAIL = { ...LIGNE_RAIL, color: 'var(--on)' } as const;
 
-function EntreeLien({ e, actif, onNav }: { e: EntreeRail; actif: boolean; onNav?: () => void }) {
+function EntreeLien({ e, actif, onNav, corail = false }: { e: EntreeRail; actif: boolean; onNav?: () => void; corail?: boolean }) {
   const cls = [actif ? 'on' : '', e.plusSeulement ? 'more-only' : ''].filter(Boolean).join(' ');
   const contenu = (
     <>
       <Ic n={e.icone} s={false} />
-      <span className="lab" title={`${e.titre} · ${e.sous}`}><strong style={LIGNE_RAIL}>{e.titre}</strong><small style={LIGNE_RAIL}>{e.sous}</small></span>
+      <span className="lab" title={`${e.titre} · ${e.sous}`}><strong style={LIGNE_RAIL}>{e.titre}</strong><small style={actif && corail ? SOUS_TITRE_ACTIF_CORAIL : LIGNE_RAIL}>{e.sous}</small></span>
       {e.bientot && <Ic n="lock" s={false} c="lk" />}
       <span className="tip">{e.bientot ? `${e.titre} · bientôt` : e.titre}</span>
       <span className="sr">{e.bientot ? `${e.titre}, bientôt disponible` : e.titre}</span>
@@ -419,12 +425,12 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
           </div>
           {d.entrees.map((e) => (
             <Fragment key={e.cle}>
-              <EntreeLien e={e} actif={e.cle === section} onNav={e.bientot ? () => toast(e.bientot!) : undefined} />
+              <EntreeLien e={e} actif={e.cle === section} corail={!!encreSurAccent(section)} onNav={e.bientot ? () => toast(e.bientot!) : undefined} />
               {e.cle === 'resultats' && d.aImporter && <EntreeAImporter p={d.aImporter} />}
             </Fragment>
           ))}
           <span className="sepr" />
-          {d.espace.map((e) => <EntreeLien key={e.cle} e={e} actif={e.cle === section} />)}
+          {d.espace.map((e) => <EntreeLien key={e.cle} e={e} actif={e.cle === section} corail={!!encreSurAccent(section)} />)}
           {d.admin && (
             <Lien href="/admin" id="radmin" className={section === 'admin' ? 'radmin on' : 'radmin'} aria-current={section === 'admin' ? 'page' : undefined}>
               <Ic n="shield" s={false} /><span className="lab"><strong>Tour de contrôle</strong><small>Admin+ · pilotage interne</small></span><span className="tip">Tour de contrôle · Admin+</span>
