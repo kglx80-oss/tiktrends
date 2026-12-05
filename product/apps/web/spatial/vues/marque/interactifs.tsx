@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, useTransition, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FORMATS_LOGO, LOGO_DEPOSE, charteAvecLogoImporte, charteAvecLogoReimporte, lienAnnonceurVeille, lignesConfigurationMarque, refusAdresseLogo, refusFichierLogo, type EtapeConfigurationMarque, type EtatLogoCharte } from '@tiktrends/core';
 import { useSpatial } from '../../coquille/contexte';
@@ -22,9 +23,44 @@ const STYLE_CHAMP_SPATIAL: CSSProperties = { flex: '1 1 220px', minWidth: 0, box
  * La surcouche de la maquette (`#paywin` · `.paywrap > .paybox.glass`). Rendue
  * seulement ouverte · le balisage de l'écran, comparé à la maquette, n'en
  * contient rien tant qu'on ne l'a pas demandée.
+ *
+ * Une fois l'écran hydraté, elle est rendue dans `document.body` (portail),
+ * comme la surcouche de la maquette, posée à la racine. Rendue sur place, sa
+ * position fixe dépendait de ses ancêtres · `#win` porte un `backdrop-filter`
+ * (le verre de la fenêtre), qui fait de lui le bloc de référence des
+ * descendants fixes. Au téléphone, où `#win` s'allonge avec la page, la
+ * fenêtre se centrait sur toute la hauteur de la page · « Gérer un membre »
+ * (`/admin/equipe`, page défilée) tombait à 309 px au-dessus de l'écran ; et un
+ * masque d'ancêtre (fondu d'une table défilante) la découpait (relecture de
+ * #1194). Le rendu serveur et la première passe d'hydratation la gardent sur
+ * place · même balisage des deux côtés, aucune erreur d'hydratation.
  */
 export function DialogueSpatial({ titre, ouvert, fermer, children }: { titre: string; ouvert: boolean; fermer: () => void; children: ReactNode }) {
   const id = useId();
+  const boite = useRef<HTMLDivElement>(null);
+  const [hydrate, setHydrate] = useState(false);
+  // Une fenêtre ouverte d'emblée (rendue par le serveur) passe dans le portail
+  // après l'hydratation · ce passage la remonte. Le focus que l'écran y a posé
+  // (le premier champ de « Formuler une hypothèse » depuis une note) est noté
+  // APRÈS les effets de l'écran (microtâche · les effets du parent passent
+  // après ceux de l'enfant), puis rendu au même élément de la fenêtre remontée.
+  const reprise = useRef(-1);
+  useEffect(() => {
+    let fini = false;
+    queueMicrotask(() => {
+      if (fini) return;
+      const b = boite.current;
+      const actif = document.activeElement;
+      reprise.current = b && actif && b.contains(actif) ? Array.from(b.querySelectorAll('*')).indexOf(actif) : -1;
+      setHydrate(true);
+    });
+    return () => { fini = true; };
+  }, []);
+  useLayoutEffect(() => {
+    if (!hydrate || reprise.current < 0) return;
+    (boite.current?.querySelectorAll('*')[reprise.current] as HTMLElement | undefined)?.focus();
+    reprise.current = -1;
+  }, [hydrate]);
   useEffect(() => {
     if (!ouvert) return;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
@@ -32,14 +68,15 @@ export function DialogueSpatial({ titre, ouvert, fermer, children }: { titre: st
     return () => window.removeEventListener('keydown', k);
   }, [ouvert, fermer]);
   if (!ouvert) return null;
-  return (
+  const fenetre = (
     <div className="paywrap" onMouseDown={(e) => { if (e.target === e.currentTarget) fermer(); }}>
-      <div className="paybox glass" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <div ref={boite} className="paybox glass" role="dialog" aria-modal="true" aria-labelledby={id}>
         <h2 id={id}>{titre}</h2>
         {children}
       </div>
     </div>
   );
+  return hydrate ? createPortal(fenetre, document.body) : fenetre;
 }
 
 /* ───────────────────────── Bouton → action serveur ───────────────────────── */

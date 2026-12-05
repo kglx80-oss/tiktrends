@@ -68,7 +68,7 @@ describe('écran équipe · membres', () => {
     expect(hote.textContent).toContain(moi);
     expect(hote.textContent).toContain('dev@agence-glx.fr');
     await cliquer(hote.querySelector('[aria-label="Gérer dev@agence-glx.fr"]'));
-    const f = hote.querySelector('form[data-geste="changer-role"]')!;
+    const f = document.querySelector('form[data-geste="changer-role"]')!;
     expect((f.querySelector('input[name="email"]') as HTMLInputElement).value).toBe('dev@agence-glx.fr');
     expect((f.querySelector('select[name="role"]') as HTMLSelectElement).value).toBe('dev');
   });
@@ -76,12 +76,12 @@ describe('écran équipe · membres', () => {
   it('propose de retirer un autre membre, jamais soi-même', async () => {
     await monter();
     await cliquer(hote.querySelector('[aria-label="Gérer dev@agence-glx.fr"]'));
-    expect([...hote.querySelectorAll('button')].some((b) => b.textContent === 'Retirer de l’équipe…'), 'on peut retirer un autre').toBe(true);
-    await cliquer(hote.querySelector('.paywrap'));
+    expect([...document.querySelectorAll('[role="dialog"] button')].some((b) => b.textContent === 'Retirer de l’équipe…'), 'on peut retirer un autre').toBe(true);
+    await cliquer(document.querySelector('.paywrap'));
     act(() => root.unmount()); hote.remove();
     await monter();
     await cliquer(hote.querySelector(`[aria-label="Gérer ${moi}"]`));
-    expect([...hote.querySelectorAll('button')].some((b) => b.textContent === 'Retirer de l’équipe…'), 'on ne se retire pas soi-même').toBe(false);
+    expect([...document.querySelectorAll('[role="dialog"] button')].some((b) => b.textContent === 'Retirer de l’équipe…'), 'on ne se retire pas soi-même').toBe(false);
   });
 });
 

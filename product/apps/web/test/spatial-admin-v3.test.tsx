@@ -185,16 +185,16 @@ describe('Spatial · Admin · vague 3 · Coûts IA · réconciliation et détail
   it('« Réconcilier » · la saisie est vérifiée par la règle du noyau, puis la confirmation envoie l’action existante avec ligne, clé et saisie', async () => {
     const h = await monter(<Couts {...propsCoutsV3()} />);
     await cliquer(h.querySelector(`[data-geste-reconcilier="${LIGNE.id}"]`));
-    const dlg = h.querySelector('[role="dialog"]')!;
+    const dlg = document.querySelector('[role="dialog"]')!;
     expect(dlg).toBeTruthy();
     await cliquer(bouton(dlg, 'Vérifier'));
-    expect(h.querySelector('[data-confirmation-reconciliation]')).toBeNull();
+    expect(document.querySelector('[data-confirmation-reconciliation]')).toBeNull();
     expect(a.reconcilier).not.toHaveBeenCalled();
     await saisir(champ(dlg, 'Montant facturé'), '0,3');
     await saisir(champ(dlg, 'Identifiant de la preuve'), 'INV-77');
     await saisir(champ(dlg, 'Motif'), 'Facture Anthropic d’octobre');
     await cliquer(bouton(dlg, 'Vérifier'));
-    const conf = h.querySelector('[data-confirmation-reconciliation]')!;
+    const conf = document.querySelector('[data-confirmation-reconciliation]')!;
     expect(conf.textContent).toContain('0,2500');
     expect(conf.querySelector('[data-avertissement-depassement]')).toBeTruthy();
     await cliquer(bouton(conf, 'Confirmer la réconciliation'));
@@ -215,7 +215,7 @@ describe('Spatial · Admin · vague 3 · équipe interne, leviers de formule, di
   it('Gérer un membre · changer son rôle passe par `enregistrerStaffAction` avec son e-mail', async () => {
     const h = await monter(<Droits {...droits()} />);
     await cliquer(h.querySelector('[aria-label="Gérer autre@x.fr"]'));
-    const f = h.querySelector('form[data-geste="changer-role"]') as HTMLFormElement;
+    const f = document.querySelector('form[data-geste="changer-role"]') as HTMLFormElement;
     (f.querySelector('select') as HTMLSelectElement).value = 'lecture';
     await cliquer(bouton(f, 'Changer le rôle'));
     expect(a.staff).toHaveBeenCalledTimes(1);
@@ -225,15 +225,15 @@ describe('Spatial · Admin · vague 3 · équipe interne, leviers de formule, di
   it('Retirer un membre se confirme, puis passe par `retirerStaffAction` · son propre compte ne se retire pas d’ici', async () => {
     const h = await monter(<Droits {...droits()} />);
     await cliquer(h.querySelector('[aria-label="Gérer autre@x.fr"]'));
-    expect(h.querySelector('form[data-geste="retirer"]')).toBeNull();
-    await cliquer(bouton(h, 'Retirer de l’équipe'));
-    await cliquer(bouton(h.querySelector('form[data-geste="retirer"]')!, 'Confirmer le retrait'));
+    expect(document.querySelector('form[data-geste="retirer"]')).toBeNull();
+    await cliquer(bouton(document.querySelector('[role="dialog"]')!, 'Retirer de l’équipe'));
+    await cliquer(bouton(document.querySelector('form[data-geste="retirer"]')!, 'Confirmer le retrait'));
     expect(Object.fromEntries((a.retirer.mock.calls[0]![0] as FormData).entries())).toEqual({ email: 'autre@x.fr' });
     act(() => racine?.unmount());
     const h2 = await monter(<Droits {...droits()} />);
     await cliquer(h2.querySelector('[aria-label="Gérer moi@x.fr"]'));
-    expect(bouton(h2, 'Retirer de l’équipe')).toBeNull();
-    expect(h2.textContent).toContain('tu ne peux ni te retirer ni te rétrograder toi-même');
+    expect(bouton(document.querySelector('[role="dialog"]')!, 'Retirer de l’équipe')).toBeNull();
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('tu ne peux ni te retirer ni te rétrograder toi-même');
   });
 
   it('sans `gestion` (compte non admissible), aucun geste par membre', () => {
@@ -289,7 +289,7 @@ describe('Spatial · Admin · vague 3 · Registre IA (ancien « IA et Studios »
     const carte = h.querySelector('[data-release="r2"]')!;
     await cliquer(bouton(carte, 'Publier la release'));
     expect(a.publier).not.toHaveBeenCalled();
-    await cliquer(bouton(h.querySelector('[role="dialog"]')!, 'Publier la release'));
+    await cliquer(bouton(document.querySelector('[role="dialog"]')!, 'Publier la release'));
     expect(a.publier).toHaveBeenCalledWith({ releaseId: 'r2', attendue: 'r1', confirme: true });
     expect(h.querySelector('[data-release="r2"] [role="status"]')!.textContent).toContain('Release publiée');
   });
@@ -297,7 +297,7 @@ describe('Spatial · Admin · vague 3 · Registre IA (ancien « IA et Studios »
   it('révoquer exige un motif · sans lui, le geste reste fermé', async () => {
     const h = await monter(<Registre {...releases()} />);
     await cliquer(bouton(h.querySelector('[data-release="r2"]')!, 'Révoquer'));
-    const dlg = h.querySelector('[role="dialog"]')!;
+    const dlg = document.querySelector('[role="dialog"]')!;
     expect((bouton(dlg, 'Révoquer') as HTMLButtonElement).disabled).toBe(true);
     await saisir(champ(dlg, 'Motif'), 'Fuite de consigne');
     await cliquer(bouton(dlg, 'Révoquer'));

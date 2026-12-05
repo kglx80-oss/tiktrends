@@ -7,6 +7,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FONDU_BORD_PX, LARGEUR_MIN_TABLE_TELEPHONE, SELECTEUR_TABLES_DEFILANTES, entreesRail, entreesRailEspace, styleTableDefilante } from '@tiktrends/core';
 
+/** Une table défilante écrite à la main · le style en ligne de `styleTableDefilante`, comme les écrans. */
+const defilante = () => { const t = document.createElement('div'); t.className = 'atable'; t.style.overflowX = 'auto'; return t; };
+
 /**
  * Spatial · une table qui défile de côté au téléphone LE DIT.
  *
@@ -130,27 +133,77 @@ describe('Tables défilantes au téléphone · un fondu sur le bord qui cache de
   });
 
   it('une table qui tient dans l’écran ne reçoit aucun fondu', () => {
-    const h = monter(<div className="view"><div className="atable" data-tient="" data-t="etroite" /></div>);
-    expect(h.querySelector<HTMLElement>('[data-t="etroite"]')!.getAttribute('style'), 'une table qui tient dans l’écran est voilée').toBeNull();
+    const h = monter(<div className="view"><div className="atable" data-tient="" data-t="etroite" style={{ overflowX: 'auto' }} /></div>);
+    expect(h.querySelector<HTMLElement>('[data-t="etroite"]')!.style.getPropertyValue('mask-image'), 'une table qui tient dans l’écran est voilée').toBe('');
+  });
+
+  it('une table qui DÉBORDE sans défiler (`overflow-x` visible · une `.atable` de bureau) ne reçoit aucun fondu · on ne peut pas la faire défiler', () => {
+    const h = monter(<div className="view"><div className="atable" data-t="fixe" /></div>);
+    const t = h.querySelector<HTMLElement>('[data-t="fixe"]')!;
+    expect(getComputedStyle(t).overflowX, 'la table de l’essai défile · elle ne prouve rien').not.toMatch(/auto|scroll/);
+    expect(t.scrollWidth, 'la table de l’essai ne déborde pas · elle ne prouve rien').toBeGreaterThan(t.clientWidth);
+    expect(t.getAttribute('style'), 'une table qui ne défile pas est voilée · rien ne dit qu’on ne peut pas la faire défiler').toBeNull();
+  });
+
+  it('« Gérer » un membre · la fenêtre est rendue à la racine (portail), hors de la table et de `#win` · aucun ancêtre ne la masque ni ne la porte', async () => {
+    const h = monter();
+    const { equipe } = tables(h);
+    expect(masque(equipe)).toBe(DROITE);
+    await act(async () => { h.querySelector<HTMLButtonElement>('[data-table="equipe"] button[aria-haspopup="dialog"]')!.click(); await Promise.resolve(); });
+    const fenetre = document.querySelector<HTMLElement>('.paywrap');
+    expect(fenetre, 'la fenêtre « Gérer » ne s’ouvre pas').not.toBeNull();
+    const masques: string[] = [];
+    for (let e = fenetre!.parentElement; e; e = e.parentElement) {
+      const m = e.style.getPropertyValue('mask-image') || getComputedStyle(e).getPropertyValue('mask-image');
+      if (m && m !== 'none') masques.push(`${e.className || e.tagName} · ${m}`);
+    }
+    expect(masques, 'un ancêtre masque la fenêtre fixe · elle n’est visible que dans le rectangle de la table, et capte les touches de tout l’écran').toEqual([]);
+    // `#win` porte un `backdrop-filter` (verre) · bloc de référence de ses descendants fixes · au banc, la fenêtre tombait à 309 px au-dessus de l’écran.
+    expect(fenetre!.parentElement, 'la fenêtre est rendue sur place · ses ancêtres (`#win`, la table) la portent et la découpent').toBe(document.body);
+    expect(fenetre!.closest('#win, .view, .atable'), 'la fenêtre vit encore dans la vue').toBeNull();
+    expect(masque(equipe), 'la table garde son fondu · la fenêtre n’est plus dedans').toBe(DROITE);
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await Promise.resolve(); });
+    expect(document.querySelector('.paywrap'), 'la fenêtre ne se ferme pas').toBeNull();
+  });
+
+  it('une surcouche modale rendue DANS une table (sans portail) lève le fondu tant qu’elle est ouverte · il revient à sa fermeture', async () => {
+    const h = monter(<div className="view" />);
+    const t = defilante();
+    await act(async () => { h.querySelector('.view')!.appendChild(t); await Promise.resolve(); });
+    expect(masque(t)).toBe(DROITE);
+    const cellule = t.appendChild(document.createElement('span'));
+    const modale = document.createElement('div');
+    modale.setAttribute('aria-modal', 'true');
+    await act(async () => { cellule.appendChild(modale); await Promise.resolve(); });
+    expect(masque(t), 'un masque découpe la surcouche fixe ouverte dans la table').toBe('');
+    await act(async () => { modale.remove(); await Promise.resolve(); });
+    expect(masque(t), 'le fondu ne revient pas une fois la surcouche fermée').toBe(DROITE);
+  });
+
+  it('la largeur change EN LIGNE, sans qu’un enfant n’arrive ni ne parte (frise vidéo, `largeurMinFrise`) · le fondu suit', async () => {
+    const h = monter(<div className="view"><div className="vtl" data-t="frise" style={{ overflowX: 'auto' }}><div data-piste="" style={{ width: 700 }} /></div></div>);
+    const t = h.querySelector<HTMLElement>('[data-t="frise"]')!;
+    expect(masque(t)).toBe(DROITE);
+    // Une piste de la frise rétrécit (style en ligne d'un DESCENDANT) · la frise tient désormais (simulé), aucun nœud ajouté.
+    await act(async () => { t.setAttribute('data-tient', ''); t.querySelector<HTMLElement>('[data-piste]')!.style.width = '294px'; await Promise.resolve(); });
+    expect(masque(t), 'le fondu reste sur une frise qui tient désormais dans l’écran').toBe('');
   });
 
   it('une table apportée APRÈS le montage (navigation client) reçoit son fondu · partie, elle est rendue et oubliée', async () => {
     const h = monter(<div className="view" />);
-    const t = document.createElement('div');
-    t.className = 'atable';
+    const t = defilante();
     await act(async () => { h.querySelector('.view')!.appendChild(t); await Promise.resolve(); });
     expect(masque(t), 'une table arrivée après le montage reste sans indice').toBe(DROITE);
     expect(observees.has(t), 'la taille de la table n’est pas suivie · une rotation ne referait pas le fondu').toBe(true);
     await act(async () => { t.remove(); await Promise.resolve(); });
     expect(observees.has(t), 'une table sortie de la page reste suivie').toBe(false);
-    expect(t.getAttribute('style') ?? '', 'une table sortie de la page garde son fondu').toBe('');
+    expect(masque(t), 'une table sortie de la page garde son fondu').toBe('');
   });
 
   it('un masque posé en ligne par l’écran lui appartient · ni écrasé au téléphone, ni retiré au bureau', async () => {
     const propre = 'linear-gradient(to left, transparent 0px, rgb(0, 0, 0) 8px)';
     const h = monter(<div className="view" />);
-    const t = document.createElement('div');
-    t.className = 'atable';
+    const t = defilante();
     t.style.setProperty('mask-image', propre);
     await act(async () => { h.querySelector('.view')!.appendChild(t); await Promise.resolve(); });
     defiler(t, 0);

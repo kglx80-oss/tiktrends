@@ -1,4 +1,5 @@
 import { styleTableDefilante } from '../admin/outils';
+import { bordsMasques, masqueFondu, type MesureDefilement } from './sous-nav-defilante';
 
 /**
  * Spatial · les TABLES qui défilent de côté au téléphone.
@@ -47,4 +48,32 @@ export const SELECTEUR_TABLES_DEFILANTES = TABLES_DEFILANTES.map((t) => t.select
  */
 export function styleTableTelephone(largeurMin: number, lignes: number): ReturnType<typeof styleTableDefilante> | undefined {
   return lignes > 0 ? styleTableDefilante(largeurMin) : undefined;
+}
+
+/**
+ * Ce qui, rendu DANS une table, s'affiche par-dessus tout l'écran · la fenêtre
+ * de la maquette (`.paywrap`, position fixe) ou tout dialogue modal. Un masque
+ * posé sur un ancêtre s'applique aussi à ses descendants fixes · la fenêtre
+ * « Gérer un membre » (rendue dans sa ligne de « Équipe interne ») n'était plus
+ * visible que dans le rectangle de la table, alors qu'elle captait les touches
+ * sur tout l'écran (relecture de #1194). Tant qu'une surcouche est ouverte dans
+ * la table, le fondu se lève.
+ */
+export const SELECTEUR_SURCOUCHE_DANS_TABLE = '.paywrap, [aria-modal="true"]';
+
+/** Une table défile de côté seulement si son débordement horizontal le permet (`auto` ou `scroll`). */
+export function defileDeCote(overflowX: string): boolean {
+  return overflowX === 'auto' || overflowX === 'scroll';
+}
+
+/**
+ * Le masque d'une table au téléphone, ou `null` (rien à poser) · une table qui
+ * ne défile pas (`overflow-x` ni `auto` ni `scroll` · elle peut déborder sans
+ * qu'on puisse la faire défiler), une table qui tient dans l'écran, ou une
+ * table qui contient une surcouche ouverte n'en reçoivent aucun. Sinon, le
+ * fondu sur les bords qui cachent des colonnes (`masqueFondu`).
+ */
+export function masqueTable(t: MesureDefilement & { overflowX: string; largeur: number; surcouche: boolean }): string | null {
+  if (t.surcouche || !defileDeCote(t.overflowX)) return null;
+  return masqueFondu(bordsMasques(t), t.largeur);
 }
