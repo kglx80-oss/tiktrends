@@ -140,6 +140,7 @@ export const PRIMITIVES_TACTILES: readonly PrimitiveTactile[] = [
   { selecteur: '.dchk', mode: 'zone', hauteur: 26, motif: 'case de sélection d’un fichier, carte de la grille (Bibliothèque) · 26 × 26, bordure dessinée' },
   { selecteur: '.dtr .dchk', mode: 'zone', hauteur: 22, ligne: { rembourrage: 6, ecart: 4 }, motif: 'case d’un fichier ou d’un dossier, ligne de la liste (Bibliothèque) · 22 × 22 dans une colonne de 30, lignes de 42 espacées de 4 · pas de 43,7 px à l’écran' },
   { selecteur: '.astrip-b', mode: 'agrandir', motif: 'retour à l’outil du bandeau Admin+ · 28 px' },
+  { selecteur: '.amc', mode: 'agrandir', motif: 'case de la matrice des droits (Admin · Rôles & droits) · 76 × 30, 102 cases espacées de 4 px' },
   { selecteur: '.pal .res a', mode: 'agrandir', motif: 'entrée de la palette ⌘K (page, projet, action, thème) · 39 px' },
   { selecteur: '.search', mode: 'agrandir', motif: 'bouton « Rechercher » de l’en-tête, rond de 44 px au téléphone (`en-tete`) · 39,6 px à l’écran sous le zoom de la Veille' },
 ];

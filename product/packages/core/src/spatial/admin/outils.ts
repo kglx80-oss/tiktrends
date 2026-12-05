@@ -46,6 +46,24 @@ export function etatEssaiAdmin(t: { expired: boolean; daysLeft: number | null })
  */
 export const LARGEUR_MIN_TABLE_TELEPHONE = {
   defauts: 720, comptes: 680, forfaits: 640,
+  // « Équipe interne » (Rôles & droits) · mesuré le 04/12 (banc, main
+  // 6cb383ab, Chromium, compte fondateur, trois membres semés · courriels de 17
+  // à 23 signes, pastilles « Admin+ » et « Admissible · fondateur ») · cellules
+  // rognées (`.atr > span`, `scrollWidth > clientWidth`), pastilles qui
+  // sortent de leur cellule et lignes de la plus haute cellule de texte. La
+  // table ne défile qu'AU TÉLÉPHONE · au bureau elle vit dans une demi-tuile
+  // (`.agrid2`, 468 px à 1440), où 700 px la feraient défiler.
+  //
+  // | largeur min.     | rognées | pastilles sorties | lignes max | ligne la plus haute |
+  // | ---------------- | ------- | ----------------- | ---------- | ------------------- |
+  // | sans (294 · 264) | 6 · 9   |         3         |     8      |       171 px        |
+  // | 480              | 2       |         0         |     4      |        96 px        |
+  // | 560 à 640        | 0       |         0         |     4      |        93 px        |
+  // | 700 et plus      | 0       |         0         |     3      |        76 px        |
+  //
+  // Retenu · 700 · le seuil (560) plus un cran, et une ligne de moins par
+  // membre (les courriels réels sont plus longs que ceux du semis).
+  equipe: 700,
   // Les tables suivantes · mesurées le 28/10 (banc, Chromium, 390 × 844, données
   // semées) · plus petite largeur où AUCUNE cellule n'est rognée (`.atr>span`,
   // `scrollWidth > clientWidth`) et aucun montant ne passe sur deux lignes :
