@@ -28,7 +28,7 @@ import { CIBLE_TACTILE_PX, styleZoneTactile } from './cibles-tactiles';
 export const LIGNE_SITE_MARQUE_PX = 13;
 
 /** Le style du lien du site au téléphone (propriétés React). */
-export function styleLienSeulTelephone(hauteurLigne = LIGNE_SITE_MARQUE_PX): Record<string, string> {
+export function styleLienSeulTelephone(hauteurLigne: number = LIGNE_SITE_MARQUE_PX): Record<string, string> {
   const v = Math.max(0, Math.ceil((CIBLE_TACTILE_PX - hauteurLigne) / 2));
   return { display: 'inline-block', position: 'relative', paddingTop: `${v}px`, paddingBottom: `${v}px`, marginTop: `-${v}px`, marginBottom: `-${v}px` };
 }
@@ -37,7 +37,7 @@ export function styleLienSeulTelephone(hauteurLigne = LIGNE_SITE_MARQUE_PX): Rec
 export const PASTILLE_REGLE = { hauteur: 26, croix: 16, ecart: 6 } as const;
 
 /** L'écart entre deux rangées de pastilles pour que leurs zones de 44 px ne se recouvrent pas. */
-export function ecartRangeesPastilles(hauteurPastille = PASTILLE_REGLE.hauteur, ecart = PASTILLE_REGLE.ecart, cible = CIBLE_TACTILE_PX): number {
+export function ecartRangeesPastilles(hauteurPastille: number = PASTILLE_REGLE.hauteur, ecart: number = PASTILLE_REGLE.ecart, cible: number = CIBLE_TACTILE_PX): number {
   return Math.max(ecart, Math.ceil(cible - hauteurPastille));
 }
 
