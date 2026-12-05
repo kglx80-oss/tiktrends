@@ -36,6 +36,7 @@ export * from './routes-css';
 export * from './theme-clair';
 export * from './connexion-meta';
 export * from './connexion-aero';
+export * from './introuvable';
 export * from './largeur-minimale';
 export * from './chiffres-cles-meta';
 export * from './jarvis/contexte';
