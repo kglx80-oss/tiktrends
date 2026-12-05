@@ -333,18 +333,19 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
     document.addEventListener('mousedown', clic);
     return () => document.removeEventListener('mousedown', clic);
   }, [panneau]);
-  // Écran court · le panneau couvre son déclencheur · quand le focus le QUITTE pour une cible hors de lui
-  // (tabulation au-delà de sa dernière commande), il se ferme et rend le focus (`fermerAuFocusSortant`).
+  // Écran court · le panneau couvre son déclencheur · quand le focus ENTRE dans un élément hors de lui
+  // (tabulation au-delà de sa dernière commande, y compris après un passage par la barre du navigateur, où
+  // la sortie n'a pas de cible), il se ferme et rend le focus au déclencheur (`fermerAuFocusSortant`).
   useEffect(() => {
     if (!fermerDansPanneau({ court: courtActif, panneau })) return;
     const el = document.getElementById(panneau === 'notifs' ? 'notif' : 'memenu');
     if (!el) return;
-    const sortie = (e: FocusEvent) => {
-      const cible = e.relatedTarget instanceof Node ? e.relatedTarget : null;
+    const entree = (e: FocusEvent) => {
+      const cible = e.target instanceof Node ? e.target : null;
       if (fermerAuFocusSortant({ court: courtActif, panneau, cibleHorsPanneau: cible ? !el.contains(cible) : null })) fermer();
     };
-    el.addEventListener('focusout', sortie);
-    return () => el.removeEventListener('focusout', sortie);
+    document.addEventListener('focusin', entree);
+    return () => document.removeEventListener('focusin', entree);
   }, [courtActif, panneau, fermer]);
   // Le panneau ouvert reçoit le focus (lecteur d'écran, clavier).
   useEffect(() => {

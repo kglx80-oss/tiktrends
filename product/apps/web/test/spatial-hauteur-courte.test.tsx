@@ -290,7 +290,10 @@ describe('Spatial · écran court · le panneau couvre son déclencheur · on pe
       await act(async () => { dedans.focus(); });
       await rienNeBouge('le panneau reste ouvert', () => !panneau.hidden);
       expect(panneau.hidden, 'un focus DANS le panneau ne le ferme pas').toBe(false);
-      // Une tabulation au-delà · la cible suivante est sous le panneau (la recherche de l'en-tête).
+      // Une tabulation au-delà de la dernière commande · le focus sort d'abord SANS cible (la barre du
+      // navigateur, le document), puis entre sous le panneau (la recherche de l'en-tête).
+      await act(async () => { (document.activeElement as HTMLElement | null)?.blur(); });
+      await rienNeBouge('une sortie sans cible ne ferme rien', () => !panneau.hidden);
       await act(async () => { hote!.querySelector<HTMLElement>('#srch')!.focus(); });
       await attendreQue('le panneau fermé, le focus au déclencheur', () => panneau.hidden && document.activeElement === hote!.querySelector(bouton));
       expect(panneau.hidden, `${id} · le focus est parti sous le panneau, il est resté ouvert`).toBe(true);

@@ -293,9 +293,10 @@ export const STYLE_EN_TETE_COURT = {
  * dessous. Sur un écran court seulement (le portrait et le bureau gardent
  * leur déclencheur visible) ·
  *  · un bouton « Fermer » dans l'en-tête du panneau, cible de 44 px ;
- *  · le panneau se ferme quand le focus le QUITTE pour une cible hors de lui
- *    (une perte de focus sans cible · clic sur du vide, fenêtre quittée · ne
- *    ferme rien) ; le focus revient au déclencheur.
+ *  · le panneau se ferme quand le focus ENTRE dans un élément hors de lui
+ *    (une perte de focus sans cible · clic sur du vide, passage par la barre
+ *    du navigateur · ne ferme rien, l'entrée suivante ailleurs, si) ; le
+ *    focus revient au déclencheur.
  */
 export type PanneauEnTete = 'notifs' | 'profil';
 
@@ -309,7 +310,7 @@ export function fermerDansPanneau(e: { court: boolean; panneau: string | null | 
   return e.court && estPanneauEnTete(e.panneau);
 }
 
-/** Le focus quitte le panneau · faut-il le fermer ? `cibleHorsPanneau` · `null` quand le focus ne va nulle part. */
+/** Le focus entre quelque part pendant que le panneau est ouvert · faut-il le fermer ? `cibleHorsPanneau` · `null` sans cible. */
 export function fermerAuFocusSortant(e: { court: boolean; panneau: string | null | undefined; cibleHorsPanneau: boolean | null }): boolean {
   return fermerDansPanneau(e) && e.cibleHorsPanneau === true;
 }
