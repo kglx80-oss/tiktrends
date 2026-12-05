@@ -14,7 +14,7 @@ async function guard() {
   const s = await getSession();
   if (!s || !db) return { error: 'Session expirée.' as const };
   if (!peutBrancherConnecteur(s.role)) return { error: 'Action réservée aux administrateurs.' as const };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { error: 'Sélectionne une marque active.' as const };
   return { s, brand };
 }
@@ -31,7 +31,7 @@ export interface ConnectionState {
 export async function getConnectionState(): Promise<ConnectionState | null> {
   const s = await getSession();
   if (!s || !db) return null;
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return null;
   const [b] = await db.select({
     shopifyDomain: schema.brands.shopifyDomain, shopifyToken: schema.brands.shopifyToken,

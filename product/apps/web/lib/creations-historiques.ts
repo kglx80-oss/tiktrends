@@ -20,7 +20,7 @@ import type { AssetItem } from '../app/actions/assets';
 export async function listerCreationsHistoriques(limite: number = LIMITE_BIBLIOTHEQUE): Promise<ElementCreationHistorique[] & { tronque?: boolean }> {
   const s = await getSession();
   if (!s || !db || !roleAtLeast(s.role, 'member')) return [];
-  const active = await getActiveBrand(s.workspaceId);
+  const active = await getActiveBrand(s.workspaceId, s.user.id);
   const G = schema.generations;
   const borne = Math.max(1, Math.min(Math.trunc(limite), LIMITE_BIBLIOTHEQUE));
   const B = schema.brands;

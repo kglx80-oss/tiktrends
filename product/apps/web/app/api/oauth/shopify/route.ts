@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const s = await getSession();
   if (!s) return NextResponse.redirect(appUrl + '/login');
   if (!peutBrancherConnecteur(s.role)) return NextResponse.redirect(appUrl + RETOUR_CONNEXION_REFUSEE);
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return NextResponse.redirect(appUrl + '/connections?e=nobrand');
 
   // Motif ANCRÉ (noyau) · `piege.com?.myshopify.com` ou `piege.com#.myshopify.com` visaient piege.com.

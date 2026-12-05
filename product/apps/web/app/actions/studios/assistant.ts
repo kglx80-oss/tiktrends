@@ -15,7 +15,7 @@ import { offresEtAllegationsDuBrief } from '../../../lib/studios/offres-marque';
 export async function ouvrirAssistantProjet() {
   const g = await gardeStudio('studio.read', 'projets');
   if (!g.ok) return g;
-  const active = await getActiveBrand(g.ctx.workspaceId);
+  const active = await getActiveBrand(g.ctx.workspaceId, g.ctx.userId);
   const marque = active && g.ctx.marques.includes(active.id) ? active : null;
   const etat = etatNouveauProjet({ peutProposer: aPermissionEspace(g.ctx.permissions, 'studio.propose'), marqueActive: marque });
   const personas = etat.etat === 'pret' ? await personasDeLaMarque(g.ctx, etat.marque.id) : [];

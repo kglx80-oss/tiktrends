@@ -53,7 +53,7 @@ export default async function ScaleSpatial({ searchParams }: { searchParams: Pro
   }
 
   const sp = await searchParams;
-  const brand = db ? await getActiveBrand(s.workspaceId) : null;
+  const brand = db ? await getActiveBrand(s.workspaceId, s.user.id) : null;
   const explicite = (typeof sp.q === 'string' ? sp.q : '').trim().slice(0, 120);
   const seed = veilleSeedDefaut({ category: brand?.category });
   const q = explicite || seed.seed;

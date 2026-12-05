@@ -45,7 +45,7 @@ export default async function SauvegardesSpatiales({ searchParams }: { searchPar
   if (onglet === 'marques') redirect('/radar');
   if (onglet === 'nouveautes') redirect('/veille?vue=suivies');
 
-  const brand = db ? await getActiveBrand(s.workspaceId) : null;
+  const brand = db ? await getActiveBrand(s.workspaceId, s.user.id) : null;
   const lignes = db
     ? await db.select().from(schema.savedAds)
       .where(brand ? and(eq(schema.savedAds.workspaceId, s.workspaceId), eq(schema.savedAds.brandId, brand.id)) : eq(schema.savedAds.workspaceId, s.workspaceId))

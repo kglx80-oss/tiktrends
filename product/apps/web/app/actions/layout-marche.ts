@@ -38,7 +38,7 @@ const LIMITE = 400;
 async function grammaireCategorie(): Promise<GrammaireLayout | null> {
   const s = await getSession();
   if (!s || !db) return null;
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return null;
 
   const rows = await db.select({ analysis: schema.marketCreatives.analysis })

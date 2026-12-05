@@ -179,7 +179,7 @@ export async function POST(req: Request): Promise<Response> {
   const F = schema.libraryFolders;
   // Un dossier · même portée que l'écran (`listAssets`, page Bibliothèque) · la marque
   // active et les éléments communs, sinon tout l'espace. Ce qu'on voit est ce qu'on télécharge.
-  const marque = v.dossiers.length ? await getActiveBrand(ws) : null;
+  const marque = v.dossiers.length ? await getActiveBrand(ws, s.user.id) : null;
   // Les dossiers de l'ESPACE seuls · l'arborescence ne sort jamais de l'espace de la session.
   const dossiers = v.dossiers.length || demandes.some((l) => l.folderId)
     ? (await db.select({ id: F.id, parentId: F.parentId, deletedAt: F.deletedAt, name: F.name, brandId: F.brandId }).from(F).where(eq(F.workspaceId, ws)))

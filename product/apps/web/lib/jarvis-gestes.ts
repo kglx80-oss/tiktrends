@@ -249,7 +249,7 @@ export async function lireVariantesEssai(s: SessionLue, brandId: string, demande
  * le refus (qui parlerait de droits). Aucune écriture, aucun modèle.
  */
 export async function lireGesteEssaiPourProjet(s: SessionLue, geste: { reponse: string; contexte: DemandeContexteJarvis }): Promise<{ texte: string; variantes: VarianteEssaiJarvis[]; exclus: string[]; partielle?: undefined } | { partielle: true } | null> {
-  const active = await getActiveBrand(s.workspaceId).catch(() => null);
+  const active = await getActiveBrand(s.workspaceId, s.user.id).catch(() => null);
   if (!active) return null;
   const [texte, l] = await Promise.all([
     lireReponseJarvis(s, active.id, geste.reponse, geste.contexte.type === 'projet' ? { projectId: geste.contexte.id } : {}),

@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw new Error(`redirect:${url}`); } }));
 vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
-vi.mock('../lib/auth', () => ({ getSession: async () => ({ workspaceId: 'w', role: 'owner' }) }));
+vi.mock('../lib/auth', () => ({ getSession: async () => ({ workspaceId: 'w', user: { id: 'u' }, role: 'owner' }) }));
 vi.mock('../lib/brands', () => ({ getActiveBrand: mocks.brand }));
 vi.mock('../lib/jarvis-acces', () => ({ refusJarvis: () => null, TEXTE_REFUS_JARVIS: { plan: '', role: '' } }));
 vi.mock('../lib/jarvis-fiche', () => ({ ficheMarqueLue: async () => null }));

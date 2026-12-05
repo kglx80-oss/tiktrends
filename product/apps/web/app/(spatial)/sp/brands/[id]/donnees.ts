@@ -51,7 +51,7 @@ export async function chargerMarque(id: string): Promise<ContexteMarque> {
   if (!db || !UUID.test(id)) notFound();
   const [b] = await db.select().from(schema.brands).where(and(eq(schema.brands.id, id), eq(schema.brands.workspaceId, s.workspaceId))).limit(1);
   if (!b) notFound();
-  const active = await getActiveBrand(s.workspaceId);
+  const active = await getActiveBrand(s.workspaceId, s.user.id);
   const studio = FEATURES.find((f) => f.key === 'studio')!;
   return {
     s, b, estActive: active?.id === b.id,

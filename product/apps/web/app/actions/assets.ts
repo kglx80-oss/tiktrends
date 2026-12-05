@@ -104,7 +104,7 @@ export async function listAssets(filter?: { kind?: AssetKind; brandOnly?: boolea
   const conds = [eq(schema.assets.workspaceId, s.workspaceId), filter?.corbeille ? isNotNull(schema.assets.deletedAt) : isNull(schema.assets.deletedAt)];
   if (cible) conds.push(eq(schema.assets.id, cible));
   if (filter?.kind) conds.push(eq(schema.assets.kind, filter.kind));
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (brand) {
     conds.push((filter?.brandOnly ? eq(schema.assets.brandId, brand.id) : or(eq(schema.assets.brandId, brand.id), isNull(schema.assets.brandId)))!);
   }
@@ -145,7 +145,7 @@ export async function pageBibliothequeAction(demande: unknown): Promise<PageBibl
   if ('error' in g) return { error: g.error };
   const v = lireDemandePage(demande);
   if (!v.ok) return { error: v.raison };
-  const marque = await getActiveBrand(g.s.workspaceId);
+  const marque = await getActiveBrand(g.s.workspaceId, g.s.user.id);
   return lirePageBibliotheque({ workspaceId: g.s.workspaceId, marque: marque?.id ?? null }, v.demande);
 }
 
@@ -155,7 +155,7 @@ export async function uploadImageAssetsAction(input: { items: Array<{ name: stri
   if ('error' in g) return { error: g.error };
   const { s } = g;
   if (!db) return { error: GUARD.session() };
-  const brand = input.common ? null : await getActiveBrand(s.workspaceId);
+  const brand = input.common ? null : await getActiveBrand(s.workspaceId, s.user.id);
   const rows = [] as Array<typeof schema.assets.$inferInsert>;
   for (const it of input.items || []) {
     const uri = (it.dataUri || '').trim();
@@ -223,7 +223,7 @@ export async function importAssetAction(input: { name: string; url: string; kind
     mimeType = decision.mimeType;
   }
 
-  const brand = input.common ? null : await getActiveBrand(s.workspaceId);
+  const brand = input.common ? null : await getActiveBrand(s.workspaceId, s.user.id);
   const rawName = (input.name || '').trim();
   // Le nom ne se dérive plus de l'URL quand elle est devenue un data URI (illisible).
   const fallbackName = url.startsWith('data:') ? 'image' : (url.split('/').pop()?.split('?')[0] || 'asset');
@@ -667,7 +667,7 @@ export async function registerUploadedAssetAction(input: { name: string; jetonDe
     if (!deja) { try { await deleteObjectByUrl(cfg, url, s.workspaceId); } catch { /* best-effort */ } }
     return { error: d.erreur };
   }
-  const brand = input.common ? null : await getActiveBrand(s.workspaceId);
+  const brand = input.common ? null : await getActiveBrand(s.workspaceId, s.user.id);
   const base = db;
   // L'insertion qui échoue retire l'objet déposé, sauf si une ligne le cite
   // déjà (règle `decisionRetraitDepot`), puis l'erreur remonte comme avant.

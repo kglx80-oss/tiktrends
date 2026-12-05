@@ -20,7 +20,7 @@ export default async function ListeMarquesSpatiale() {
   const s = await getSession();
   if (!s) redirect('/login');
   if (!roleAtLeast(s.role, 'admin')) redirect('/dashboard');
-  const active = await getActiveBrand(s.workspaceId);
+  const active = await getActiveBrand(s.workspaceId, s.user.id);
   const rows = db ? await db.select().from(schema.brands).where(eq(schema.brands.workspaceId, s.workspaceId)) : [];
   const ids = rows.map((b) => b.id);
 

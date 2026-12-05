@@ -42,7 +42,7 @@ export async function demarrerConcept(): Promise<({ ok: true; demarrage: Demarra
   const g = await gardeStudio('studio.propose', 'projets');
   if (!g.ok) return g;
 
-  const brand = await getActiveBrand(g.ctx.workspaceId);
+  const brand = await getActiveBrand(g.ctx.workspaceId, g.ctx.userId);
   if (!brand) return erreurStudio('NOT_FOUND', { traceId: g.ctx.traceId });
 
   // Type et titre décidés au NOYAU (concept = projet « ads », titre dérivé) · le

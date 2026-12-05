@@ -47,7 +47,7 @@ async function guard(min: 'member' | 'admin' = 'member') {
   const s = await getSession();
   if (!s || !db) return { error: 'Session expirée.' as const };
   if (!roleAtLeast(s.role, min)) return { error: 'Réservé aux administrateurs de l’espace.' as const };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { error: 'Sélectionne une marque active.' as const };
   return { s, brand };
 }

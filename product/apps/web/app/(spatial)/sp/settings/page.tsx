@@ -47,7 +47,7 @@ export default async function EspaceSpatial() {
   if (!s) redirect('/login');
   if (!roleAtLeast(s.role, 'admin')) redirect('/dashboard'); // même garde que /settings V5
   const plan = s.plan as Plan;
-  const active = await getActiveBrand(s.workspaceId);
+  const active = await getActiveBrand(s.workspaceId, s.user.id);
   let marques: Array<{ id: string; name: string; url: string | null; category: string | null }> = [];
   let locale = 'fr';
   let nommage: string | null = null;

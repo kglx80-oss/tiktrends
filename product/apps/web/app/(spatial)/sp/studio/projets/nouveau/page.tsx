@@ -54,7 +54,7 @@ export default async function NouveauProjetSpatial({ searchParams }: { searchPar
   const coupe = await refusCapacite(g.ctx, ['projets']);
   if (coupe) return <RefusStudios titre="Nouveau projet" sous="Studios" refus={refusStudiosSpatial({ capacites: capacitesDuRefus(coupe), code: coupe.code, plan: false, message: coupe.message, traceId: coupe.traceId })} />;
 
-  const active = await getActiveBrand(s.workspaceId);
+  const active = await getActiveBrand(s.workspaceId, s.user.id);
   const peutProposer = aPermissionEspace(g.ctx.permissions, 'studio.propose');
   const etat = etatNouveauProjet({ peutProposer, marqueActive: active && g.ctx.marques.includes(active.id) ? { id: active.id, name: active.name } : null });
 

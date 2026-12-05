@@ -29,7 +29,7 @@ export default async function TaggingSpatial() {
   const roleVeille = denyReason(effectiveAccess(s), Veille) !== 'role';
   let tags = null;
   if (roleVeille && db) {
-    const brand = await getActiveBrand(s.workspaceId);
+    const brand = await getActiveBrand(s.workspaceId, s.user.id);
     // Lot 6 bis · « Formuler une hypothèse » sur un tag RÉCURRENT (règle du noyau, seuil mesuré) · la porte
     // est celle de la garde serveur (`adsmap`, marque active) · fermée, sa raison est écrite à l'écran.
     const parTag = await lireSauvegardesDesTags(s.workspaceId, brand?.id ?? null);
