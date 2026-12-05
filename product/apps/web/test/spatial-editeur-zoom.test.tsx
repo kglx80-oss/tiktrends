@@ -59,7 +59,8 @@ beforeAll(() => {
   Object.defineProperty(proto, 'clientWidth', { configurable: true, get(this: HTMLElement) { return this.hasAttribute('data-zone-travail') ? ZONE.largeur : 0; } });
   Object.defineProperty(proto, 'clientHeight', { configurable: true, get(this: HTMLElement) { return this.hasAttribute('data-zone-travail') ? ZONE.hauteur : 0; } });
   const mm = window.matchMedia;
-  window.matchMedia = ((q: string) => ({ matches: telephone && q.includes('760'), media: q, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+  window.matchMedia = ((q: string) => ({ matches: telephone && q.includes('760') && !q.includes('landscape'), // téléphone en PORTRAIT (le paysage a sa garde · `spatial-hauteur-courte`)
+    media: q, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
   restaurer.push(() => { window.matchMedia = mm; });
 });
 afterAll(() => { for (const r of restaurer) r(); });

@@ -190,7 +190,8 @@ describe('F · au téléphone, « Envoyer » du fil reste au-dessus du rail', ()
   const matchMedia = window.matchMedia;
   beforeEach(() => {
     telephone = false;
-    window.matchMedia = ((q: string) => ({ matches: telephone && q.includes('760'), media: q, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: telephone && q.includes('760') && !q.includes('landscape'), // téléphone en PORTRAIT (le paysage a sa garde · `spatial-hauteur-courte`)
+    media: q, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
   });
   afterEach(() => { window.matchMedia = matchMedia; });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { STYLE_EN_TETE_TELEPHONE, outilsEnTete, partSolde } from '@tiktrends/core';
+import { MEDIA_ECRAN_COURT, STYLE_EN_TETE_COURT, STYLE_EN_TETE_TELEPHONE, outilsEnTete, partSolde } from '@tiktrends/core';
 import { useSpatial } from '../coquille/contexte';
 import { Anneau, Ic, Lien, formatNombre } from './base';
 import { Touche, useToucheVisible } from './touches';
@@ -40,8 +40,10 @@ export function EnTete({ titre, sous, outils = 'complets' }: { titre: ReactNode;
   // Lot 13 ter · la touche de la recherche, lue dans la table · Ctrl K, ⌘ K sur Mac (jamais coupée).
   const recherche = useToucheVisible('recherche');
   const telephone = useTelephone();
+  const court = useEcranCourt();
   const montres = outilsEnTete(outils, telephone);
-  const st = telephone ? STYLE_EN_TETE_TELEPHONE : null;
+  // Téléphone en paysage · titre et sous-titre empilés à côté des outils, sur leur hauteur (`hauteur-courte`).
+  const st = telephone ? (court ? STYLE_EN_TETE_COURT : STYLE_EN_TETE_TELEPHONE) : null;
   return (
     <header className="top" style={st?.entete}>
       <div className="ttl" style={st?.titre}>{sous != null && <small style={st?.sous}>{sous}</small>}<h1 style={st?.h1}>{titre}</h1></div>
@@ -83,4 +85,19 @@ function suivreTelephone(f: () => void) {
  */
 export function useTelephone(): boolean {
   return useSyncExternalStore(suivreTelephone, () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(MEDIA_TELEPHONE).matches, () => false);
+}
+
+function suivreEcranCourt(f: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const mq = window.matchMedia(MEDIA_ECRAN_COURT);
+  mq.addEventListener('change', f);
+  return () => mq.removeEventListener('change', f);
+}
+/**
+ * Vrai sur un téléphone en paysage (règle · `hauteur-courte`, noyau) · les
+ * couches de la coquille se replient. Même compromis que `useTelephone` · le
+ * rendu serveur vaut ordinateur, la lecture suit au montage et aux rotations.
+ */
+export function useEcranCourt(): boolean {
+  return useSyncExternalStore(suivreEcranCourt, () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(MEDIA_ECRAN_COURT).matches, () => false);
 }
