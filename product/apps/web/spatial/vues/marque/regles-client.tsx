@@ -2,9 +2,9 @@
 
 import { useRef, useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { ajouterRegleMarque, lireReglesMarque, reglesParType, retirerRegleMarque, TYPES_REGLE_MARQUE, type TypeRegleMarque } from '@tiktrends/core';
+import { ATTRIBUT_ZONE_TACTILE, PASTILLE_REGLE, ajouterRegleMarque, lireReglesMarque, reglesParType, retirerRegleMarque, styleRetirerTelephone, TYPES_REGLE_MARQUE, type TypeRegleMarque } from '@tiktrends/core';
 import { useSpatial } from '../../coquille/contexte';
-import { Ic, Lien } from '../../communs';
+import { Ic, Lien, useTelephone } from '../../communs';
 
 /**
  * Le formulaire « Ajouter une règle » et la liste des règles actives · lues et
@@ -23,6 +23,10 @@ export function ReglesMarque({ texte, enregistrer, raison, jarvis, sources, issu
   issues?: readonly string[];
 }) {
   const { toast } = useSpatial();
+  // « Retirer » · une croix de 16 px dans la pastille · au téléphone, une zone tactile invisible de 44 px centrée sur elle,
+  // écartée du texte et des rangées voisines (`styleRetirerTelephone`, noyau).
+  const telephone = useTelephone();
+  const retirer = telephone ? styleRetirerTelephone() : null;
   const router = useRouter();
   const [type, setType] = useState<TypeRegleMarque>('ban');
   const [actuel, setActuel] = useState(texte);
@@ -81,15 +85,17 @@ export function ReglesMarque({ texte, enregistrer, raison, jarvis, sources, issu
             return (
               <div key={x.type} style={{ display: 'grid', gap: 8 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 }}><h3 style={{ margin: 0 }}>{x.libelle}{R.length > 1 ? 's' : ''}</h3><span className="faint" style={{ fontSize: '11.5px' }}>{x.consigne}</span></div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: PASTILLE_REGLE.ecart, ...retirer?.rangee }}>
                   {R.length === 0 && <span className="faint" style={{ fontSize: '12.5px' }}>Aucune règle</span>}
                   {R.map((r) => (
-                    <span key={r.ligne} className={`pill ${x.classe}`.trim()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'normal' }}>
+                    <span key={r.ligne} className={`pill ${x.classe}`.trim()} style={{ display: 'inline-flex', alignItems: 'center', gap: PASTILLE_REGLE.ecart, whiteSpace: 'normal' }}>
                       {r.texte}
                       {depuisApprentissage.has(norme(r.texte)) && <span className="faint" data-origine="apprentissage" style={{ fontSize: '11px' }}>· d’un apprentissage</span>}
                       <button type="button" aria-label="Retirer cette règle" disabled={!enregistrer || encours} title={!enregistrer ? raison ?? undefined : undefined}
                         onClick={() => ecrire(retirerRegleMarque(actuel, r.ligne), `Règle retirée · ${r.texte}`)}
-                        style={{ all: 'unset', cursor: 'pointer', display: 'grid', placeItems: 'center', opacity: 0.7 } as React.CSSProperties}><Ic n="x" /></button>
+                        style={{ all: 'unset', cursor: 'pointer', display: 'grid', placeItems: 'center', opacity: 0.7, ...retirer?.croix } as React.CSSProperties}>
+                        <Ic n="x" />{retirer && <span {...{ [ATTRIBUT_ZONE_TACTILE]: '' }} aria-hidden="true" style={retirer.zone} />}
+                      </button>
                     </span>
                   ))}
                 </div>

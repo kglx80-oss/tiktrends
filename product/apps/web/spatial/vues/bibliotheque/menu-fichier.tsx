@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { focusMenuSuivant, type CleMenuFichier, type EntreeMenu, type OptionSousMenu } from '@tiktrends/core';
+import { ATTRIBUT_ZONE_TACTILE, focusMenuSuivant, type CleMenuFichier, type EntreeMenu, type OptionSousMenu } from '@tiktrends/core';
 import { Ic, Lien } from '../../communs';
 
 /**
@@ -151,6 +151,8 @@ export function MenuFichier<C extends string = CleMenuFichier>(p: PropsMenuFichi
       onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
       onClick={() => { cible.current = 0; p.basculer(!p.ouvert); }} onKeyDown={toucheDeclencheur}>
       <Ic n="more" />
+      {/* La zone tactile du rond de 28 px (`.dstar`, mode `zone` des cibles tactiles) · inerte au bureau. */}
+      {p.variante !== 'dossier' && <span {...{ [ATTRIBUT_ZONE_TACTILE]: '' }} aria-hidden="true" />}
     </button>
   );
   const panneau = p.ouvert && (
