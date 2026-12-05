@@ -63,6 +63,12 @@ const VALEURS_LONGUES = {
   produits: { selecteur: '.grid2 > section.tile:first-child .prow', style: ['flex-wrap'], motif: 'au téléphone, le nom du produit tombait à 15 px de large et chevauchait son état (+44 px à 360) · l’état et le retrait passent à la ligne' },
 } satisfies Record<string, CorrectifParite>;
 const C = VALEURS_LONGUES;
+/**
+ * Écart DÉCLARÉ · contraste (banc vague 2 · 1,83:1) · le statut du persona choisi
+ * (`small.faint`, `--fg3` à 11 px) sur le dégradé du bouton pressé · il prend
+ * l'encre du bouton (`color:inherit`, `--on`), 6,79:1 au pire arrêt.
+ */
+const STATUT_PERSONA_ACTIF: CorrectifParite = { selecteur: '[aria-label="Persona"] > button[aria-pressed="true"] > small', style: ['color'], motif: '« Validé » du persona choisi lisible sur le dégradé · 1,83:1 → 6,79:1' };
 const CORRECTIFS_MARQUE = [C.sync, C.favicon, C.chips, C.produit, C.audience];
 const CORRECTIFS_IDENTITE = [C.sync, C.favicon, C.dd, C.options, C.pastillesKv];
 const CORRECTIFS_OFFRE = [C.sync, C.dd, C.options, C.pastillesKv, C.produits];
@@ -255,7 +261,7 @@ describe('Spatial · Marque · parité de structure avec la maquette', () => {
     expect(caseTests?.querySelector('[data-gestes-persona="p1"]'), 'les gestes ne sont pas dans la case « Dans les tests »').toBeTruthy();
     expect(caseTests?.querySelector('[data-lot-de-test="l1"]'), 'les lots ne sont pas dans la case « Dans les tests »').toBeTruthy();
     expect(t.content.querySelectorAll('[data-gestes-persona], [data-lot-de-test]').length, 'un ajout hors de la case déclarée').toBe(2);
-    const p = parite(html, 'clients', { ignorer: ['section.tile > div:nth-of-type(3) > div:nth-child(3)'] });
+    const p = parite(html, 'clients', { ignorer: ['section.tile > div:nth-of-type(3) > div:nth-child(3)'], correctifs: [STATUT_PERSONA_ACTIF] });
     expect(p.rendu).toEqual(p.reference);
   });
 
@@ -271,7 +277,7 @@ describe('Spatial · Marque · parité de structure avec la maquette', () => {
     );
     // 3e case de la 2e grille · « Angles mesurés » par persona n'a aucune
     // source (aucun lot n'est rattaché à un persona) · l'écran le dit.
-    const p = parite(html, 'clients', { ignorer: ['section.tile > div:nth-of-type(3) > div:nth-child(3)'] });
+    const p = parite(html, 'clients', { ignorer: ['section.tile > div:nth-of-type(3) > div:nth-child(3)'], correctifs: [STATUT_PERSONA_ACTIF] });
     expect(p.rendu).toEqual(p.reference);
   });
 
@@ -315,7 +321,7 @@ describe('Spatial · Marque · parité de structure avec la maquette', () => {
     );
     // Trois rangs dans les puces, rang et segment du persona affiché, ses deux gestes.
     expect(html.split('data-lot9=').length - 1, 'un ajout du lot 9 manque ou est en trop').toBe(7);
-    const p = parite(sansLot9(html, 7), 'clients', { ignorer: ['section.tile > div:nth-of-type(3) > div:nth-child(3)'] });
+    const p = parite(sansLot9(html, 7), 'clients', { ignorer: ['section.tile > div:nth-of-type(3) > div:nth-child(3)'], correctifs: [STATUT_PERSONA_ACTIF] });
     expect(p.rendu).toEqual(p.reference);
   });
 

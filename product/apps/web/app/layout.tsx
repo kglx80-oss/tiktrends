@@ -1,6 +1,7 @@
+import type { CSSProperties } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
-import { COULEUR_BARRE, COULEUR_BARRE_SPATIALE, ENTETE_SECTION, THEME_COOKIE, couleurBarreViewport, preferenceDepuisCookie, scriptThemeAuto, sectionValide, type PreferenceTheme, type SectionSpatiale } from '@tiktrends/core';
+import { COULEUR_BARRE, COULEUR_BARRE_SPATIALE, ENTETE_SECTION, THEME_COOKIE, couleurBarreViewport, preferenceDepuisCookie, scriptThemeAuto, sectionValide, styleEncreSection, type PreferenceTheme, type SectionSpatiale } from '@tiktrends/core';
 import { RAIL_COOKIE, railCollapsedFromCookie } from '../lib/rail-preference';
 // Aucune feuille de style ici · chaque arbre apporte la sienne. L'ancienne
 // interface importe `globals.css` dans ses segments, l'arbre Spatial n'importe
@@ -68,7 +69,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script id="tt-theme-auto" dangerouslySetInnerHTML={{ __html: scriptThemeAuto(section ? COULEUR_BARRE_SPATIALE : COULEUR_BARRE) }} />
       </head>
-      <body data-sec={section ?? undefined} className={railOuvert ? 'rail-open' : undefined}>{children}</body>
+      {/* Spatial · l'encre du corail (`--on`) dès le premier octet sur l'Accueil · le blanc de la maquette y fait 3,0:1 (`encre-corail`). */}
+      <body data-sec={section ?? undefined} className={railOuvert ? 'rail-open' : undefined} style={styleEncreSection(section) as CSSProperties | undefined}>{children}</body>
     </html>
   );
 }
