@@ -109,7 +109,7 @@ export async function chatThreadAction(arg: string | null | { projectId: string 
   // « rôle administrateur » était faux pour un Starter, un freelance, un lecteur.
   if (refus) return { error: TEXTE_REFUS_JARVIS[refus] };
 
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { error: 'Sélectionne une marque active pour parler à Jarvis.' };
 
   const parProjet = typeof arg === 'object' && arg !== null ? arg.projectId : null;
@@ -231,7 +231,7 @@ export async function clearOnboardingAction(): Promise<{ ok?: boolean; error?: s
 export async function clearChatAction(conversationId: string | null = null): Promise<{ ok?: boolean; error?: string }> {
   const s = await getSession();
   if (!s || !db) return { error: GUARD.session() };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { error: GUARD.noBrand() };
   try {
     const portee = { workspaceId: s.workspaceId, brandId: brand.id, userId: s.user.id };

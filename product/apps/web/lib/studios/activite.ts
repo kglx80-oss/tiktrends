@@ -252,7 +252,7 @@ async function vueCommentaires(ctx: ContexteStudio, c: Contexte): Promise<Commen
   // « Itérer depuis ce commentaire » et le résultat d'une itération · Résultats et marque active relus seulement s'il y a de quoi.
   const testees = lignes.some((l) => l.targetType === 'creation' && l.assetId && c.tests.has(l.assetId));
   const [resultats, active] = testees || iterations.size
-    ? await Promise.all([accesAdsmap().catch(() => false), getActiveBrand(ctx.workspaceId).catch(() => null)])
+    ? await Promise.all([accesAdsmap().catch(() => false), getActiveBrand(ctx.workspaceId, ctx.userId).catch(() => null)])
     : [false, null];
   const marqueActive = !!active && active.id === c.projet.brandId;
   // « Itérer depuis la gagnante » · sous un résultat CONFIRMÉ seulement · la porte de l'écran Itérer (`studio.propose`, marque active) ·

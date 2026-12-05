@@ -49,7 +49,7 @@ export async function saveAd(input: { platform: string; externalId: string; snap
   const { s } = g;
   const m = validerMeta(input);
   if (!m.ok) return { ok: false, error: m.error };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   // Un classement ne voyage jamais avec la sauvegarde · il s'écrit par
   // `classerFormatSauvegarde` (validé, daté, signé), pas depuis le client.
   const ecrite = await db!.insert(schema.savedAds)
@@ -108,7 +108,7 @@ export async function classerFormatSauvegarde(input: { platform: string; externa
   // Message 55 · c · le MÊME périmètre que `/veille/formats` et Sauvegardes ·
   // l'espace de la session ET, quand une marque est active, cette marque · une
   // sauvegarde d'une autre marque n'est ni lue ni écrite depuis celle-ci.
-  const marque = await getActiveBrand(s.workspaceId);
+  const marque = await getActiveBrand(s.workspaceId, s.user.id);
   const introuvable = marque
     ? 'Annonce introuvable dans les sauvegardes de cette marque · recharge la page.'
     : 'Annonce introuvable dans ton espace · recharge la page.';
@@ -152,7 +152,7 @@ async function gardeEcritureSauvegarde(input: { platform: unknown; externalId: u
   if (denyReason(effectiveAccess(s), Veille) === 'role') {
     return { ok: false, error: 'Ton rôle ne permet pas d’utiliser la Veille · demande à un administrateur de l’espace.' } as const;
   }
-  const marque = await getActiveBrand(s.workspaceId);
+  const marque = await getActiveBrand(s.workspaceId, s.user.id);
   const platform = typeof input.platform === 'string' ? input.platform : '';
   const externalId = typeof input.externalId === 'string' ? input.externalId : '';
   const espace = and(
@@ -292,7 +292,7 @@ export async function followBrand(input: { platform: string; name: string; exter
   if ('error' in g) return { ok: false, error: g.error };
   const { s } = g;
   if (!db || !input.name) return { ok: false, error: 'Marque introuvable · recharge la page.' };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   // On capte le domaine de la créa qui a servi à suivre · c'est ce qui offre le
   // lien « site » sur la puce, sans nouvelle recherche.
   const domain = input.domain?.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '').trim() || null;

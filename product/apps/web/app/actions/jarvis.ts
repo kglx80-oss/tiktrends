@@ -32,7 +32,7 @@ export async function saveJarvisRulesAction(input: { creativeRules: string }): P
   if (!roleAtLeast(s.role, 'admin')) return { error: GUARD.role({ needRole: 'admin' }) };
   const refus = refusJarvis(s);
   if (refus) return { error: TEXTE_REFUS_JARVIS[refus] };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { error: GUARD.noBrand() };
   const rules = (input.creativeRules || '').slice(0, 4000);
   await db.update(schema.brands).set({ creativeRules: rules || null }).where(eq(schema.brands.id, brand.id));
@@ -66,7 +66,7 @@ export async function proposeJarvisRulesAction(): Promise<{ rules?: string; cost
   if (refus) return { error: TEXTE_REFUS_JARVIS[refus] };
   const client = guardedAnthropic({ workspaceId: s.workspaceId, action: 'jarvis' });
   if (!client) return { error: GUARD.aiOff() };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { error: GUARD.noBrand() };
 
   const [b] = await db.select().from(schema.brands).where(eq(schema.brands.id, brand.id)).limit(1);
@@ -139,7 +139,7 @@ export async function trainJarvisAction(): Promise<{ learnings?: string; adsAnal
   if (refus) return { error: TEXTE_REFUS_JARVIS[refus] };
   const client = guardedAnthropic({ workspaceId: s.workspaceId, action: 'jarvis' });
   if (!client) return { error: GUARD.aiOff() };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { error: GUARD.noBrand() };
   const [b] = await db.select().from(schema.brands).where(eq(schema.brands.id, brand.id)).limit(1);
   if (!b) return { error: GUARD.notFound('cette marque') };
@@ -213,7 +213,7 @@ export async function saveJarvisLearningsAction(input: { learnings: string }): P
   if (!roleAtLeast(s.role, 'admin')) return { error: GUARD.role({ needRole: 'admin' }) };
   const refus = refusJarvis(s);
   if (refus) return { error: TEXTE_REFUS_JARVIS[refus] };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { error: GUARD.noBrand() };
   await db.update(schema.brands).set({ jarvisLearnings: (input.learnings || '').slice(0, 4000) || null }).where(eq(schema.brands.id, brand.id));
   return { ok: true };

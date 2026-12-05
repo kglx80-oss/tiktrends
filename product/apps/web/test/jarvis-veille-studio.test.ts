@@ -6,7 +6,7 @@ vi.mock('../lib/jarvis-acces', () => ({ refusJarvis: m.access }));
 vi.mock('../app/actions/studios/sources', () => ({ creerProjetDepuisSources: m.create }));
 import { creerStudioDepuisJarvis } from '../app/actions/jarvis-veille-studio';
 const input = { params: { action: 'cloner', annonce: JSON.stringify({ id: 'a1', platform: 'meta', mediaType: 'image', mediaUrl: 'https://example.com/a.jpg' }) }, brandId: 'b1', objectif: 'Composition conservée, produit de ma marque', kind: 'image', cleClic: 'clic-stable' };
-beforeEach(() => { vi.resetAllMocks(); m.session.mockResolvedValue({ workspaceId: 'w1' }); m.brand.mockResolvedValue({ id: 'b1', name: 'Neva' }); m.access.mockReturnValue(null); m.create.mockResolvedValue({ ok: true, projet: { id: 'p1' } }); });
+beforeEach(() => { vi.resetAllMocks(); m.session.mockResolvedValue({ workspaceId: 'w1', user: { id: 'u1' } }); m.brand.mockResolvedValue({ id: 'b1', name: 'Neva' }); m.access.mockReturnValue(null); m.create.mockResolvedValue({ ok: true, projet: { id: 'p1' } }); });
 it('transmet brief et référence au créateur canonique avec la clé stable', async () => {
  expect((await creerStudioDepuisJarvis(input)).ok).toBe(true);
  expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ brandId: 'b1', objectif: input.objectif, kind: 'image', cleClic: 'clic-stable', sources: [expect.objectContaining({ type: 'veille', annonce: expect.objectContaining({ id: 'a1', mediaUrl: 'https://example.com/a.jpg' }) })] }));

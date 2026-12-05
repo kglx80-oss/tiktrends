@@ -118,7 +118,7 @@ export default async function IterationSpatiale({ searchParams }: { searchParams
   const coupe = await refusCapacite(g.ctx, ['projets']);
   if (coupe) return <RefusStudios titre="Nouvelle itération" sous="Studios" refus={refusStudiosSpatial({ capacites: capacitesDuRefus(coupe), code: coupe.code, plan: false, message: coupe.message, traceId: coupe.traceId })} />;
 
-  const active = await getActiveBrand(s.workspaceId);
+  const active = await getActiveBrand(s.workspaceId, s.user.id);
   const refus = denyReason(effectiveAccess(s), FEATURE_ADSMAP);
   // Créer le projet de l'itération · la même permission que `creerProjet`, pour la marque active dans la portée.
   const peutIterer = peutCreerIteration(g.ctx, active?.id);

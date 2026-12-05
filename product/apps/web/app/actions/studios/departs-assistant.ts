@@ -40,7 +40,7 @@ export async function listerDepartsAssistant(origine: OrigineDepartAssistant): P
   if (!g.ok) return g;
   const coupe = await refusCapacite(g.ctx, ['projets']);
   if (coupe) return coupe;
-  const marque = await getActiveBrand(g.ctx.workspaceId);
+  const marque = await getActiveBrand(g.ctx.workspaceId, g.ctx.userId);
   if (!marque || !g.ctx.marques.includes(marque.id)) return { ok: false, message: 'Choisissez une marque accessible.' };
   if (origine === 'iteration') {
     // Cette lecture refait sa propre garde Adsmap et la portée marque active.
@@ -68,7 +68,7 @@ export async function lireDepartAssistant(origine: OrigineDepartAssistant, id: u
   const coupe = await refusCapacite(g.ctx, ['projets']);
   if (coupe) return coupe;
   if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { ok: false, message: 'Point de départ indisponible.' };
-  const marque = await getActiveBrand(g.ctx.workspaceId);
+  const marque = await getActiveBrand(g.ctx.workspaceId, g.ctx.userId);
   if (!marque || !g.ctx.marques.includes(marque.id)) return { ok: false, message: 'Choisissez une marque accessible.' };
   if (origine === 'veille') {
     if (!g.veilleOuverte) return { ok: false, message: 'La Veille est indisponible.' };

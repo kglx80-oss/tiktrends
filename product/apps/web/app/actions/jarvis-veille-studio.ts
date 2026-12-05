@@ -9,7 +9,7 @@ import { creerProjetDepuisSources } from './studios/sources';
 export async function creerStudioDepuisJarvis(entree: { params: Record<string, string>; brandId: string; objectif: string; kind: string; cleClic: string; productId?: string; directionVisuelle?: { composition: string; styleIntent: string; formats: string[]; texts?: string[] } }) {
   const s = await getSession();
   if (!s || refusJarvis(s)) return { ok: false as const, message: 'Accès à Jarvis refusé.' };
-  const marque = await getActiveBrand(s.workspaceId);
+  const marque = await getActiveBrand(s.workspaceId, s.user.id);
   if (!marque || marque.id !== entree?.brandId) return { ok: false as const, message: 'La marque active a changé. Rouvre la référence.' };
   const source = entree?.params && lireEntreeJarvisVeille(entree.params);
   if (!source || source.action !== 'cloner') return { ok: false as const, message: 'Rouvre une référence depuis Cloner.' };

@@ -19,7 +19,7 @@ export default async function ConnexionsSpatiales() {
   const s = await getSession();
   if (!s) redirect('/login');
   if (!roleAtLeast(s.role, 'admin')) redirect('/dashboard');
-  const [brand, etat, drive] = await Promise.all([getActiveBrand(s.workspaceId), getConnectionState(), getDriveState()]);
+  const [brand, etat, drive] = await Promise.all([getActiveBrand(s.workspaceId, s.user.id), getConnectionState(), getDriveState()]);
   const meta = etat?.meta ?? null;
   const shop = etat?.shopify ?? null;
   // Meta · LA lecture et LA règle de l'Accueil, d'Analytics et du Radar (`lireConnexionMeta` →

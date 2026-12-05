@@ -49,7 +49,7 @@ export async function gardeResultats(reserve?: 'lots' | 'import'): Promise<Garde
   if (!canAccess(acces, adsmap)) return { ok: false, raison: denyReason(acces, adsmap) === 'plan' ? 'plan' : 'role' };
   // Comme les pages V5 `lots` et `import` · un rôle insuffisant revient à la vue d'ensemble.
   if (reserve && !canAccess(acces, feature(reserve))) redirect('/adsmap');
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { ok: false, raison: 'marque' };
   return { ok: true, s, marque: { id: brand.id, nom: brand.name }, admin: roleAtLeast(s.role, 'admin'), jarvis: canAccess(acces, feature('jarvis')), lots: canAccess(acces, feature('lots')), refusImport: denyReason(acces, feature('import')) };
 }

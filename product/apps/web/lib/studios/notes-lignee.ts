@@ -94,7 +94,7 @@ async function portesDesGestes(p: ProjetStudio): Promise<{ resultats: boolean; a
   const acces = s ? effectiveAccess(s) : null;
   const ouvert = !!acces && canAccess(acces, ADSMAP);
   const adsmap = !s || !acces ? 'role' : ouvert ? (roleAtLeast(s.role, 'member') ? 'ok' : 'role') : denyReason(acces, ADSMAP) === 'plan' ? 'plan' : 'role';
-  const active = s ? await getActiveBrand(s.workspaceId).catch(() => null) : null;
+  const active = s ? await getActiveBrand(s.workspaceId, s.user.id).catch(() => null) : null;
   return { resultats: ouvert, adsmap, marqueActive: !!active && active.id === p.brandId };
 }
 

@@ -67,7 +67,7 @@ export default async function StudiosSpatial({ searchParams }: { searchParams: P
     return <RefusStudios titre={TITRE} sous={SOUS} sousNav={capacitesDuRefus(r).length ? undefined : SOUS_NAV_STUDIOS} actif="/studio/projets" refus={refus} />;
   }
 
-  const active = await getActiveBrand(s.workspaceId);
+  const active = await getActiveBrand(s.workspaceId, s.user.id);
   const toutes = sp.toutes === '1' || !active;
   const cartes = toutes ? r.cartes : r.cartes.filter((c) => c.brandId === active!.id);
   const peutProposer = aPermissionEspace(contexteDepuisSession(s, [], [], '').permissions, 'studio.propose');

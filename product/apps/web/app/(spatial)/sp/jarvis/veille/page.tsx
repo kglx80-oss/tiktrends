@@ -45,7 +45,7 @@ export default async function JarvisVeilleSpatial({ searchParams }: { searchPara
   if (!entree || !g.ok) return <Indisponible titre="Source indisponible" texte="Rouvre cette annonce depuis la Veille ou tes sauvegardes." href="/veille" libelle="Revenir à la Veille" />;
   const r = await chargerSources(g.ctx, [entree.source], { veilleOuverte: g.veilleOuverte, maintenant: new Date() });
   if (!r.ok || !r.sources[0]) return <Indisponible titre="Source indisponible" texte="Cette source n’est pas accessible dans ton espace." href="/veille" libelle="Revenir à la Veille" />;
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand || !g.ctx.marques.includes(brand.id)) return <Indisponible titre="Choisis ta marque" texte="Jarvis a besoin de ta marque cible pour adapter cette source." href="/brands" libelle="Ouvrir les marques" />;
   const source = r.sources[0];
   const transmis = Object.fromEntries(Object.entries(params).filter((e): e is [string, string] => typeof e[1] === 'string'));

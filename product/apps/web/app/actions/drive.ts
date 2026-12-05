@@ -22,7 +22,7 @@ async function guard() {
   const refus = refusEcritureBibliotheque(s);
   if (refus) return { error: TEXTE_REFUS_BIBLIOTHEQUE[refus] };
   if (!peutBrancherConnecteur(s.role)) return { error: 'Action réservée aux administrateurs.' as const };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { error: 'Sélectionne une marque active pour brancher son Drive.' as const };
   return { s, brand };
 }
@@ -40,7 +40,7 @@ export async function getDriveState(): Promise<DriveState> {
   const pickerReady = drivePickerConfigured();
   const base = { available, pickerReady, needBrand: true, brandName: null, connected: false, folderId: null, folderName: null, syncedAt: null, dernier: null };
   if (!s || !db) return base;
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return base;
   const [b] = await db.select({ tok: schema.brands.driveRefreshToken, fid: schema.brands.driveFolderId, fname: schema.brands.driveFolderName, at: schema.brands.driveSyncedAt, dernier: schema.brands.driveLastSync })
     .from(schema.brands).where(eq(schema.brands.id, brand.id)).limit(1);

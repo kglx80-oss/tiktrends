@@ -42,7 +42,7 @@ export async function decouverteMarcheAction(): Promise<DecouverteResult> {
   const apiKey = process.env.TRENDTRACK_API_KEY;
   if (!apiKey) return { note: 'La veille n’est pas configurée.' };
 
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { note: 'Choisis une marque active pour découvrir sa catégorie.' };
 
   const [row] = await db.select({ category: schema.brands.category })

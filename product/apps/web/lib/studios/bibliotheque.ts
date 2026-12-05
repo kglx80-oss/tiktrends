@@ -31,7 +31,7 @@ export async function listerSortiesStudiosBibliotheque(limite: number = LIMITE_B
   const g = await gardeStudio('studio.read', 'projets');
   if (!g.ok) return [];
   const ctx = g.ctx;
-  const active = await getActiveBrand(ctx.workspaceId);
+  const active = await getActiveBrand(ctx.workspaceId, ctx.userId);
   const marques = active ? ctx.marques.filter((m) => m === active.id) : ctx.marques;
   if (marques.length === 0) return [];
 

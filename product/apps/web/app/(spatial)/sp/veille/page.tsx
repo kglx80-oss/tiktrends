@@ -73,7 +73,7 @@ export default async function VeilleSpatiale({ searchParams }: { searchParams: P
   const rafraichir = sp.refresh === '1';
   const baseUrl = baseUrlRecette();
   const apiKey = cleEffective(baseUrl, process.env.TRENDTRACK_API_KEY);
-  const brand = db ? await getActiveBrand(s.workspaceId) : null;
+  const brand = db ? await getActiveBrand(s.workspaceId, s.user.id) : null;
   // Les vues enregistrées de CETTE personne dans CET espace (session) · lecture pure.
   const vues = await lireVuesVeille(s.workspaceId, s.user.id);
 
