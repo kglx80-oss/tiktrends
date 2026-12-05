@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { SELECTEUR_ONGLET_ACTIF, SELECTEUR_RANGEE_ONGLETS, bordsMasques, defilementCentre, masqueFondu, styleOngletDefilant, styleSousNavDefilante } from '@tiktrends/core';
+import { SELECTEUR_ONGLET_ACTIF, SELECTEUR_RANGEE_ONGLETS, bordsMasques, defilementCentre, masqueFondu, recentrerQuandActif, styleOngletDefilant, styleSousNavDefilante } from '@tiktrends/core';
 
 /**
  * La sous-navigation au téléphone (règles · `sous-nav-defilante`, noyau).
@@ -55,10 +55,11 @@ function fondre(nav: HTMLElement) {
 
 /**
  * Ramène l'onglet actif au centre de la rangée (la rangée seule défile), à
- * l'arrivée de la rangée seulement. Écart assumé · un onglet qui devient actif
- * dans une rangée déjà là (onglet de la fiche projet touché, navigation qui
- * garde la même rangée) n'est PAS recentré · il vient d'être touché, il est
- * donc visible, et la rangée ne bouge pas sous le doigt.
+ * l'arrivée de la rangée, et quand l'étape en cours d'un assistant change
+ * (`recentrerQuandActif`, noyau · elle avance par la barre d'action, sans
+ * qu'on la touche). Écart assumé · un onglet qui devient actif sous le doigt
+ * (onglet de la fiche projet touché, navigation qui garde la même rangée)
+ * n'est PAS recentré · il est visible, et la rangée ne bouge pas sous le doigt.
  */
 function centrer(nav: HTMLElement) {
   const actif = nav.querySelector<HTMLElement>(SELECTEUR_ONGLET_ACTIF);
@@ -123,11 +124,18 @@ export function useSousNavDefilante(actif: boolean) {
       for (const l of lots) {
         l.removedNodes.forEach((n) => { if (n instanceof Element) oublier(n, poses); });
         l.addedNodes.forEach((n) => { if (n instanceof Element) parcourir(n, poses); });
+        if (l.type === 'attributes') {
+          // L'étape en cours a changé · sa rangée (déjà suivie) la ramène au centre.
+          const el = l.target as Element;
+          const nav = el.closest(SELECTEUR_RANGEE_ONGLETS);
+          if (nav instanceof HTMLElement && poses.has(nav) && recentrerQuandActif(el.getAttribute('aria-current'))) centrer(nav);
+          continue;
+        }
         const suivie = l.target instanceof HTMLElement ? poses.get(l.target) : undefined;
         if (suivie) poserOnglets(l.target as HTMLElement, suivie);
       }
     });
-    obs?.observe(document.body, { childList: true, subtree: true });
+    obs?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });
     return () => { obs?.disconnect(); for (const [nav, p] of [...poses]) restaurer(nav, p, poses); };
   }, [actif]);
 }

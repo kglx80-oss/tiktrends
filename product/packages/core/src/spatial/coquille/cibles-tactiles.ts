@@ -107,6 +107,7 @@ export const PRIMITIVES_TACTILES: readonly PrimitiveTactile[] = [
   { selecteur: '.chip', mode: 'agrandir', motif: 'puce de filtre · 32 à 35 px' },
   { selecteur: '.seg a', mode: 'agrandir', style: CENTRER, motif: 'onglet de sous-navigation (`nav.seg.subnav`) · 33 px' },
   { selecteur: '.seg button', mode: 'agrandir', motif: 'segment de période ou de vue · 33 px' },
+  { selecteur: '.steps button', mode: 'agrandir', motif: 'étape de l’assistant « Nouveau projet » (`nav.steps`) · 38 px' },
   { selecteur: '.bell', mode: 'agrandir', motif: 'cloche de l’en-tête · 40 × 40' },
   { selecteur: '.me', mode: 'agrandir', motif: 'avatar de l’en-tête (menu profil) · 38 × 38' },
   { selecteur: '.credit', mode: 'agrandir', motif: 'pastille de crédits de l’en-tête · 40 px' },

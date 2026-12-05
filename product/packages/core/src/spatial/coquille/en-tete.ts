@@ -71,6 +71,64 @@ export function creditsDansMenuProfil(telephone: boolean): boolean {
 export const TITRE_EN_TETE_TELEPHONE_PX = 25;
 
 /**
+ * Le plus court mot que la césure peut couper (`hyphenate-limit-chars`). La
+ * maquette équilibre le titre (`text-wrap:balance`) · avec `hyphens:auto`, le
+ * navigateur coupait un mot qui TIENT dans la colonne pour égaliser les
+ * lignes · « Nou- / veau projet » à 390 et 360 (relevé n° 2), et l'Accueil
+ * « Bon- / jour Kevin » (« Bonjour Marie » aussi) à 360, « Bon- / jour Bo » à
+ * 320 · tous les titres passent par cette règle (`EnTete`). Mesuré au banc
+ * (main 6cb383ab, Chromium, les 70 écrans sans paramètre, 320, 360 et 390 px) ·
+ * un mot de 7 lettres à 25 px fait ≈ 98 px, la colonne la plus étroite 107
+ * (320 px) · un mot de moins de 8 lettres tient toujours, il ne se coupe donc
+ * plus · « Bonjour » non plus, quel que soit le prénom (Kevin, Kévin,
+ * Marie, Bo, Alex, Léa, Fondateur, Guillaume essayés à 320, 360 et 390).
+ * Avec 8 · à 390, seul « Nouveau projet » change (« Nouveau /
+ * projet ») ; à 360 et 320, cinq autres titres se répartissent autrement sur
+ * leurs lignes (« Pubs du / moment » au lieu de « Pubs / du moment »), et les
+ * mots longs se coupent toujours (« Apprentissages », « Connaissances »,
+ * « Interrupteurs ») · aucun titre ne déborde de sa colonne, avant comme après.
+ */
+export const MOT_SECABLE_MIN_LETTRES = 8;
+
+/**
+ * Safari (donc tout iPhone) ignore `hyphenate-limit-chars` · « Nou-veau » et
+ * « Bon-jour » y restaient coupés (relecture de #1190). La règle qui marche
+ * partout · au téléphone, `EnTete` enveloppe chaque mot de moins de
+ * `MOT_SECABLE_MIN_LETTRES` lettres dans un `<span>` sans césure
+ * (`STYLE_MOT_INSECABLE`) ; les mots longs gardent `hyphens:auto` (ils ne
+ * tiennent pas toujours dans la colonne). `hyphenate-limit-chars` reste posé
+ * sur le titre, en filet, sans qu'on compte dessus.
+ */
+export const STYLE_MOT_INSECABLE = { hyphens: 'manual', WebkitHyphens: 'manual' } as const satisfies Readonly<Record<string, string>>;
+
+export interface SegmentTitre {
+  texte: string;
+  /** Un mot de moins de `MOT_SECABLE_MIN_LETTRES` lettres · jamais coupé par la césure. */
+  insecable: boolean;
+}
+
+/** Les lettres d'un mot (apostrophes, chiffres et ponctuation ne comptent pas), en graphèmes normalisés. */
+const lettres = (mot: string) => [...mot.normalize('NFC')].filter((c) => /\p{L}/u.test(c)).length;
+
+/**
+ * Le titre découpé pour le rendu au téléphone · les blancs sont gardés tels
+ * quels, chaque mot court est un segment `insecable`, le reste est regroupé.
+ * `segmentsTitre(t).map((x) => x.texte).join('')` redonne `t`.
+ */
+export function segmentsTitre(titre: string): SegmentTitre[] {
+  const out: SegmentTitre[] = [];
+  for (const morceau of titre.split(/(\s+)/)) {
+    if (!morceau) continue;
+    const n = /\s/.test(morceau) ? 0 : lettres(morceau);
+    const insecable = n > 0 && n < MOT_SECABLE_MIN_LETTRES;
+    const dernier = out[out.length - 1];
+    if (!insecable && dernier && !dernier.insecable) dernier.texte += morceau;
+    else out.push({ texte: morceau, insecable });
+  }
+  return out;
+}
+
+/**
  * Les styles en ligne de l'en-tête au téléphone (propriétés React). Le bureau
  * et le rendu serveur n'en reçoivent aucun · la parité avec la maquette tient.
  * L'en-tête devient une grille de deux colonnes ·
@@ -106,7 +164,7 @@ export const TITRE_EN_TETE_TELEPHONE_PX = 25;
 export const STYLE_EN_TETE_TELEPHONE = {
   entete: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: '10px', rowGap: '6px', alignItems: 'center' },
   titre: { display: 'contents' },
-  h1: { gridColumn: '1', gridRow: '1', fontSize: `${TITRE_EN_TETE_TELEPHONE_PX}px`, hyphens: 'auto', WebkitHyphens: 'auto', overflowWrap: 'break-word' },
+  h1: { gridColumn: '1', gridRow: '1', fontSize: `${TITRE_EN_TETE_TELEPHONE_PX}px`, hyphens: 'auto', WebkitHyphens: 'auto', hyphenateLimitChars: `${MOT_SECABLE_MIN_LETTRES}`, overflowWrap: 'break-word' },
   sous: { gridColumn: '1 / -1', gridRow: '2' },
   outils: { gridColumn: '2', gridRow: '1', gap: '6px' },
   recherche: {

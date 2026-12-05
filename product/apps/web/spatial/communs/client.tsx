@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { MEDIA_ECRAN_COURT, STYLE_EN_TETE_COURT, STYLE_EN_TETE_TELEPHONE, outilsEnTete, partSolde } from '@tiktrends/core';
+import { MEDIA_ECRAN_COURT, STYLE_EN_TETE_COURT, STYLE_EN_TETE_TELEPHONE, STYLE_MOT_INSECABLE, outilsEnTete, partSolde, segmentsTitre } from '@tiktrends/core';
 import { useSpatial } from '../coquille/contexte';
 import { Anneau, Ic, Lien, formatNombre } from './base';
 import { Touche, useToucheVisible } from './touches';
@@ -46,7 +46,7 @@ export function EnTete({ titre, sous, outils = 'complets' }: { titre: ReactNode;
   const st = telephone ? (court ? STYLE_EN_TETE_COURT : STYLE_EN_TETE_TELEPHONE) : null;
   return (
     <header className="top" style={st?.entete}>
-      <div className="ttl" style={st?.titre}>{sous != null && <small style={st?.sous}>{sous}</small>}<h1 style={st?.h1}>{titre}</h1></div>
+      <div className="ttl" style={st?.titre}>{sous != null && <small style={st?.sous}>{sous}</small>}<h1 style={st?.h1}>{telephone && typeof titre === 'string' ? <TitreSansCesureCourte titre={titre} /> : titre}</h1></div>
       <div className="tools" style={st?.outils}>
         {outils === 'complets' ? (
           <>
@@ -68,6 +68,16 @@ export function EnTete({ titre, sous, outils = 'complets' }: { titre: ReactNode;
       </div>
     </header>
   );
+}
+
+/**
+ * Le titre au téléphone · chaque mot de moins de 8 lettres dans un `<span>`
+ * sans césure (`segmentsTitre`, noyau) · « Nou-veau », « Bon-jour » ne se
+ * coupent plus, Safari compris (il ignore `hyphenate-limit-chars`). Les mots
+ * longs gardent la césure du titre.
+ */
+function TitreSansCesureCourte({ titre }: { titre: string }) {
+  return <>{segmentsTitre(titre).map((x, i) => (x.insecable ? <span key={i} data-insecable="" style={STYLE_MOT_INSECABLE}>{x.texte}</span> : x.texte))}</>;
 }
 
 /** Téléphone · le seuil de la maquette (`max-width:760px`). */

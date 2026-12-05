@@ -48,3 +48,16 @@ describe('Spatial · en-tête au téléphone (règles pures)', () => {
     expect(PRIMITIVES_TACTILES.find((p) => p.selecteur === '.search')?.mode).toBe('agrandir');
   });
 });
+
+describe('segmentsTitre · les mots courts du titre, protégés de la césure (Safari ignore hyphenate-limit-chars)', () => {
+  it('chaque mot de moins de 8 lettres est un segment insécable, le reste est regroupé, le texte est rendu à l’identique', async () => {
+    const { segmentsTitre, MOT_SECABLE_MIN_LETTRES } = await import('../src');
+    expect(MOT_SECABLE_MIN_LETTRES).toBe(8);
+    expect(segmentsTitre('Nouveau projet')).toEqual([{ texte: 'Nouveau', insecable: true }, { texte: ' ', insecable: false }, { texte: 'projet', insecable: true }]);
+    expect(segmentsTitre('Bonjour Kevin').filter((x) => x.insecable).map((x) => x.texte)).toEqual(['Bonjour', 'Kevin']);
+    expect(segmentsTitre('Apprentissages'), 'un mot long garde sa césure').toEqual([{ texte: 'Apprentissages', insecable: false }]);
+    expect(segmentsTitre('Rôles & droits').filter((x) => x.insecable).map((x) => x.texte), '« & » n’a pas de lettre').toEqual(['Rôles', 'droits']);
+    expect(segmentsTitre('Intelligence marché').filter((x) => x.insecable).map((x) => x.texte)).toEqual(['marché']);
+    for (const t of ['Nouveau projet', 'Tour de contrôle · vue d’ensemble', '  Bonjour   Bo ', '']) expect(segmentsTitre(t).map((x) => x.texte).join('')).toBe(t);
+  });
+});
