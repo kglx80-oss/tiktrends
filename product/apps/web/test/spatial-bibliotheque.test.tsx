@@ -108,13 +108,24 @@ const sansPastillesArbre = (html: string) => html.replace(/<i class="tgdot"[^>]*
 const MENU_DOSSIER = /<button type="button" data-menu-dossier=""[^>]*><svg class="i s"><use href="#i-more"><\/use><\/svg><\/button>(?=<\/div>)/g;
 const sansMenuDossier = (html: string) => html.replace(MENU_DOSSIER, '');
 
+/**
+ * La zone tactile d'une pastille de tag (`[data-zone-tactile]`, mode `zone`
+ * des cibles tactiles · inerte au bureau) · un AJOUT à la maquette, décidé au
+ * parcours téléphone (pastille de 102 × 26). Retirée du RENDU avant la
+ * comparaison, et seulement elle · une par pastille, en dernier enfant.
+ */
+const ZONE_TAG = /(<button type="button" class="tgchip[^"]*"[^>]*><i><\/i>[^<]*<span>\d+<\/span>)<span data-zone-tactile="" aria-hidden="true"><\/span>(?=<\/button>)/g;
+const sansZoneTag = (html: string) => html.replace(ZONE_TAG, '$1');
+
 describe('Spatial · Bibliothèque reproduit la maquette', () => {
   it('structure identique au fragment (hors contenus sans source, retirés et justifiés)', () => {
     const html = rendre(<Bibliotheque {...propsBiblio()} />);
     // Un « … » par carte de dossier (les 5 de la maquette), en dernier dans ses actions · rien d'autre n'est retiré.
     expect([...html.matchAll(MENU_DOSSIER)]).toHaveLength(5);
     expect(html.match(/data-menu-dossier/g)).toHaveLength(5);
-    const rendu = squelette(sansPastillesArbre(sansMenuDossier(html)));
+    // Une zone tactile par pastille de tag (2 tags) · rien d'autre n'est retiré.
+    expect([...html.matchAll(ZONE_TAG)]).toHaveLength(2);
+    const rendu = squelette(sansPastillesArbre(sansMenuDossier(sansZoneTag(html))));
     const reference = squelette(sansPastillesArbre(bibliothequeSansFictif(fragmentReference('bibliotheque'))));
     expect(rendu).toEqual(reference);
   });
@@ -128,7 +139,7 @@ describe('Spatial · Bibliothèque reproduit la maquette', () => {
     expect(ref).toContain('<span class="tnn">Photos produit</span><i class="tgdot" style="background:#4ade80" title="Validé"></i>');
     expect(ref).toContain('<span class="tnn">UGC</span><i class="tgdot" style="background:#fb923c" title="À valider"></i>');
     expect(html).toMatch(/<div class="fcard " style="--tc:#4ade80"(?: draggable="true")?><button type="button" class="fopen"><span class="fic">[\s\S]*?<strong>Photos produit<\/strong><small>[^<]*<\/small><span class="ftag"><i><\/i>Validé<\/span>/);
-    const puces = [...html.matchAll(/<button type="button" class="tgchip ?[^"]*" style="--tc:([^"]+)"[^>]*><i><\/i>([^<]*)<span>(\d+)<\/span><\/button>/g)].map((m) => [m[2], m[1], m[3]]);
+    const puces = [...html.matchAll(/<button type="button" class="tgchip ?[^"]*" style="--tc:([^"]+)"[^>]*><i><\/i>([^<]*)<span>(\d+)<\/span><span data-zone-tactile="" aria-hidden="true"><\/span><\/button>/g)].map((m) => [m[2], m[1], m[3]]);
     expect(puces).toEqual([['À valider', '#fb923c', '1'], ['Validé', '#4ade80', '1']]);
     expect(html).toMatch(/<button type="button" class="ftb has" aria-label="Tag de couleur" aria-expanded="false">/);
   });

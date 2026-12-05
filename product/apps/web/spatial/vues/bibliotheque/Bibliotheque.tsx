@@ -978,7 +978,7 @@ export function Bibliotheque(entree: PropsBibliotheque) {
               <span className="g">Tags</span>
               <div className="tgl">
                 {v.tags.length
-                  ? v.tags.map((t) => <button type="button" className={`tgchip ${t.actif ? 'on' : ''}`} key={t.cle} style={style({ '--tc': t.teinte })} aria-pressed={t.actif} onClick={() => filtrerTag(t.cle)}><i />{t.libelle}<span>{t.compte}</span></button>)
+                  ? v.tags.map((t) => <button type="button" className={`tgchip ${t.actif ? 'on' : ''}`} key={t.cle} style={style({ '--tc': t.teinte })} aria-pressed={t.actif} onClick={() => filtrerTag(t.cle)}><i />{t.libelle}<span>{t.compte}</span>{ZONE_TACTILE}</button>)
                   : <small className="faint">Ajoute un tag depuis un dossier.</small>}
               </div>
             </div>

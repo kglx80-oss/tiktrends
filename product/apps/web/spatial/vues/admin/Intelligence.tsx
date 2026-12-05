@@ -1,6 +1,6 @@
-import { PROVEN_DAYS, VALEUR_ABSENTE, type AnalyseSurvie, type BilanHypotheses, type PerfParAngle } from '@tiktrends/core';
+import { LIGNES_LIENS_SEULS, PROVEN_DAYS, VALEUR_ABSENTE, type AnalyseSurvie, type BilanHypotheses, type PerfParAngle } from '@tiktrends/core';
 import type { Cap, CapabilityRow, Competitor } from '../../../lib/intel';
-import { Vue } from '../../communs';
+import { LienSeul, Vue } from '../../communs';
 import { Barre, Kpis, Pill, TeteAdmin, Vide, type BandeauAdmin } from './base';
 
 /**
@@ -79,7 +79,7 @@ export function Intelligence(p: PropsIntelligence) {
       <div className="agrid2 sec">
         {p.concurrents.map((c) => (
           <section className="tile" key={c.key}>
-            <div className="sech"><h2>{c.name}</h2><Pill c="c">{c.tag}</Pill><a className="faint" href={c.url} target="_blank" rel="noreferrer" style={{ marginLeft: 'auto', fontSize: 12 }}>{c.url.replace('https://', '')}</a></div>
+            <div className="sech"><h2>{c.name}</h2><Pill c="c">{c.tag}</Pill><LienSeul ligne={LIGNES_LIENS_SEULS.petit} className="faint" href={c.url} target="_blank" rel="noreferrer" style={{ marginLeft: 'auto', fontSize: 12 }}>{c.url.replace('https://', '')}</LienSeul></div>
             <p className="muted" style={{ margin: '0 0 10px', fontSize: '12.5px' }}>{c.positioning}</p>
             <p style={{ margin: '0 0 10px', fontSize: '12.5px' }}><b>Tarif estimé · </b>{c.pricing}</p>
             <div className="agrid2" style={{ gap: 12 }}>

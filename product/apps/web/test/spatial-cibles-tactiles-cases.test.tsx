@@ -73,15 +73,15 @@ const PROPS: Parameters<typeof Bibliotheque>[0] = {
   lectureSeule: null, stockage: true, drive: connexionDrive({ available: true, needBrand: false, connected: false, folderId: null, folderName: null }), maintenant: T0,
   gestion: { analyse: { cout: 1, raison: null, sansTags: 0, maxLot: LOT_ANALYSE_IMAGES }, selecteurDrive: false, admin: false, messageDrive: null },
 };
-const ecran = () => <Coquille donnees={DONNEES}><Bibliotheque {...PROPS} /></Coquille>;
+const ecran = (p: Parameters<typeof Bibliotheque>[0] = PROPS) => <Coquille donnees={DONNEES}><Bibliotheque {...p} /></Coquille>;
 
 let racine: Root | null = null;
 let hote: HTMLElement;
 let feuille: HTMLStyleElement | null = null;
-const monter = async () => {
+const monter = async (p?: Parameters<typeof Bibliotheque>[0]) => {
   feuille = document.createElement('style'); feuille.textContent = CSS; document.head.appendChild(feuille);
   hote = document.createElement('div'); document.body.appendChild(hote);
-  await act(async () => { racine = createRoot(hote); racine.render(ecran()); });
+  await act(async () => { racine = createRoot(hote); racine.render(ecran(p)); });
   await act(async () => { await Promise.resolve(); });
   return hote;
 };
@@ -172,5 +172,58 @@ describe('Spatial · cases de sélection · le bureau ne change pas', () => {
   it('le rendu serveur porte l’enfant vide, sans style', () => {
     const html = renderToStaticMarkup(ecran());
     expect(html).toContain('<button type="button" class="dchk " aria-pressed="false" aria-label="Sélectionner m1.jpg"><span data-zone-tactile="" aria-hidden="true"></span></button>');
+  });
+});
+
+/**
+ * La pastille d'un TAG (« Inspiration », panneau du drive) · 102 × 26 au
+ * parcours téléphone complet (main 95506420, 390 et 360) · 25,5 px à l'écran
+ * sous le zoom 0,95. Bordure et fond dessinés · même mode que les cases
+ * (`zone`) · la pastille garde son dessin, un enfant vide reçoit la cible, et
+ * la marge porte le pas des rangées (`.tgl{gap:6px;flex-wrap:wrap}`) à la cible.
+ */
+describe('Spatial · pastilles de tag · la coquille montée au téléphone', () => {
+  const TAGS: Parameters<typeof Bibliotheque>[0] = {
+    ...PROPS,
+    donnees: donneesDrive({ dossiers: [{ ...dossier('d-a', 'Moodboard'), colorTag: 'violet' }, { ...dossier('d-b', 'Rushs'), colorTag: 'orange' }, { ...dossier('d-c', 'Livrés'), colorTag: 'vert' }], medias: [media('m1')] }),
+  };
+  const pastilles = () => [...hote.querySelectorAll<HTMLButtonElement>('button.tgchip')];
+
+  it('la feuille · pastille de 5 + 5 de rembourrage, 1 de bordure, texte de 12 px, rangées espacées de 6 · la table le recopie', () => {
+    const p = PRIMITIVES_TACTILES.find((x) => x.selecteur === '.tgchip');
+    expect(p, '`.tgchip` n’est pas une primitive tactile · 102 × 26 au téléphone').toBeDefined();
+    expect(p!.mode, 'une pastille DESSINÉE · `agrandir` l’épaissirait, `deborder` effacerait sa bordure').toBe('zone');
+    expect(regle('.tgchip'), '`.tgchip` a changé · relire la hauteur de la table (27)').toMatch(/padding:5px 10px;border-radius:20px;border:1px solid/);
+    expect(regle('.tgchip')).toMatch(/font:500 12px/);
+    expect(p!.ligne, 'la pastille ne déclare plus sa ligne · deux rangées de zones se recouvriraient de 12 px').toBeDefined();
+    expect(px(regle('.tgl'), 'gap'), '`.tgl{gap}` a changé · relire `ligne.ecart`').toBe(p!.ligne?.ecart);
+  });
+
+  it('chaque pastille garde son dessin, sa zone fait 47 px (44,65 à l’écran) et le pas des rangées atteint la cible', async () => {
+    await monter(TAGS);
+    const ps = pastilles();
+    expect(ps.map((b) => b.textContent)).toEqual(['À valider1', 'Validé1', 'Inspiration1']);
+    const p = PRIMITIVES_TACTILES.find((x) => x.selecteur === '.tgchip')!;
+    expect(Math.abs(p.hauteur! - 25.5 / ZOOM), 'la hauteur de la table s’écarte de la mesure du banc (25,5 à l’écran)').toBeLessThan(1);
+    for (const b of ps) {
+      const s = b.style;
+      expect([s.minHeight, s.height, s.padding, s.paddingTop, s.borderWidth, s.borderColor, s.background], `${b.textContent} · le dessin de la pastille a changé`).toEqual(['', '', '', '', '', '', '']);
+      const z = zoneDe(b);
+      expect(z, `${b.textContent} · pas de zone tactile · 102 × 26 au téléphone`).not.toBeNull();
+      expect([z!.style.position, z!.style.width, z!.style.height], 'zone de la pastille').toEqual(['absolute', `${CIBLE}px`, `${CIBLE}px`]);
+      expect(parseFloat(z!.style.width) * ZOOM, 'zone sous 44 px à l’écran').toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
+      expect(s.position, 'pastille statique · sa zone se poserait sur le panneau').toBe('relative');
+      const m = parseFloat(s.marginTop);
+      expect(s.marginBottom).toBe(s.marginTop);
+      // La hauteur MESURÉE au banc (25,5 à l'écran), pas celle de la table · une table fausse ne se valide pas elle-même.
+      const pas = 25.5 / ZOOM + 2 * (m || 0) + (p.ligne?.ecart ?? 0);
+      expect(pas * ZOOM, `pas des rangées sous 44 px à l’écran (marge ${s.marginTop}) · deux zones de rangées voisines se recouvriraient`).toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
+    }
+  });
+
+  it('au bureau · ni la pastille ni sa zone ne reçoivent de style', async () => {
+    telephone = false;
+    await monter(TAGS);
+    for (const b of pastilles()) { expect(b.getAttribute('style'), 'la pastille change au bureau').toMatch(/^--tc: ?#[0-9a-f]{6};?$/); expect(zoneDe(b)!.getAttribute('style')).toBeNull(); }
   });
 });

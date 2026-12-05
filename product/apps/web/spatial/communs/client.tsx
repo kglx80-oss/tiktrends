@@ -1,7 +1,7 @@
 'use client';
 
-import { useSyncExternalStore, type ReactNode } from 'react';
-import { MEDIA_ECRAN_COURT, STYLE_EN_TETE_COURT, STYLE_EN_TETE_TELEPHONE, STYLE_MOT_INSECABLE, outilsEnTete, partSolde, segmentsTitre } from '@tiktrends/core';
+import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import { MEDIA_ECRAN_COURT, STYLE_EN_TETE_COURT, STYLE_EN_TETE_TELEPHONE, STYLE_MOT_INSECABLE, outilsEnTete, partSolde, segmentsTitre, styleLienSeulTelephone } from '@tiktrends/core';
 import { useSpatial } from '../coquille/contexte';
 import { Anneau, Ic, Lien, formatNombre } from './base';
 import { Touche, useToucheVisible } from './touches';
@@ -95,6 +95,19 @@ function suivreTelephone(f: () => void) {
  */
 export function useTelephone(): boolean {
   return useSyncExternalStore(suivreTelephone, () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(MEDIA_TELEPHONE).matches, () => false);
+}
+
+/**
+ * Un lien SEUL sur sa ligne (ni dans une phrase, que la coquille étend, ni
+ * bouton) · au téléphone, sa zone s'étend en hauteur jusqu'à 44 px à l'écran
+ * (`styleLienSeulTelephone`, noyau) sans déplacer le texte ni la mise en page.
+ * `ligne` · la hauteur de sa ligne mesurée au banc (`LIGNES_LIENS_SEULS`),
+ * `zoom` · celui de sa vue. Au bureau et au rendu serveur · le lien de la
+ * maquette, son style inchangé.
+ */
+export function LienSeul({ ligne, zoom, affichage, style, ...lien }: ComponentProps<typeof Lien> & { ligne: number; zoom?: number; affichage?: 'inline-block' | 'inline-flex' }) {
+  const telephone = useTelephone();
+  return <Lien {...lien} data-lien-seul="" style={telephone ? { ...style, ...styleLienSeulTelephone(ligne, { zoom, affichage }) } : style} />;
 }
 
 function suivreEcranCourt(f: () => void) {

@@ -1,4 +1,4 @@
-import { CIBLE_TACTILE_PX, styleZoneTactile } from './cibles-tactiles';
+import { CIBLE_TACTILE_PX, cibleSousZoom, styleZoneTactile } from './cibles-tactiles';
 
 /**
  * Spatial · deux cibles ISOLÉES au téléphone, qu'aucune primitive de la
@@ -22,15 +22,48 @@ import { CIBLE_TACTILE_PX, styleZoneTactile } from './cibles-tactiles';
  *        des rangées atteint la cible, comme `margeLigneTactile`) · deux zones
  *        voisines ne se chevauchent plus · avec 6, elles se mordaient de 12 px
  *        et toucher le bord retirait la règle d'à côté, sans confirmation.
+ *
+ * 3 · Les autres liens SEULS du parcours téléphone complet (main 95506420,
+ *     banc, 390 × 844 et 360 × 780) · même correctif que le site d'une marque,
+ *     la hauteur de LIGNE mesurée de chacun (`LIGNES_LIENS_SEULS`). Sous le
+ *     zoom d'une vue (la Veille, 0,9), la cible posée grandit d'autant
+ *     (`cibleSousZoom`) · 44 px À L'ÉCRAN.
  */
 
 /** La ligne du site dans une carte de marque · `small` à 11,5 px, 13 px de haut (banc, 390 et 360). */
 export const LIGNE_SITE_MARQUE_PX = 13;
 
-/** Le style du lien du site au téléphone (propriétés React). */
-export function styleLienSeulTelephone(hauteurLigne: number = LIGNE_SITE_MARQUE_PX): Record<string, string> {
-  const v = Math.max(0, Math.ceil((CIBLE_TACTILE_PX - hauteurLigne) / 2));
-  return { display: 'inline-block', position: 'relative', paddingTop: `${v}px`, paddingBottom: `${v}px`, marginTop: `-${v}px`, marginBottom: `-${v}px` };
+/**
+ * La hauteur d'une LIGNE (px CSS, avant le zoom de la vue) des liens seuls
+ * relevés au parcours téléphone complet (main 95506420, banc, mesurée à 390 et
+ * 360 · identique aux deux largeurs) ·
+ *
+ * | Lien                                              | Écran                 | Boîte mesurée            | Ligne  |
+ * |---------------------------------------------------|-----------------------|--------------------------|--------|
+ * | site d'un concurrent (`.sech a.faint`, 12 px)     | `/admin/intelligence` | 53 à 69 × 17,4           | 17,4   |
+ * | « Support » (`.sech a.faint`, 12 px)              | `/console`            | 45 × 17,4                | 17,4   |
+ * | titre d'un ticket (`.atr a`, 13 px)               | `/console`            | 189 × 34,8 (deux lignes) | 18,85  |
+ * | « Tous les formats » (`a.back2`, 13 px, zoom 0,9) | `/veille/formats/[f]` | 111 × 17 à l'écran       | 18,85  |
+ *
+ * Le titre d'un ticket passe à la ligne · on retient UNE ligne (le cas le plus
+ * court) · un titre de deux lignes et plus dépasse déjà la cible avec la même
+ * extension.
+ */
+export const LIGNES_LIENS_SEULS = { petit: 17.4, courant: 18.85 } as const;
+
+/**
+ * Le style d'un lien seul au téléphone (propriétés React) · sa zone s'étend en
+ * hauteur jusqu'à la cible sous le zoom de sa vue, par un rembourrage et une
+ * marge négative égaux · le texte et la mise en page ne bougent pas.
+ * `affichage` · `inline-flex` garde l'icône d'un lien qui en porte une
+ * (« Tous les formats ») alignée sur son texte.
+ */
+export function styleLienSeulTelephone(
+  hauteurLigne: number = LIGNE_SITE_MARQUE_PX,
+  { zoom = 1, affichage = 'inline-block' }: { zoom?: number; affichage?: 'inline-block' | 'inline-flex' } = {},
+): Record<string, string> {
+  const v = Math.max(0, Math.ceil((cibleSousZoom(zoom) - hauteurLigne) / 2));
+  return { display: affichage, position: 'relative', paddingTop: `${v}px`, paddingBottom: `${v}px`, marginTop: `-${v}px`, marginBottom: `-${v}px` };
 }
 
 /**
