@@ -55,9 +55,9 @@ let telephone = true;
 window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 760px)' && telephone, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
 let racine: Root | null = null;
 let hote: HTMLElement;
-const monter = () => {
+const monter = (props = droits()) => {
   hote = document.createElement('div'); document.body.appendChild(hote);
-  act(() => { racine = createRoot(hote); racine.render(<Coquille donnees={DONNEES}><Droits {...droits()} /></Coquille>); });
+  act(() => { racine = createRoot(hote); racine.render(<Coquille donnees={DONNEES}><Droits {...props} /></Coquille>); });
   return hote;
 };
 afterEach(() => { act(() => racine?.unmount()); racine = null; hote?.remove(); telephone = true; });
@@ -92,6 +92,28 @@ describe('Rôles & droits au téléphone', () => {
     expect(t!.style.overflowX, 'la table ne défile pas · ses colonnes se serrent dans la tuile').toBe('auto');
     expect(t!.style.gridTemplateColumns, 'largeur minimale de la table').toBe(`minmax(${LARGEUR_MIN_TABLE_TELEPHONE.equipe}px, 1fr)`);
     for (const l of t!.querySelectorAll<HTMLElement>('.atr')) expect(l.style.gridTemplateColumns, 'une ligne perd ses colonnes').toMatch(/^auto 1\.2fr 1fr 1fr/);
+  });
+});
+
+/**
+ * Parcours téléphone complet (main 95506420, banc, 390 × 844) · sans membre
+ * inscrit, « Aucun membre inscrit… » était rendu DANS la piste de 700 px de la
+ * table défilante · 294 px visibles, le message se lisait en défilant de côté.
+ * Sans ligne, la table ne défile pas · le message tient dans la tuile.
+ */
+describe('Rôles & droits au téléphone · équipe vide', () => {
+  it('« Aucun membre inscrit » · la table ne défile pas et n’impose aucune largeur', () => {
+    const t = tableEquipe(monter({ ...droits(), equipe: [] }));
+    expect(t!.querySelectorAll('.atr'), 'des lignes rendues pour une équipe vide').toHaveLength(0);
+    expect(t!.textContent, 'le message de l’équipe vide a disparu').toContain('Aucun membre inscrit');
+    expect(t!.style.overflowX, 'une table vide défile · son message vit dans une piste plus large que l’écran').toBe('');
+    expect(t!.style.gridTemplateColumns, `une table vide impose sa piste (${LARGEUR_MIN_TABLE_TELEPHONE.equipe} px) · le message ne tient pas dans 294 px`).toBe('');
+    expect(t!.getAttribute('style') ?? '', 'une table vide reçoit un style').toBe('');
+  });
+
+  it('un membre inscrit · la table défile de nouveau (la règle ne coupe que la table vide)', () => {
+    const t = tableEquipe(monter({ ...droits(), equipe: droits().equipe.slice(0, 1) }));
+    expect(t!.style.gridTemplateColumns).toBe(`minmax(${LARGEUR_MIN_TABLE_TELEPHONE.equipe}px, 1fr)`);
   });
 });
 

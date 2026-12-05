@@ -100,8 +100,8 @@ describe('Spatial · Bibliothèque · importer par lien', () => {
     await clic(bouton(h, /Importer comme commun à toutes les marques/));
     expect(bouton(h, /Import commun à toutes les marques · activé/)?.getAttribute('aria-pressed')).toBe('true');
     await clic(bouton(h, /Importer par lien/));
-    await saisir(h.querySelector('textarea[aria-label="Adresses à importer"]')!, 'https://cdn.exemple/rush-1.mp4\nhttps://cdn.exemple/rush-2.mp4');
-    await act(async () => { h.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    await saisir(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Adresses à importer"]')!, 'https://cdn.exemple/rush-1.mp4\nhttps://cdn.exemple/rush-2.mp4');
+    await act(async () => { document.querySelector('[role="dialog"] form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
     expect(f.importer).toHaveBeenCalledTimes(2);
     expect(f.importer).toHaveBeenCalledWith({ name: 'rush-1.mp4', url: 'https://cdn.exemple/rush-1.mp4', kind: 'video', common: true });
     expect(toast).toHaveBeenCalledWith('2 éléments importés');
