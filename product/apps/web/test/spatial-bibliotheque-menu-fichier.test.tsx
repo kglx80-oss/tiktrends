@@ -152,7 +152,7 @@ describe('menu « … » d’une carte de fichier · grille', () => {
     await ouvrir(h, 'dos.jpg');
     await clic(entree(h, 'projet'));
     expect(f.projets).toHaveBeenCalledTimes(1);
-    expect(h.querySelector('[role="dialog"] [data-versement="phrase"]')!.textContent).toBe('1 image deviendra une référence du projet.');
+    expect(document.querySelector('[role="dialog"] [data-versement="phrase"]')!.textContent).toBe('1 image deviendra une référence du projet.');
   });
 
   it('une vidéo · « Utiliser dans un projet » FERMÉ avec la raison d’écart · le clic ne fait rien', async () => {
@@ -162,7 +162,7 @@ describe('menu « … » d’une carte de fichier · grille', () => {
     expect([p.getAttribute('aria-disabled'), p.title]).toEqual(['true', RAISONS_ECART_VERSEMENT.type]);
     await clic(p);
     expect(f.projets).not.toHaveBeenCalled();
-    expect(h.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(menu(h)).toBeTruthy();
   });
 
