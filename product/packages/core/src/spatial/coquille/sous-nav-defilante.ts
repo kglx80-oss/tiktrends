@@ -27,13 +27,30 @@
 export const RANGEES_ONGLETS: ReadonlyArray<{ selecteur: string; motif: string }> = [
   { selecteur: 'nav.seg.subnav', motif: 'sous-navigation d’une rubrique (`SousNav`) · 21 onglets sur 12 rangées dans l’Admin, 7 sur 3 dans Résultats' },
   { selecteur: '.wshead > .seg', motif: 'onglets de la fiche projet (Brief & références, Canvas, Créations, Activité) · 4 onglets sur 2 rangées' },
+  // Même cause (`.steps{flex-wrap:wrap}`) · relevé n° 2, mesuré au banc (main 6cb383ab) · 4 étapes sur 2 rangées (84 px)
+  // à 390, 3 rangées (130 px) à 360, puis 3 rangées de 44 px une fois les étapes portées à la cible · le choix de
+  // marque passait sous la barre « Annuler · Écrire le brief ». Une rangée de 44 px · la marque remonte de 38 px
+  // (390) et 84 px (360), entière au-dessus de la barre.
+  { selecteur: 'nav.steps', motif: 'étapes de l’assistant « Nouveau projet » · 4 étapes sur 2 à 3 rangées, le choix de marque sous la barre d’action' },
 ];
 
 /** Toutes les rangées d'onglets de section, en un sélecteur. */
 export const SELECTEUR_RANGEE_ONGLETS = RANGEES_ONGLETS.map((r) => r.selecteur).join(', ');
 
-/** L'onglet de la vue courante · un lien de page (`SousNav`) ou un bouton enfoncé (fiche projet). */
-export const SELECTEUR_ONGLET_ACTIF = 'a[aria-current="page"], button[aria-pressed="true"]';
+/** L'onglet de la vue courante · un lien de page (`SousNav`), un bouton enfoncé (fiche projet) ou l'étape en cours (assistant). */
+export const SELECTEUR_ONGLET_ACTIF = 'a[aria-current="page"], button[aria-pressed="true"], button[aria-current="step"]';
+
+/**
+ * L'onglet qui devient actif SANS être touché · l'étape en cours d'un
+ * assistant (`aria-current="step"`), qui avance par la barre d'action en bas
+ * d'écran. La rangée est déjà là · sans recentrage, l'étape suivante restait
+ * sous le fondu ou hors de la rangée (relecture de #1190). Un onglet de page
+ * (`aria-current="page"`) ou enfoncé (`aria-pressed`) vient d'être touché ·
+ * il est visible, la rangée ne bouge pas sous le doigt.
+ */
+export function recentrerQuandActif(ariaCurrent: string | null): boolean {
+  return ariaCurrent === 'step';
+}
 
 /**
  * La largeur du fondu de bord (px CSS) · de l'ordre du rembourrage d'un onglet
