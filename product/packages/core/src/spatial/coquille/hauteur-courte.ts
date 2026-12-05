@@ -305,6 +305,16 @@ export function estPanneauEnTete(p: string | null | undefined): p is PanneauEnTe
   return p === 'notifs' || p === 'profil';
 }
 
+/**
+ * Le déclencheur d'un panneau de l'en-tête (id du DOM) · iOS Safari ne donne
+ * PAS le focus à un bouton touché · `document.activeElement` vaut alors
+ * `body` et le focus ne reviendrait à rien à la fermeture. La coquille prend
+ * alors le déclencheur par son id.
+ */
+export function idDeclencheurPanneau(p: string | null | undefined): 'bell' | 'me' | null {
+  return p === 'notifs' ? 'bell' : p === 'profil' ? 'me' : null;
+}
+
 /** Le bouton « Fermer » s'affiche-t-il dans ce panneau ? */
 export function fermerDansPanneau(e: { court: boolean; panneau: string | null | undefined }): boolean {
   return e.court && estPanneauEnTete(e.panneau);

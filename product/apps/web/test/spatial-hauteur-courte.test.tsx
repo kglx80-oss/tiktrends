@@ -44,12 +44,20 @@ const { EnTete } = await import('../spatial/communs');
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** `matchMedia` d'un écran donné · les seules requêtes que la coquille pose. */
+/** Les abonnés aux requêtes média (`useSyncExternalStore`) · prévenus à une rotation simulée. */
+const abonnesMedia = new Set<() => void>();
 function simulerEcran(largeur: number, hauteur: number) {
   h.ecran = { largeur, hauteur };
   window.matchMedia = ((q: string) => ({
     matches: q === MEDIA_ECRAN_COURT ? ecranCourt({ largeur, hauteur }) : q === '(max-width: 760px)' ? largeur <= 760 : false,
-    media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    media: q, onchange: null, addEventListener: (_t: string, f: () => void) => { abonnesMedia.add(f); }, removeEventListener: (_t: string, f: () => void) => { abonnesMedia.delete(f); },
+    addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
+}
+/** Une rotation · le nouvel écran, puis les abonnés prévenus (comme `change`). */
+async function tourner(largeur: number, hauteur: number) {
+  simulerEcran(largeur, hauteur);
+  await act(async () => { for (const f of [...abonnesMedia]) f(); });
 }
 
 function donnees() {
@@ -73,7 +81,7 @@ async function monter() {
   document.body.appendChild(hote);
   racine = createRoot(hote);
   await act(async () => {
-    racine!.render(<Coquille donnees={donnees()}><div className="view"><EnTete titre="Bonjour Alex" sous="Vendredi 4 décembre · Neva" /></div></Coquille>);
+    racine!.render(<Coquille donnees={donnees()}><div className="view"><EnTete titre="Bonjour Alex" sous="Vendredi 4 décembre · Neva" /><input id="champ-page" aria-label="Un champ de la page" /></div></Coquille>);
   });
   return {
     app: hote.querySelector<HTMLElement>('.app')!, rail: hote.querySelector<HTMLElement>('nav.rail')!,
@@ -253,9 +261,10 @@ describe('Spatial · paysage, barres affichées (100svh = 290) · cloche, profil
 });
 
 /** Ouvre un panneau de l'en-tête comme au doigt ou au clavier · le déclencheur a le focus, puis le clic. */
-async function ouvrir(bouton: '#bell' | '#me') {
+async function ouvrir(bouton: '#bell' | '#me', { focus = true }: { focus?: boolean } = {}) {
   const b = hote!.querySelector<HTMLElement>(bouton)!;
-  await act(async () => { b.focus(); b.click(); });
+  // `focus: false` · le toucher d'iOS Safari · le bouton touché ne reçoit PAS le focus.
+  await act(async () => { if (focus) b.focus(); else (document.activeElement as HTMLElement | null)?.blur(); b.click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 }
 /** L'état attendu après un geste · sondé dans `act`, jamais une durée. */
@@ -298,6 +307,41 @@ describe('Spatial · écran court · le panneau couvre son déclencheur · on pe
       await attendreQue('le panneau fermé, le focus au déclencheur', () => panneau.hidden && document.activeElement === hote!.querySelector(bouton));
       expect(panneau.hidden, `${id} · le focus est parti sous le panneau, il est resté ouvert`).toBe(true);
       expect(document.activeElement, 'le focus revient au déclencheur').toBe(hote!.querySelector(bouton));
+    });
+
+    it(`${id} · ouvert au toucher SANS focus (iOS Safari) · « Fermer » rend quand même le focus à ${bouton}`, async () => {
+      simulerEcran(667, 375);
+      await monter();
+      await ouvrir(bouton, { focus: false });
+      const panneau = document.getElementById(id)!;
+      expect(panneau.hidden).toBe(false);
+      await act(async () => { panneau.querySelector<HTMLButtonElement>(`button[data-fermer-panneau="${nom}"]`)!.click(); });
+      await attendreQue('le panneau fermé, le focus au déclencheur', () => panneau.hidden && document.activeElement === hote!.querySelector(bouton));
+      expect(document.activeElement, 'le focus doit revenir au déclencheur, même sans focus à l’ouverture').toBe(hote!.querySelector(bouton));
+    });
+
+    it(`${id} · un toucher sur un champ de la page · le panneau se ferme, le focus RESTE dans le champ`, async () => {
+      simulerEcran(667, 375);
+      await monter();
+      await ouvrir(bouton);
+      const panneau = document.getElementById(id)!;
+      const champ = hote!.querySelector<HTMLInputElement>('#champ-page')!;
+      // L'ordre du navigateur · `mousedown`, puis le focus · dans le même tour (aucun effet ne s'intercale).
+      await act(async () => { champ.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); champ.focus(); });
+      await attendreQue('le panneau fermé', () => panneau.hidden);
+      await rienNeBouge('le focus reste dans le champ touché', () => document.activeElement === champ);
+    });
+
+    it(`${id} · rotation paysage → portrait avec le focus sur « Fermer » · le focus revient au panneau, pas à body`, async () => {
+      simulerEcran(667, 375);
+      await monter();
+      await ouvrir(bouton);
+      const panneau = document.getElementById(id)!;
+      await act(async () => { panneau.querySelector<HTMLButtonElement>(`button[data-fermer-panneau="${nom}"]`)!.focus(); });
+      await tourner(390, 844);
+      expect(panneau.querySelector('[data-fermer-panneau]'), 'en portrait, plus de bouton').toBeNull();
+      expect(panneau.hidden, 'le panneau reste ouvert').toBe(false);
+      await attendreQue('le focus au panneau', () => document.activeElement === panneau);
     });
   }
 

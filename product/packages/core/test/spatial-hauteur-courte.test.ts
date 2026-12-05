@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BANDE_RAIL_BAS, CHROMES_PAYSAGE_BANC, CHROME_PAYSAGE_MEDIAN, COUCHES_BASSES as C, EXCEPTIONS_PAYSAGE, MEDIA_ECRAN_COURT, MESURES_PAYSAGE, PART_CONTENU_MIN, SEUIL_HAUTEUR_COURTE,
-  couchesCourtes, ecranCourt, fermerAuFocusSortant, fermerDansPanneau, partContenu,
+  couchesCourtes, ecranCourt, fermerAuFocusSortant, fermerDansPanneau, idDeclencheurPanneau, partContenu,
 } from '../src';
 
 /**
@@ -102,5 +102,11 @@ describe('écran court · fermer un panneau qui couvre son déclencheur', () => 
     expect(fermerAuFocusSortant({ court: true, panneau: 'notifs', cibleHorsPanneau: false })).toBe(false);
     expect(fermerAuFocusSortant({ court: true, panneau: 'profil', cibleHorsPanneau: null })).toBe(false);
     expect(fermerAuFocusSortant({ court: false, panneau: 'profil', cibleHorsPanneau: true })).toBe(false);
+  });
+});
+
+describe('écran court · le déclencheur d’un panneau, par son id (iOS Safari ne focalise pas un bouton touché)', () => {
+  it('cloche → #bell, profil → #me, rien ailleurs', () => {
+    expect([idDeclencheurPanneau('notifs'), idDeclencheurPanneau('profil'), idDeclencheurPanneau('marques'), idDeclencheurPanneau(null)]).toEqual(['bell', 'me', null, null]);
   });
 });
