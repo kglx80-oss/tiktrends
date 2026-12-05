@@ -210,7 +210,7 @@ describe('R5 · écran · « À réconcilier » puis « Réconciliées », histo
     const bouton = hote.querySelector(`[data-geste-reconcilier="${id}"]`) as HTMLButtonElement;
     expect(bouton, 'aucun geste de réconciliation sur la ligne').not.toBeNull();
     await act(async () => { bouton.click(); });
-    const geste = hote.querySelector('[role="dialog"]')!;
+    const geste = document.querySelector('[role="dialog"]')!;
     const t = geste.textContent!;
     for (const l of ['Réconcilier · r5:visible', 'Montant facturé', 'Devise de la facture', 'Identifiant de la preuve fournisseur', 'Motif', 'Vérifier avant d’enregistrer']) expect(t).toContain(l);
     expect(geste.querySelector('label input[name="montant"]'), 'le montant n’est pas nommé par son étiquette').not.toBeNull();

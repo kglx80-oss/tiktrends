@@ -54,7 +54,7 @@ export function Droits(p: PropsDroits) {
       <div className="agrid2 sec">
         <section className="tile">
           <div className="sech"><h2>Équipe interne</h2>{p.rolesInvitation && <InviterMembre roles={p.rolesInvitation} />}</div>
-          <TableEquipe>
+          <TableEquipe lignes={p.equipe.length}>
             {p.equipe.map((m) => (
               <div className="atr" key={m.email} data-membre={m.email} data-admissibilite={m.admissibilite?.statut} style={{ gridTemplateColumns: p.gestion && p.rolesInvitation ? 'auto 1.2fr 1fr 1fr auto' : 'auto 1.2fr 1fr 1fr' }}>
                 <span className="me" style={{ width: 30, height: 30, fontSize: '10.5px' }}>{m.initiales}</span><span><b>{m.email}</b></span>
