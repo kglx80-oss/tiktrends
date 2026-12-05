@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { CIBLE_TACTILE_PX, MOT_SECABLE_MIN_LETTRES, entreesRail, entreesRailEspace, type EtatNouveauProjet } from '@tiktrends/core';
+import { CIBLE_TACTILE_PX, MEDIA_ECRAN_COURT, MOT_SECABLE_MIN_LETTRES, entreesRail, entreesRailEspace, type EtatNouveauProjet } from '@tiktrends/core';
 
 /**
  * « Nouveau projet » (`/studio/projets/nouveau`) au téléphone · relevé n° 2.
@@ -59,7 +59,9 @@ const ecran = (
 );
 
 let telephone = true;
-window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 760px)' && telephone, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+/** Téléphone en paysage (#1186 · `hauteur-courte`) · l'en-tête compact. */
+let court = false;
+window.matchMedia = ((q: string) => ({ matches: (q === '(max-width: 760px)' && telephone) || (q === MEDIA_ECRAN_COURT && telephone && court), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
 let racine: Root | null = null;
 let hote: HTMLElement;
 const monter = async () => {
@@ -68,7 +70,7 @@ const monter = async () => {
   await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
   return hote;
 };
-afterEach(() => { act(() => racine?.unmount()); racine = null; hote?.remove(); telephone = true; });
+afterEach(() => { act(() => racine?.unmount()); racine = null; hote?.remove(); telephone = true; court = false; });
 
 const etapes = (h: ParentNode) => h.querySelector<HTMLElement>('nav.steps');
 /** Les mots du titre rendus dans un `<span>` sans césure (le résultat HTML, pas une propriété). */
@@ -145,6 +147,17 @@ describe('Tout titre d’en-tête au téléphone · un mot court ne se coupe jam
       for (const sp of h1.querySelectorAll<HTMLElement>('span[data-insecable]')) expect(sp.style.getPropertyValue('hyphens'), `« ${sp.textContent} » enveloppé, mais sa césure n’est pas coupée`).toBe('manual');
     });
   }
+});
+
+describe('Titre d’en-tête en paysage (en-tête compact, #1186) · même règle', () => {
+  it('« Bonjour Kevin » · en mode court aussi, chaque mot court est rendu sans césure', async () => {
+    court = true;
+    hote = document.createElement('div'); document.body.appendChild(hote);
+    await act(async () => { racine = createRoot(hote); racine.render(<Coquille donnees={DONNEES}><div className="view"><EnTete titre="Bonjour Kevin" /></div></Coquille>); });
+    const h1 = hote.querySelector<HTMLElement>('header.top h1')!;
+    expect(h1.style.fontSize, 'l’en-tête compact n’est pas appliqué · le test ne voit pas le mode court').not.toBe('25px');
+    expect(insecables(h1), 'en paysage, « Bonjour » et « Kevin » restent sécables').toEqual(['Bonjour', 'Kevin']);
+  });
 });
 
 describe('Nouveau projet au bureau · la maquette, intacte', () => {
