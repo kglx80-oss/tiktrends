@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { classeDecision, enJeuDecision, libelleDecision, lienFicheTest, nomsDeLignes } from '@tiktrends/core';
+import { classeDecision, enJeuDecision, libelleDecision, lienFicheTest, nomsDeLignes, styleDecision } from '@tiktrends/core';
 import { refreshDecisionsAction, resolveDecisionAction } from '../../../app/actions/adsmap-decisions';
-import { EnTete, Ic, Lien, SousNav, Vue } from '../../communs';
+import { EnTete, Ic, Lien, SousNav, Vue, useTelephone } from '../../communs';
 import { useGeste, Retour } from './geste';
 import type { SousNavResultats } from './communs';
 
@@ -29,6 +29,8 @@ export interface PropsDecisions {
 
 export function Decisions(p: PropsDecisions) {
   const { occupe, message, geste } = useGeste();
+  // Au téléphone, la grille de la maquette laissait ≈ 45 px au titre · une colonne (`styleDecision`, noyau).
+  const telephone = useTelephone();
   const [fermees, setFermees] = useState<ReadonlySet<string>>(new Set());
   const liste = p.decisions.filter((d) => !fermees.has(d.id));
   // Les trois gestes de chaque décision la nomment (« Fait · v1 brûle ») · ils commencent par le mot affiché.
@@ -61,14 +63,14 @@ export function Decisions(p: PropsDecisions) {
             {liste.map((d, i) => {
               const enJeu = enJeuDecision(d.enJeu);
               return (
-                <div className="ev" key={d.id} style={{ alignItems: 'start' }}>
-                  <span className={`pill ${classeDecision(d.priorite)}`}>{libelleDecision(d.type)}</span>
+                <div className="ev" key={d.id} style={{ alignItems: 'start', ...styleDecision('ligne', telephone) }}>
+                  <span className={`pill ${classeDecision(d.priorite)}`} style={styleDecision('pastille', telephone)}>{libelleDecision(d.type)}</span>
                   <span style={{ display: 'grid', gap: 4 }}>
                     <strong>{d.titre}</strong>
                     {d.action && <span className="muted" style={{ fontSize: '12.5px' }}>{d.action}</span>}
                     {enJeu && <span className="faint" style={{ fontSize: '11.5px' }}>{enJeu}</span>}
                   </span>
-                  <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', ...styleDecision('gestes', telephone) }}>
                     {d.adId && <Lien className="btn sm pri" href={lienFicheTest(d.adId)} aria-label={noms.fiche[i]}>Ouvrir la fiche</Lien>}
                     <button type="button" className="btn sm" disabled={!!occupe} aria-label={noms.fait[i]} onClick={() => { void fermer(d, 'done'); }}>Fait</button>
                     <button type="button" className="btn sm" disabled={!!occupe} title="Ne plus proposer cette décision" aria-label={noms.ecarter[i]} onClick={() => { void fermer(d, 'dismissed'); }}>Pas un problème</button>
