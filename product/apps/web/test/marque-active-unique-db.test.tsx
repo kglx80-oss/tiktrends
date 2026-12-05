@@ -96,7 +96,8 @@ let telephone = false;
 const restaurer: Array<() => void> = [];
 beforeAll(() => {
   const mm = window.matchMedia;
-  window.matchMedia = ((q: string) => ({ matches: telephone && q.includes('760'), media: q, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
+  window.matchMedia = ((q: string) => ({ matches: telephone && q.includes('760') && !q.includes('aspect-ratio'), // téléphone en PORTRAIT (le paysage · `spatial-hauteur-courte`)
+    media: q, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
   restaurer.push(() => { window.matchMedia = mm; });
 });
 afterAll(() => { for (const r of restaurer) r(); });
