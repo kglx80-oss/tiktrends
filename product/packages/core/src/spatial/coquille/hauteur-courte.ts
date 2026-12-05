@@ -36,6 +36,11 @@
  *    `en-tete`, et les cibles tactiles). Une navigation dans l'application ne
  *    saute pas. L'éviter demanderait l'écran côté serveur (Client Hints), ou
  *    une règle dans la feuille, figée ;
+ *  · le CLAVIER sur un portrait très court · 360 × 640 clavier ouvert donne
+ *    360 × 270 (1,33, intact), mais un écran plus bas encore (360 × 230,
+ *    1,57) passe le rapport · la coquille replie alors ses couches pendant la
+ *    saisie. Cas résiduel, non traité (geler la lecture pendant la saisie
+ *    demanderait de suivre le focus de tout champ) ;
  *  · une fenêtre de BUREAU étroite et basse (≤ 760 px de large, ratio ≥ 1,5,
  *    ≤ 640 px de haut · 700 × 460, 760 × 500) reçoit la mise en page courte ·
  *    voulu, la contrainte est la même que celle du téléphone en paysage (peu
@@ -194,20 +199,27 @@ export const FENETRE_MARGE_TELEPHONE = 16;
 export const ORBE_DROITE_TELEPHONE = 14;
 export const GOUTTIERE_ORBE_COURTE = ORBE_DROITE_TELEPHONE + C.orbeTelephone + C.ecart - FENETRE_MARGE_TELEPHONE;
 /**
- * Le haut des panneaux de l'en-tête sur un écran court · le bas des outils de
- * l'en-tête court (marge de l'application 12 + marge haute de la fenêtre 12 +
- * outils 44 = 68) et un écart de 8.
+ * Les panneaux de l'en-tête (cloche, profil) sur un écran court · bornés par
+ * l'ÉCRAN VISIBLE (`100svh`, barres du navigateur affichées) et défilants en
+ * entier. Mesuré (modèle `COUCHES_BASSES` · châssis 191, titre de groupe 17,
+ * notification courte 67) à 100svh = 290 (667 × 375 et 740 × 360 barres
+ * affichées) ·
+ *
+ *  | option                                   | haut | hauteur | liste visible sans défiler |
+ *  | ---------------------------------------- | ---- | ------- | -------------------------- |
+ *  | sous l'en-tête court (76), au bas visible | 76   | 200     | 9 px · le châssis seul     |
+ *  | par-dessus l'en-tête (12), au bas visible | 12   | 266     | 75 px · une notification   |
+ *  | plancher 275 sous l'en-tête (avant)       | 76   | 275     | 84 px, mais le bas à 351 · hors de l'écran visible, « Se déconnecter » inatteignable |
+ *
+ * Retenu · PAR-DESSUS l'en-tête, à la marge de l'application · la liste montre
+ * une notification d'emblée, sans plancher qui pousse le panneau hors de
+ * l'écran. Le panneau couvre la cloche · il se ferme comme ailleurs (Échap,
+ * toucher hors du panneau, à gauche). Tout reste atteignable · le panneau
+ * défile en entier et ses rangées gardent leur hauteur (grille `max-content` ·
+ * en colonne flexible, la liste `.nlist`, qui défile seule, était écrasée à
+ * zéro sous le châssis).
  */
-/** L'écart entre un panneau et ce qui le borne (les outils au-dessus, le bas de l'écran). */
-export const ECART_PANNEAU = 8;
-export const PANNEAU_HAUT_COURT = MARGE + MARGE + ENTREE_RAIL_PX + ECART_PANNEAU;
-/**
- * Le plancher des panneaux sur un écran court · le châssis (191), un titre de
- * groupe (17) et UNE notification courte (67) = 275 · la liste garde une
- * notification lisible ; l'écran le plus court du lot (740 × 360) en a la place
- * (76 + 275 = 351, 9 px sous le bas).
- */
-export const PLANCHER_PANNEAU_COURT = C.panneauChassis + C.notifGroupe + C.notifCourte;
+export const PANNEAU_HAUT_COURT = MARGE;
 /** La réserve sous le contenu · la barre d'action posée à la place du rail, et un écart. */
 export const RESERVE_BAS_COURTE = C.railBas + C.ornHauteur + C.ecart;
 
@@ -244,16 +256,11 @@ export function couchesCourtes(orbe: boolean) {
     /** Centrée sur la colonne de contenu et jamais plus large qu'elle · elle ne passe pas sur le rail (la feuille la centre sur l'écran). */
     barreAction: { bottom: `calc(${C.railBas}px + ${SURE_BAS})`, left: `calc(50% + ${(RETRAIT_RAIL_COTE - MARGE) / 2}px)`, maxWidth: `calc(100vw - ${2 * RETRAIT_RAIL_COTE}px)` },
     feuille: { bottom: `calc(${C.railBas}px + ${SURE_BAS})`, maxHeight: `calc(100svh - ${2 * C.railBas}px - ${SURE_HAUT} - ${SURE_BAS})` },
-    /**
-     * Les panneaux de l'en-tête (cloche, profil) · ils partent sous l'en-tête
-     * COURT (76 px au lieu de 86) et descendent jusqu'au bas · avec un
-     * PLANCHER (`PLANCHER_PANNEAU_COURT`) · sans lui, à 100svh = 290 (barres
-     * affichées), la cloche tombait à 190 px, sous son seul châssis (191) ·
-     * aucune notification lisible.
-     */
+    /** Les panneaux de l'en-tête (cloche, profil) · voir `PANNEAU_HAUT_COURT`. */
     panneau: {
       top: `calc(${PANNEAU_HAUT_COURT}px + ${SURE_HAUT})`,
-      maxHeight: `max(calc(100svh - ${PANNEAU_HAUT_COURT + C.railBas}px - ${SURE_HAUT} - ${SURE_BAS}), min(${PLANCHER_PANNEAU_COURT}px, calc(100vh - ${PANNEAU_HAUT_COURT + ECART_PANNEAU}px)))`,
+      maxHeight: `calc(100svh - ${2 * PANNEAU_HAUT_COURT}px - ${SURE_HAUT} - ${SURE_BAS})`,
+      overflowY: 'auto', display: 'grid', gridAutoRows: 'max-content', alignContent: 'start',
     },
   } as const;
 }

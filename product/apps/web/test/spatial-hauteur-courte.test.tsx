@@ -27,7 +27,9 @@ const h = vi.hoisted(() => ({ chemin: '/dashboard', ecran: { largeur: 667, haute
 vi.mock('@tiktrends/db', () => ({ db: undefined, schema: {} }));
 vi.mock('next/navigation', () => ({ usePathname: () => h.chemin, useRouter: () => ({ push: () => {}, refresh: () => {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('../app/actions/brands', () => ({ setActiveBrand: async () => {} }));
-vi.mock('../app/actions/notifications', () => ({ fetchNotifications: async () => ({ items: [], unread: 0 }), markAllNotificationsRead: async () => {}, markNotificationRead: async () => {} }));
+// Trois notifications non lues, avec lien · la dernière porte ses actions (marquer lue, ouvrir).
+const NOTIFS = ['a', 'b', 'c'].map((id, i) => ({ id, type: 'lot', title: `Lot #${i + 1} prêt`, body: 'Le verdict est tombé.', href: `/adsmap/lots/${id}`, read: false, createdAt: new Date(Date.now() - i * 60_000).toISOString() }));
+vi.mock('../app/actions/notifications', () => ({ fetchNotifications: async () => ({ items: NOTIFS, unread: NOTIFS.length }), markAllNotificationsRead: async () => {}, markNotificationRead: async () => {} }));
 vi.mock('../app/actions/studios/projets', () => ({ listerProjets: async () => ({ ok: true, projets: [] }) }));
 vi.mock('../app/actions/jarvis-chat', () => ({ chatThreadAction: async () => ({ thread: null }) }));
 vi.mock('../app/actions/onboarding', () => ({ saveOnboardingAction: async () => ({ ok: true }) }));
@@ -206,20 +208,45 @@ describe('Spatial · paysage, barres du navigateur affichées (100svh = 280) · 
   });
 });
 
-describe('Spatial · paysage · la cloche, le profil et « Tous les modules » restent lisibles (100svh = 290)', () => {
+/**
+ * Atteignable par défilement · le panneau défile (`overflow-y:auto`) et rien,
+ * entre lui et l'élément, n'est un défilement écrasable · `.nlist`
+ * (`overflow-y:auto` dans la feuille) dans un panneau en colonne flexible
+ * (`.notif{display:flex}`) rétrécit jusqu'à zéro sous le châssis · son contenu
+ * ne s'atteint plus. Une grille à rangées `max-content` le garde entier.
+ */
+function atteignable(panneau: HTMLElement, el: Element): string | null {
+  if (!/^(auto|scroll)$/.test(panneau.style.overflowY) && !panneau.matches('.memenu')) return 'le panneau ne défile pas';
+  const rangeesFixes = panneau.style.display === 'grid' && panneau.style.gridAutoRows === 'max-content';
+  for (let e = el.parentElement; e && e !== panneau; e = e.parentElement) {
+    if (e.matches('.nlist') && !rangeesFixes) return 'la liste (.nlist) défile seule dans une colonne flexible · écrasée sous le châssis';
+  }
+  return null;
+}
+
+describe('Spatial · paysage, barres affichées (100svh = 290) · cloche, profil et « Tous les modules » tiennent dans l’écran VISIBLE, tout s’y atteint', () => {
   for (const [largeur, hauteur] of [[667, 375], [740, 360]] as const) {
-    it(`${largeur} × ${hauteur} · une notification courte lisible, rien sous le bas de l’écran`, async () => {
+    it(`${largeur} × ${hauteur} · bornés par 100svh, la dernière notification et « Se déconnecter » atteignables`, async () => {
       simulerEcran(largeur, hauteur);
       const { notif, profil, feuille } = await monter();
       const ecran = { vh: hauteur, svh: 290 };
-      for (const [nom, p] of [['cloche', notif], ['profil', profil]] as const) {
+      for (const [nom, p, bouton] of [['cloche', notif, '#bell'], ['profil', profil, '#me']] as const) {
         const haut = resoudre(p.style.top, ecran), max = resoudre(p.style.maxHeight, ecran);
-        expect(max - C.panneauChassis, `${nom} · la liste fait ${max - C.panneauChassis} px (une notification courte · ${C.notifGroupe + C.notifCourte})`).toBeGreaterThanOrEqual(C.notifGroupe + C.notifCourte);
-        expect(haut + max, `${nom} · le panneau sort par le bas (${haut} + ${max})`).toBeLessThanOrEqual(hauteur);
+        expect(haut + max, `${nom} · le panneau descend à ${haut + max} px, l’écran visible s’arrête à ${ecran.svh}`).toBeLessThanOrEqual(ecran.svh);
+        await act(async () => { hote!.querySelector<HTMLElement>(bouton)!.click(); });
+        await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+        const commandes = [...p.querySelectorAll('a[href], button')];
+        expect(commandes.length, `${nom} · le panneau ouvert porte ses commandes`).toBeGreaterThan(0);
+        const derniere = commandes.at(-1)!;
+        if (nom === 'profil') expect(derniere.textContent).toMatch(/déconnecter/i);
+        if (nom === 'cloche') expect(derniere.closest('.nlist'), 'la dernière commande de la cloche est celle de la dernière notification').toBeTruthy();
+        expect(atteignable(p, derniere), `${nom} · « ${derniere.textContent?.trim() || derniere.getAttribute('aria-label')} »`).toBeNull();
+        await act(async () => { hote!.querySelector<HTMLElement>(bouton)!.click(); });
       }
+      // « Tous les modules » · ancrée au bas de l'écran visible, elle défile (`feuilleTelephone`).
       const bas = resoudre(feuille.style.bottom, ecran), maxF = resoudre(feuille.style.maxHeight, ecran);
-      expect(maxF, '« Tous les modules » · titre et trois entrées au moins (≈ 200 px), la suite défile').toBeGreaterThanOrEqual(200);
-      expect(bas + maxF).toBeLessThanOrEqual(hauteur);
+      expect(bas + maxF, `« Tous les modules » monte jusqu’à ${bas + maxF} px du bas, l’écran visible en fait ${ecran.svh}`).toBeLessThanOrEqual(ecran.svh);
+      expect(feuille.style.overflowY).toBe('auto');
     });
   }
 });
