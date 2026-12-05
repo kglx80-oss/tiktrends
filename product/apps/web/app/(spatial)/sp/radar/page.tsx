@@ -38,7 +38,7 @@ export default async function RadarSpatial() {
   const access = effectiveAccess(s);
   const ouvert = canAccess(access, feature);
   const raison = denyReason(access, feature);
-  const brand = db ? await getActiveBrand(s.workspaceId) : null;
+  const brand = db ? await getActiveBrand(s.workspaceId, s.user.id) : null;
 
   const maintenant = new Date();
   let marques: MarqueRadar[] = [];

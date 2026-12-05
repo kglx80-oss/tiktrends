@@ -21,7 +21,7 @@ export async function contexteJarvisAction(type: unknown, id: unknown): Promise<
   if (!demande || demande.type === 'projet') return null;
   const s = await getSession();
   if (!s || refusJarvis(s)) return null;
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return null;
   // Chargée à l'appel · la coquille (cliente) importe cette action, la lecture des lots n'a rien à faire à son chargement.
   const { resoudreContexteJarvis } = await import('../../lib/jarvis-contexte');

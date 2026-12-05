@@ -75,7 +75,7 @@ export default async function BibliothequeSpatiale({ searchParams }: { searchPar
   const admin = roleAtLeast(s.role, 'admin');
 
   // La portée de la session · l'espace et la marque active (ses médias et les communs), la même que `listAssets`.
-  const marque = await getActiveBrand(s.workspaceId);
+  const marque = await getActiveBrand(s.workspaceId, s.user.id);
   const portee = { workspaceId: s.workspaceId, marque: marque?.id ?? null };
   // Lot 12 · le vocabulaire de tags de la Veille (marque active) PROPOSÉ à la saisie d'un tag de fichier · lu seulement pour qui a la Veille, lecture seule.
   const veilleOuverte = canAccess(effectiveAccess(s), FEATURE_VEILLE);

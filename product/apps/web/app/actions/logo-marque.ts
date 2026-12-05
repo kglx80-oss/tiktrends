@@ -17,7 +17,7 @@ export async function etatLogoMarqueActive(entree: { brandId: unknown }): Promis
   const s = await getSession();
   if (!s) return null;
   // La marque active, relue dans l'espace de la session (logo et empreintes compris).
-  const active = await getActiveBrand(s.workspaceId);
+  const active = await getActiveBrand(s.workspaceId, s.user.id);
   if (!active || typeof entree?.brandId !== 'string' || active.id !== entree.brandId) return null;
   if (!active.logoUrl || !empreinteDuLogo(active.logoEmpreintes, active.logoUrl)) return { image: true, signal: null };
   const bilan = await etatLogoParDefaut({ workspaceId: s.workspaceId, logoUrl: active.logoUrl, logoEmpreintes: active.logoEmpreintes });

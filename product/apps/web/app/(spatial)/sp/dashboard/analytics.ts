@@ -41,7 +41,7 @@ export async function chargerAnalyticsSpatial(s: Session, params: ParamsRequete)
   const vues = onglets.map((o) => ({ href: o.href, libelle: o.libelle, actif: o.actif }));
   if (!canAccess(acces, ANALYTICS)) return { onglets: vues, etat: 'refus', message: refusVueAnalytics(denyReason(acces, ANALYTICS)) };
 
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   let insights: MetaAdsInsights | null = null;
   let synchro: Date | null = null;
   let connexion: EtatConnexionMeta = etatConnexionMeta({ jeton: false, compte: false, comptes: 0, kpiLe: null, mesuresLe: null }, new Date());

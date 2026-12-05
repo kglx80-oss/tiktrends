@@ -74,7 +74,7 @@ export async function POST(req: Request) {
   // qu'au personnel · un client lit une phrase neutre (`messageRefusDepense`).
   const personnel = personnelPlateforme(s);
 
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
 
   const body = (await req.json().catch(() => null)) as { message?: string; conversationId?: string | null; projectId?: string | null; sources?: string[]; veille?: unknown; brandId?: string; contexte?: unknown } | null;
   const question = (body?.message ?? '').trim();

@@ -74,7 +74,7 @@ export default async function JarvisSpatial({ searchParams }: { searchParams?: P
   const demandeMalFormee = !demande && (params.contexte !== undefined || params.id !== undefined);
   const maintenant = new Date();
   const kpi = encartKpiJarvis(null);
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) {
     // Sans marque, Jarvis ne se mure pas · la vraie conversation d'accueil (lecture seule à l'ouverture).
     const a = await onboardingThreadAction();

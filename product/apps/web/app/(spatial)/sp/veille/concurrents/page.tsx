@@ -36,7 +36,7 @@ export default async function ConcurrentsSpatial() {
       action={plan && s.role === 'owner' ? { href: '/billing', libelle: 'Voir les forfaits' } : null} />;
   }
 
-  const active = db ? await getActiveBrand(s.workspaceId) : null;
+  const active = db ? await getActiveBrand(s.workspaceId, s.user.id) : null;
   const admin = roleAtLeast(s.role, 'admin');
   const cout = costFor('report');
   if (!db || !active) {

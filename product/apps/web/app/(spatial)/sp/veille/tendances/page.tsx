@@ -36,7 +36,7 @@ export default async function TendancesSpatial() {
 
   const maintenant = Date.now();
   const depuis = new Date(maintenant - 3 * FENETRE_TENDANCE_JOURS * JOUR);
-  const marque = await getActiveBrand(s.workspaceId);
+  const marque = await getActiveBrand(s.workspaceId, s.user.id);
   const [annonces, suivis, marche, radar] = await Promise.all([
     lireSauvegardes(s, marque),
     lireSuivis(s, marque),

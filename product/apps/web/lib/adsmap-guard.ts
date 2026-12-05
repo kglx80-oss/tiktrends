@@ -39,7 +39,7 @@ export async function adsmapGuard(opts?: { minRole?: Role; noBrand?: false }): P
     return { error: 'Action réservée aux administrateurs de l’espace.' };
   }
 
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { error: 'Sélectionne une marque active pour ouvrir Adsmap.' };
   return { s, brand };
 }

@@ -52,7 +52,7 @@ export async function projetsPourVersement(): Promise<Reponse<{ projets: ProjetV
   const g = await gardeSources('studio.read');
   if (!g.ok) return g;
   // Une marque active illisible ne coupe pas la liste · la création n'est alors pas proposée (« sans marque »).
-  const active = await getActiveBrand(g.ctx.workspaceId).catch(() => null);
+  const active = await getActiveBrand(g.ctx.workspaceId, g.ctx.userId).catch(() => null);
   const creation = etatNouveauProjet({
     peutProposer: aPermissionEspace(g.ctx.permissions, 'studio.propose'),
     marqueActive: active && g.ctx.marques.includes(active.id) ? { id: active.id, name: active.name } : null,

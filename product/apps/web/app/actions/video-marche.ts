@@ -27,7 +27,7 @@ const LIMITE = 400;
 export async function grammaireVideoAction(): Promise<{ lignes: LigneGrammaire[]; n: number }> {
   const s = await getSession();
   if (!s || !db) return { lignes: [], n: 0 };
-  const brand = await getActiveBrand(s.workspaceId);
+  const brand = await getActiveBrand(s.workspaceId, s.user.id);
   if (!brand) return { lignes: [], n: 0 };
 
   const rows = await db.select({

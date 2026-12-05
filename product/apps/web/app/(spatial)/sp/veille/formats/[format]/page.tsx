@@ -36,7 +36,7 @@ export default async function FormatSpatial({ params }: { params: Promise<{ form
   const access = effectiveAccess(s);
   if (!canAccess(access, Veille)) return <AccesFerme titre={style.nom} sousNav={SOUS_NAV_VEILLE} actif="/veille/formats" raison={denyReason(access, Veille) === 'plan' ? 'plan' : 'role'} />;
 
-  const marque = await getActiveBrand(s.workspaceId);
+  const marque = await getActiveBrand(s.workspaceId, s.user.id);
   const [annonces, suivis, vignette] = await Promise.all([lireSauvegardes(s, marque), lireSuivis(s, marque), lireImageMarque(s, marque)]);
   const stats = statsParStyle(annonces)[format];
   const { tendances } = detecterTendances(observationsSauvegardes(sauvegardesPourTendances(annonces), suivis), Date.now());
