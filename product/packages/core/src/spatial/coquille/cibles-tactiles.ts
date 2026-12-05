@@ -68,6 +68,16 @@ export type ModeCibleTactile = 'agrandir' | 'deborder' | 'zone';
 /** `zone` · l'attribut de l'enfant vide qui porte la zone tactile (rendu par l'écran dans la case). */
 export const ATTRIBUT_ZONE_TACTILE = 'data-zone-tactile';
 
+/**
+ * `zone` · le style que l'écran donne lui-même à l'enfant vide quand la case
+ * hôte est une boîte flexible ou une grille AVEC un écart (`gap`) · sinon, au
+ * bureau, l'enfant vide est un élément du flux et l'écart l'ajoute à la case
+ * (la pastille de tag s'élargissait de 6 px · relecture de #1193). Hors du
+ * flux, 0 × 0, il est inerte au bureau ; au téléphone, la coquille lui donne
+ * sa place et sa taille (`styleZoneTactile`, même `position`).
+ */
+export const STYLE_ZONE_HORS_FLUX: Readonly<Record<string, string>> = { position: 'absolute' };
+
 export interface PrimitiveTactile {
   /** Sélecteur CSS de la primitive (classes de `spatial.css`). */
   selecteur: string;
@@ -144,6 +154,10 @@ export const PRIMITIVES_TACTILES: readonly PrimitiveTactile[] = [
   { selecteur: '.facts button', mode: 'agrandir', motif: 'case de sélection d’un dossier (Bibliothèque) · 28 × 28' },
   { selecteur: '.dchk', mode: 'zone', hauteur: 26, motif: 'case de sélection d’un fichier, carte de la grille (Bibliothèque) · 26 × 26, bordure dessinée' },
   { selecteur: '.dtr .dchk', mode: 'zone', hauteur: 22, ligne: { rembourrage: 6, ecart: 4 }, motif: 'case d’un fichier ou d’un dossier, ligne de la liste (Bibliothèque) · 22 × 22 dans une colonne de 30, lignes de 42 espacées de 4 · pas de 43,7 px à l’écran' },
+  // Parcours téléphone complet (main 95506420) · la pastille d'un tag du drive, 102 × 26 à 390 et 360 (27 px posés, 25,5 à
+  // l'écran sous le zoom 0,95). Une bordure et un fond dessinés · `agrandir` l'épaissirait, `deborder` remplacerait sa
+  // bordure. Les pastilles passent à la ligne (`.tgl{gap:6px;flex-wrap:wrap}`) · la marge porte le pas des rangées à la cible.
+  { selecteur: '.tgchip', mode: 'zone', hauteur: 27, ligne: { rembourrage: 0, ecart: 6 }, motif: 'pastille d’un tag (« Inspiration », Bibliothèque) · 102 × 26, bordure et fond dessinés, rangées espacées de 6' },
   { selecteur: '.astrip-b', mode: 'agrandir', motif: 'retour à l’outil du bandeau Admin+ · 28 px' },
   { selecteur: '.amc', mode: 'agrandir', motif: 'case de la matrice des droits (Admin · Rôles & droits) · 76 × 30, 102 cases espacées de 4 px' },
   { selecteur: '.pal .res a', mode: 'agrandir', motif: 'entrée de la palette ⌘K (page, projet, action, thème) · 39 px' },
