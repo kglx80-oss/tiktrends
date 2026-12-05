@@ -12,7 +12,7 @@ import { CIBLE_TACTILE_PX, styleZoneTactile } from './cibles-tactiles';
  *     (`position: relative`) · sans cela, la zone utile retombait à ≈ 37 px.
  *
  * 2 · « Retirer cette règle » · une croix de 16 px dans une pastille de règle
- *     (`.pill{padding:4px 11px}`, texte de 12 px · 26 px de haut au banc). Une
+ *     (`.pill{padding:4px 11px}`, texte de 12 px · 26 à 27 px de haut). Une
  *     zone invisible de 44 px est centrée sur la croix · elle déborde de 14 px
  *     de chaque côté et de 9 px au-dessus et au-dessous de la pastille. Deux
  *     garde-fous ·
@@ -33,7 +33,13 @@ export function styleLienSeulTelephone(hauteurLigne: number = LIGNE_SITE_MARQUE_
   return { display: 'inline-block', position: 'relative', paddingTop: `${v}px`, paddingBottom: `${v}px`, marginTop: `-${v}px`, marginBottom: `-${v}px` };
 }
 
-/** La pastille d'une règle · 26 px de haut au banc ; sa croix « Retirer », 16 px ; l'écart de la pastille, 6 px. */
+/**
+ * La pastille d'une règle · 26 px dessinés par la feuille (4 + 4 de rembourrage,
+ * croix de 16, 2 de bordure) ; 27 mesurés au banc à 390 sur une pastille d'une
+ * ligne (le texte de 12 px arrondit), 62 sur une règle de trois lignes. On
+ * retient le plus petit (26) · l'écart des rangées vaut 18, et une pastille de
+ * 27 garde 1 px de marge. Sa croix « Retirer », 16 px ; l'écart de la pastille, 6 px.
+ */
 export const PASTILLE_REGLE = { hauteur: 26, croix: 16, ecart: 6 } as const;
 
 /** L'écart entre deux rangées de pastilles pour que leurs zones de 44 px ne se recouvrent pas. */
