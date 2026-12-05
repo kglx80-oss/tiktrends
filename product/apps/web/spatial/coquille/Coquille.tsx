@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, basOrbe, couchesCourtes, feuilleTelephone, margeDroiteApplication, panneauTelephone, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
+import { FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, basOrbe, couchesCourtes, fermerAuFocusSortant, fermerDansPanneau, feuilleTelephone, margeDroiteApplication, panneauTelephone, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
 import { railCookieString } from '../../lib/rail-preference';
 import { setActiveBrand } from '../../app/actions/brands';
 import { listerProjets } from '../../app/actions/studios/projets';
@@ -225,6 +225,7 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
   // redescendent, la feuille et les panneaux vont jusqu'au bas (`hauteur-courte`).
   const court = useEcranCourt();
   const cc = telephone && court ? couchesCourtes(orbe) : null;
+  const courtActif = cc !== null;
   useCiblesTactiles(telephone);
   // Au téléphone, la sous-navigation tient sur une rangée qui défile (la
   // feuille la ferait passer à la ligne · `.seg{flex-wrap:wrap}`).
@@ -332,6 +333,19 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
     document.addEventListener('mousedown', clic);
     return () => document.removeEventListener('mousedown', clic);
   }, [panneau]);
+  // Écran court · le panneau couvre son déclencheur · quand le focus le QUITTE pour une cible hors de lui
+  // (tabulation au-delà de sa dernière commande), il se ferme et rend le focus (`fermerAuFocusSortant`).
+  useEffect(() => {
+    if (!fermerDansPanneau({ court: courtActif, panneau })) return;
+    const el = document.getElementById(panneau === 'notifs' ? 'notif' : 'memenu');
+    if (!el) return;
+    const sortie = (e: FocusEvent) => {
+      const cible = e.relatedTarget instanceof Node ? e.relatedTarget : null;
+      if (fermerAuFocusSortant({ court: courtActif, panneau, cibleHorsPanneau: cible ? !el.contains(cible) : null })) fermer();
+    };
+    el.addEventListener('focusout', sortie);
+    return () => el.removeEventListener('focusout', sortie);
+  }, [courtActif, panneau, fermer]);
   // Le panneau ouvert reçoit le focus (lecteur d'écran, clavier).
   useEffect(() => {
     const id = panneau === 'notifs' ? 'notif' : panneau === 'profil' ? 'memenu' : panneau === 'marques' || panneau === 'modules' ? 'sheet' : null;
@@ -483,14 +497,15 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
       <section className="notif glass memenu" id="memenu" tabIndex={-1} hidden={panneau !== 'profil'} aria-label="Profil" style={{ background: FOND_SURCOUCHE_OPAQUE, ...(telephone ? { ...panneauTelephone(), ...cc?.panneau } : null) }}>
         {panneau === 'profil' && (
           <MenuProfil utilisateur={d.utilisateur} equipe={ouvert('/team') ? '/team' : null} forfaits={ouvert('/billing') ? '/billing' : null}
-            demarrage={d.demarrage ?? null} deconnexion={d.deconnexion} />
+            demarrage={d.demarrage ?? null} deconnexion={d.deconnexion} onFermer={fermerDansPanneau({ court: courtActif, panneau }) ? fermer : undefined} />
         )}
       </section>
 
       <section className="notif glass" id="notif" tabIndex={-1} hidden={panneau !== 'notifs'} aria-label="Notifications" style={{ background: FOND_SURCOUCHE_OPAQUE, ...(telephone ? { ...panneauTelephone(), ...cc?.panneau } : null) }}>
         {panneau === 'notifs' && (
           <VueNotifications items={notifs.items} nonLues={notifs.nonLues} filtre={filtre} maintenant={maintenant}
-            onFiltre={setFiltre} onToutLire={notifs.toutLire} onOuvrir={ouvrirNotif} onMarquer={notifs.marquer} />
+            onFiltre={setFiltre} onToutLire={notifs.toutLire} onOuvrir={ouvrirNotif} onMarquer={notifs.marquer}
+            onFermer={fermerDansPanneau({ court: courtActif, panneau }) ? fermer : undefined} />
         )}
       </section>
 

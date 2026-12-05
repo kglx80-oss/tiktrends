@@ -251,6 +251,63 @@ describe('Spatial · paysage, barres affichées (100svh = 290) · cloche, profil
   }
 });
 
+/** Ouvre un panneau de l'en-tête comme au doigt ou au clavier · le déclencheur a le focus, puis le clic. */
+async function ouvrir(bouton: '#bell' | '#me') {
+  const b = hote!.querySelector<HTMLElement>(bouton)!;
+  await act(async () => { b.focus(); b.click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+}
+const attendreTour = () => act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+
+describe('Spatial · écran court · le panneau couvre son déclencheur · on peut le fermer, et le focus n’en sort pas vers ce qu’il cache', () => {
+  for (const [bouton, id, nom] of [['#bell', 'notif', 'notifs'], ['#me', 'memenu', 'profil']] as const) {
+    it(`${id} · un bouton « Fermer » de 44 px dans l’en-tête · il ferme et rend le focus à ${bouton}`, async () => {
+      simulerEcran(667, 375);
+      await monter();
+      await ouvrir(bouton);
+      const panneau = document.getElementById(id)!;
+      expect(panneau.hidden, `${id} ouvert`).toBe(false);
+      const fermer = panneau.querySelector<HTMLButtonElement>(`header.nhd > button[data-fermer-panneau="${nom}"]`);
+      expect(fermer, `${id} · aucun bouton « Fermer » dans l’en-tête du panneau`).toBeTruthy();
+      expect(fermer!.getAttribute('aria-label')).toMatch(/^Fermer /);
+      expect([px(fermer!.style.width), px(fermer!.style.height)], 'cible tactile de 44 px').toEqual([44, 44]);
+      await act(async () => { fermer!.click(); });
+      await attendreTour();
+      expect(panneau.hidden, `${id} · le bouton n’a pas fermé le panneau`).toBe(true);
+      expect(document.activeElement, 'le focus revient au déclencheur').toBe(hote!.querySelector(bouton));
+    });
+
+    it(`${id} · le focus qui sort du panneau le ferme et revient à ${bouton} · dans le panneau, rien ne bouge`, async () => {
+      simulerEcran(740, 360);
+      await monter();
+      await ouvrir(bouton);
+      const panneau = document.getElementById(id)!;
+      const dedans = panneau.querySelector<HTMLElement>('a[href], button')!;
+      await act(async () => { dedans.focus(); });
+      await attendreTour();
+      expect(panneau.hidden, 'un focus DANS le panneau ne le ferme pas').toBe(false);
+      // Une tabulation au-delà · la cible suivante est sous le panneau (la recherche de l'en-tête).
+      await act(async () => { hote!.querySelector<HTMLElement>('#srch')!.focus(); });
+      await attendreTour();
+      expect(panneau.hidden, `${id} · le focus est parti sous le panneau, il est resté ouvert`).toBe(true);
+      expect(document.activeElement, 'le focus revient au déclencheur').toBe(hote!.querySelector(bouton));
+    });
+  }
+
+  for (const [largeur, hauteur] of [[390, 844], [1440, 900]] as const) {
+    it(`${largeur} × ${hauteur} · ni bouton « Fermer », ni fermeture au focus sortant (déclencheur visible)`, async () => {
+      simulerEcran(largeur, hauteur);
+      await monter();
+      await ouvrir('#bell');
+      const panneau = document.getElementById('notif')!;
+      expect(panneau.querySelector('[data-fermer-panneau]')).toBeNull();
+      await act(async () => { hote!.querySelector<HTMLElement>('#srch')!.focus(); });
+      await attendreTour();
+      expect(panneau.hidden, 'le comportement d’avant · le panneau reste ouvert').toBe(false);
+    });
+  }
+});
+
 describe('Spatial · portrait et bureau · RIEN ne change', () => {
   for (const [largeur, hauteur] of [[390, 844], [360, 740], [1440, 900], [1280, 800]] as const) {
     it(`${largeur} × ${hauteur} · ni rail, ni application, ni en-tête court · l’orbe garde sa valeur`, async () => {

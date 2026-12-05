@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BANDE_RAIL_BAS, CHROMES_PAYSAGE_BANC, CHROME_PAYSAGE_MEDIAN, COUCHES_BASSES as C, EXCEPTIONS_PAYSAGE, MEDIA_ECRAN_COURT, MESURES_PAYSAGE, PART_CONTENU_MIN, SEUIL_HAUTEUR_COURTE,
-  couchesCourtes, ecranCourt, partContenu,
+  couchesCourtes, ecranCourt, fermerAuFocusSortant, fermerDansPanneau, partContenu,
 } from '../src';
 
 /**
@@ -87,5 +87,20 @@ describe('écran court · les couches', () => {
     expect(a.barreAction.bottom).toBe(a.orbe.bottom);
     expect('paddingRight' in a.app).toBe(true);
     expect('paddingRight' in b.app).toBe(false);
+  });
+});
+
+describe('écran court · fermer un panneau qui couvre son déclencheur', () => {
+  it('le bouton « Fermer » · écran court ET panneau de l’en-tête (cloche, profil), jamais ailleurs', () => {
+    expect(fermerDansPanneau({ court: true, panneau: 'notifs' })).toBe(true);
+    expect(fermerDansPanneau({ court: true, panneau: 'profil' })).toBe(true);
+    for (const panneau of ['marques', 'modules', 'jarvis', 'raccourcis', null]) expect(fermerDansPanneau({ court: true, panneau }), String(panneau)).toBe(false);
+    expect(fermerDansPanneau({ court: false, panneau: 'notifs' })).toBe(false);
+  });
+  it('le focus sortant · ferme vers une cible hors du panneau, jamais vers rien ni dedans, jamais hors écran court', () => {
+    expect(fermerAuFocusSortant({ court: true, panneau: 'notifs', cibleHorsPanneau: true })).toBe(true);
+    expect(fermerAuFocusSortant({ court: true, panneau: 'notifs', cibleHorsPanneau: false })).toBe(false);
+    expect(fermerAuFocusSortant({ court: true, panneau: 'profil', cibleHorsPanneau: null })).toBe(false);
+    expect(fermerAuFocusSortant({ court: false, panneau: 'profil', cibleHorsPanneau: true })).toBe(false);
   });
 });

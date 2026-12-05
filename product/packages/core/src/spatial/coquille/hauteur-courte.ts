@@ -284,3 +284,41 @@ export const STYLE_EN_TETE_COURT = {
   outils: { gridColumn: '2', gridRow: '1 / span 2', gap: '6px' },
   recherche: { display: 'grid', placeContent: 'center', padding: '0', borderRadius: '50%', color: 'var(--fg)' },
 } as const satisfies Record<string, Readonly<Record<string, string>>>;
+
+/**
+ * Les panneaux de l'en-tête sur un écran court · ils passent PAR-DESSUS
+ * l'en-tête (`PANNEAU_HAUT_COURT`) et couvrent la cloche et l'avatar qui les
+ * ont ouverts · au toucher, rien dans le panneau ne le fermait, et une
+ * tabulation au-delà de sa dernière commande atteignait les éléments cachés
+ * dessous. Sur un écran court seulement (le portrait et le bureau gardent
+ * leur déclencheur visible) ·
+ *  · un bouton « Fermer » dans l'en-tête du panneau, cible de 44 px ;
+ *  · le panneau se ferme quand le focus le QUITTE pour une cible hors de lui
+ *    (une perte de focus sans cible · clic sur du vide, fenêtre quittée · ne
+ *    ferme rien) ; le focus revient au déclencheur.
+ */
+export type PanneauEnTete = 'notifs' | 'profil';
+
+/** Les panneaux de l'en-tête · ceux qui couvrent leur déclencheur sur un écran court. */
+export function estPanneauEnTete(p: string | null | undefined): p is PanneauEnTete {
+  return p === 'notifs' || p === 'profil';
+}
+
+/** Le bouton « Fermer » s'affiche-t-il dans ce panneau ? */
+export function fermerDansPanneau(e: { court: boolean; panneau: string | null | undefined }): boolean {
+  return e.court && estPanneauEnTete(e.panneau);
+}
+
+/** Le focus quitte le panneau · faut-il le fermer ? `cibleHorsPanneau` · `null` quand le focus ne va nulle part. */
+export function fermerAuFocusSortant(e: { court: boolean; panneau: string | null | undefined; cibleHorsPanneau: boolean | null }): boolean {
+  return fermerDansPanneau(e) && e.cibleHorsPanneau === true;
+}
+
+/** Le libellé du bouton, par panneau · le nom accessible dit ce qu'il ferme. */
+export const LIBELLE_FERMER_PANNEAU: Record<PanneauEnTete, string> = { notifs: 'Fermer les notifications', profil: 'Fermer le profil' };
+
+/** Le bouton « Fermer » · rond, cible tactile de 44 px, aligné à droite dans l'en-tête du panneau. */
+export const STYLE_FERMER_PANNEAU = {
+  width: `${ENTREE_RAIL_PX}px`, height: `${ENTREE_RAIL_PX}px`, flex: 'none', marginLeft: 'auto', borderRadius: '50%',
+  border: '1px solid var(--edge2)', background: 'var(--glass2)', color: 'var(--fg)', display: 'grid', placeContent: 'center', cursor: 'pointer', padding: '0',
+} as const;
