@@ -5,15 +5,15 @@ import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { sousNavResultats } from '@tiktrends/core';
+import { MESURE_DECISIONS_TELEPHONE, sousNavResultats } from '@tiktrends/core';
 
 /**
  * « À décider » au téléphone · relevé n° 2, G-D. Sur `main` 6cb383ab, la ligne
  * d'une décision reprenait la grille `.tl .ev` de la maquette
  * (`auto minmax(0,1fr) auto`) sans règle téléphone · la pastille et les trois
  * gestes gardaient leur largeur, le titre s'écrivait un mot par ligne
- * (« Valider / le / verdict / de B2 / v1 »). Mesures · `decisions-telephone`
- * (noyau).
+ * (« Valider / le / verdict / de B2 / v1 »). Mesures · `MESURE_DECISIONS_TELEPHONE`
+ * (`decisions-telephone`, noyau), relues ci-dessous.
  *
  * On MONTE l'écran, téléphone simulé (`matchMedia`), et on lit le style de
  * chaque ligne · une seule colonne, la pastille à sa largeur, les gestes sous
@@ -57,6 +57,17 @@ describe('« À décider » · la cause, dans la feuille de la maquette', () => 
     // Les seules règles de la feuille sur `.tl .ev` · la grille et le filet de la première ligne, hors de toute media.
     const regles = css.match(/[^{}]*\.tl \.ev[^{}]*\{/g)!.map((r) => r.trim());
     expect(regles, 'une règle de la feuille touche désormais `.tl .ev` (téléphone ?) · le correctif en ligne est peut-être en trop').toEqual(['.tl .ev{', '.tl .ev:first-child{']);
+  });
+});
+
+describe('« À décider » · la mesure du banc, écrite dans le noyau', () => {
+  it('avant · colonne du titre à 0 px (un mot par ligne) ; après · le titre sur une ligne, à 390 et 360', () => {
+    for (const [ecran, m] of Object.entries(MESURE_DECISIONS_TELEPHONE)) {
+      expect(m.avant.colonneTitre, `${ecran} · la mesure d’avant ne montre plus le défaut`).toBe(0);
+      expect(Math.min(...m.avant.lignesTitre), `${ecran} · avant, un mot par ligne`).toBeGreaterThan(1);
+      expect(m.apres.colonneTitre, `${ecran} · après, la colonne du titre reste vide`).toBeGreaterThan(200);
+      expect(m.apres.lignesTitre, `${ecran} · après, un titre court tient sur une ligne`).toEqual([1, 1]);
+    }
   });
 });
 
