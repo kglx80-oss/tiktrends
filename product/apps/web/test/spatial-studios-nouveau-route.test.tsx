@@ -11,17 +11,23 @@ vi.mock('../lib/brands', () => ({ getActiveBrand: async () => ({ id: 'b1', name:
 vi.mock('../lib/access', () => ({ effectiveAccess: () => ({}) }));
 vi.mock('../lib/rbac', () => ({ FEATURES: [{ key: 'adsmap' }], canAccess: () => true, roleAtLeast: () => true }));
 vi.mock('../lib/studios/sources/acces', () => ({ gardeSources: async () => ({ ok: true, ctx: { workspaceId: 'w', marques: ['b1','b2'], permissions: { espace: new Set(['studio.read','studio.propose']) } }, veilleOuverte: true }) }));
-vi.mock('../lib/studios/interrupteurs', () => ({ refusCapacite: async () => null }));
+vi.mock('../lib/studios/interrupteurs', () => ({ refusCapacite: async () => null, etatInterrupteurs: async () => ({ actif: (c: string) => c !== 'style_automatique' }) }));
 vi.mock('../lib/studios/sources/sources', () => ({ chargerSources: h.sources }));
 vi.mock('../lib/adsmap-marque', () => ({ adsDeLaMarque: h.portee }));
 vi.mock('../app/actions/adsmap-verdict', () => ({ adDetailAction: h.detail }));
 vi.mock('../app/actions/studios/assistant', () => ({ ouvrirAssistantProjet: h.ouvrir }));
 vi.mock('../spatial/vues/studios/NouveauProjet', () => ({ NouveauProjet: () => null }));
 import Page from '../app/(spatial)/sp/studio/projets/nouveau/page';
+import { stylesPublics } from '../lib/studios/styles';
 const ref = '00000000-0000-4000-8000-000000000001';
 beforeEach(() => { vi.clearAllMocks(); h.ouvrir.mockResolvedValue({ ok: true, props: { etat: { etat: 'pret' }, personas: [], produits: [], initial: { type: 'image', titre: '', intention: '' } } }); });
 it('le départ sans contexte rejoint le même assistant, sans écriture', async () => {
  const r: any = await Page({ searchParams: Promise.resolve({ type: 'image' }) }); expect(r.props.contexte).toMatchObject({ depart: null, references: [] }); expect(h.sources).not.toHaveBeenCalled(); expect(h.detail).not.toHaveBeenCalled();
+});
+it('L2 · l’étape Direction reçoit la liste PUBLIQUE des styles (sans texte) et l’état réel de l’interrupteur style_automatique', async () => {
+ const r: any = await Page({ searchParams: Promise.resolve({ type: 'image' }) });
+ expect(r.props.styles).toEqual({ liste: stylesPublics(), automatique: false });
+ for (const s of r.props.styles.liste) expect(Object.keys(s).sort()).toEqual(['id', 'libelle', 'modes', 'version']);
 });
 it('la référence du lien est relue dans la marque active et transmise avec son identifiant', async () => {
  h.sources.mockResolvedValue({ ok: true, sources: [{ annonceur: 'Annonce réelle' }] });

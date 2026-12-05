@@ -18,7 +18,7 @@ import { RECETTES_STYLE_PACK } from '../src/studios/styles/catalogue';
 const SRC = resolve(__dirname, '..', 'src');
 const DOSSIER_STYLES = join(SRC, 'studios', 'styles');
 /** Modules de `studios/styles/` qui ne portent aucun texte de style · seuls admis dans le baril. */
-const SANS_TEXTE = ['forme.ts'];
+const SANS_TEXTE = ['forme.ts', 'resolution.ts'];
 /** Le texte des 14 directions artistiques · hors du baril lui aussi (seuls clés et libellés y restent, `ad-directions-publiques.ts`). */
 const FRAGMENTS_DIRECTIONS = join(SRC, 'ad-directions.ts');
 const SECRETS = [

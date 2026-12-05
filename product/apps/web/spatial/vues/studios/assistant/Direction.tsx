@@ -2,9 +2,10 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import {
-  changementStyleManuel, demandeDirectionDepuisBrief, ligneTexte, lireLigneTexte, palettePastilles,
+  cartesStyle, changementStyleCatalogue, changementStyleManuel, refStyle, demandeDirectionDepuisBrief, ligneTexte, lireLigneTexte, palettePastilles,
+  phraseLaisserChoisir, styleProposePourAngle,
   ALLOWED_PATHS_BRIEF, OBJECTIF_MAX,
-  type BriefCanonique, type ChangementPatch,
+  type BriefCanonique, type ChangementPatch, type RefStyleBrief, type StylePublic,
 } from '@tiktrends/core';
 import { appliquerProposition, creerPropositionManuelle, inspecterProposition } from '../../../../app/actions/studios/propositions';
 import type { CyclePropositionsBrief } from '../../../../lib/studios/propositions/use-propositions-brief';
@@ -20,13 +21,26 @@ import { PropositionsBrief, RetourCycle } from './PropositionsBrief';
  *    UNE proposition manuelle puis l'applique (gratuit, sans appel IA) · une
  *    réponse perdue n'est jamais rejouée à l'aveugle : on relit d'abord ;
  *  · « Proposer une autre direction » · Jarvis (`proposerBrief`), payant, coût
- *    affiché AVANT le bouton · relu puis appliqué par un geste.
+ *    affiché AVANT le bouton · relu puis appliqué par un geste ;
+ *  · lot L2 · « Style du catalogue » · une carte par style de l'agence (libellé
+ *    et repère de mode, JAMAIS le texte du style · la liste publique vient du
+ *    serveur, `stylesPublics`), le style proposé pour l'angle en tête
+ *    (« Proposé pour cet angle »), et « Laisser choisir ». Le choix s'écrit
+ *    dans `brief.styleRef` avec le reste de la direction, gratuit.
  */
 
 export interface EnregistrementDirection { enregistrer: () => Promise<boolean>; peutFermer: () => boolean }
 
-export function Direction({ brief, cycle, onApplied, apercuProduitUrl, enregistrementRef, projectId, baseVersionId, onRelire, paletteMarque }: {
+/** Lot L2 · ce que le serveur passe à l'étape · la liste PUBLIQUE des styles et l'état de l'interrupteur `style_automatique`. */
+export interface StylesDirection { liste: readonly StylePublic[]; automatique: boolean }
+
+/** Le mode n'est choisi qu'au devis · le style proposé doit partir dans les deux modes image. */
+const MODES_IMAGE = ['entiere', 'calques'] as const;
+
+export function Direction({ brief, cycle, onApplied, apercuProduitUrl, enregistrementRef, projectId, baseVersionId, onRelire, paletteMarque, styles }: {
   onRelire?: () => Promise<boolean>;
+  /** Lot L2 · les cartes de style · absent (vidéo, texte), la section n'est pas montrée. */
+  styles?: StylesDirection;
   /** Lot 8 · couleurs de la fiche de la marque · absent, les pastilles ne sont pas montrées. */
   paletteMarque?: readonly string[];
   enregistrementRef?: Ref<EnregistrementDirection>;
@@ -51,6 +65,14 @@ export function Direction({ brief, cycle, onApplied, apercuProduitUrl, enregistr
   useEffect(() => { setStyle(brief.styleIntent); }, [brief.styleIntent]);
   useEffect(() => { setAccroche(accrocheRelue); }, [accrocheRelue]);
   useEffect(() => { setCta(ctaRelu); }, [ctaRelu]);
+  // Lot L2 · le choix local est une référence COMPLÈTE (identifiant ET version) · une version montée au
+  // catalogue depuis le choix n'est réécrite qu'après un clic sur la carte, jamais à l'ouverture.
+  const idRelu = brief.styleRef?.id ?? null;
+  const versionRelue = brief.styleRef?.version ?? null;
+  const styleRelu = idRelu !== null && versionRelue !== null ? { id: idRelu, version: versionRelue } : null;
+  const [styleChoisi, setStyleChoisi] = useState<RefStyleBrief | null>(styleRelu);
+  useEffect(() => { setStyleChoisi(idRelu !== null && versionRelue !== null ? { id: idRelu, version: versionRelue } : null); }, [idRelu, versionRelue]);
+  const changementCatalogue = styles ? changementStyleCatalogue(brief, styleChoisi, styles.liste) : null;
 
   const texteManuel = (type: 'hook' | 'cta', texte: string): ChangementPatch => {
     const index = type === 'hook' ? indexAccroche : indexCta;
@@ -99,7 +121,7 @@ export function Direction({ brief, cycle, onApplied, apercuProduitUrl, enregistr
     finally { verrouSauvegarde.current = false; setSauvegarde(false); }
   }
 
-  const modifiee = concept !== (brief.concept ?? '') || style !== (brief.styleIntent ?? '') || accroche !== accrocheRelue || cta !== ctaRelu;
+  const modifiee = concept !== (brief.concept ?? '') || style !== (brief.styleIntent ?? '') || accroche !== accrocheRelue || cta !== ctaRelu || changementCatalogue !== null;
   useImperativeHandle(enregistrementRef, () => ({
     peutFermer: () => {
       if (!modifiee && !verrouSauvegarde.current && !cycle.occupe && !sauvegardeIncertaine.current) return true;
@@ -116,6 +138,7 @@ export function Direction({ brief, cycle, onApplied, apercuProduitUrl, enregistr
       const changes: ChangementPatch[] = [];
       if (concept !== (brief.concept ?? '')) changes.push({ op: typeof brief.concept === 'string' ? 'replace' : 'add', path: '/brief/concept', newValue: concept.trim().slice(0, OBJECTIF_MAX), reason: 'Concept validé à la main' });
       if (style !== (brief.styleIntent ?? '')) changes.push(changementStyleManuel(style));
+      if (changementCatalogue) changes.push(changementCatalogue);
       // Accroche et CTA partagent `texts` · une seule valeur, aucun champ n'écrase l'autre.
       if (accroche !== accrocheRelue || cta !== ctaRelu) {
         const texts = [...brief.texts];
@@ -171,7 +194,7 @@ export function Direction({ brief, cycle, onApplied, apercuProduitUrl, enregistr
             {modifiee && (
               <div className="kc">
                 <button className="btn sm" type="button" disabled={sauvegarde || occupe || !!operation.current?.appliquee || (sauvegardeIncertaine.current && !!operation.current?.propositionId)} onClick={() => {
-                  setConcept(brief.concept ?? ''); setStyle(brief.styleIntent ?? ''); setAccroche(accrocheRelue); setCta(ctaRelu); setErreurSauvegarde('');
+                  setConcept(brief.concept ?? ''); setStyle(brief.styleIntent ?? ''); setAccroche(accrocheRelue); setCta(ctaRelu); setStyleChoisi(styleRelu); setErreurSauvegarde('');
                   operation.current = null; sauvegardeIncertaine.current = false; setLectureNecessaire(false);
                 }}>Annuler mes modifications</button>
               </div>
@@ -231,6 +254,39 @@ export function Direction({ brief, cycle, onApplied, apercuProduitUrl, enregistr
             <p className="faint" style={{ fontSize: '11.5px' }}>{enregistrementRef ? '« Valider la direction » enregistre tes modifications, sans appel IA, gratuit.' : 'Ces modifications restent des propositions jusqu’à leur validation ci-dessous.'}</p>
           </div>
         </div>
+
+        {styles && styles.liste.length > 0 && (() => {
+          const propose = styleProposePourAngle(brief, MODES_IMAGE, styles.liste);
+          const carte = { minHeight: 44, gridTemplateColumns: 'minmax(0, 1fr)', alignItems: 'start' } as const;
+          return (
+            <section aria-label="Style du catalogue" data-zone="styles-catalogue" style={{ marginTop: 22 }}>
+              <h2 style={{ marginBottom: 6 }}>Style du catalogue</h2>
+              <p className="faint" style={{ fontSize: '11.5px', marginBottom: 12 }}>Les styles de l’agence · le style retenu vaut pour tout le projet, et la charte de ta marque reste prioritaire.</p>
+              <div role="radiogroup" aria-label="Style du projet" className="opts" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))' }}>
+                <button type="button" role="radio" className="opt" aria-checked={styleChoisi === null} data-style="laisser-choisir" style={carte} onClick={() => setStyleChoisi(null)}>
+                  <span className="t"><strong>Laisser choisir</strong><small>{phraseLaisserChoisir({ automatique: styles.automatique, propose })}</small></span>
+                </button>
+                {cartesStyle(styles.liste, propose).map((c) => {
+                  const coche = styleChoisi?.id === c.style.id;
+                  const change = coche && styleChoisi.version !== c.style.version;
+                  return (
+                    <button key={c.style.id} type="button" role="radio" className="opt" aria-checked={coche} data-style={c.style.id} data-propose={c.propose ? 'oui' : undefined} style={carte} onClick={() => setStyleChoisi(refStyle(c.style))}>
+                      <span className="t">
+                        {c.propose && <span className="pill" data-mention="propose" style={{ justifySelf: 'start', marginBottom: 4 }}><Ic n="spark" />Proposé pour cet angle</span>}
+                        <strong>{c.style.libelle}</strong>
+                        <small>{c.repere}</small>
+                        {change && <small data-mention="style-change" style={{ color: 'var(--fg)' }}>Ce style a changé depuis ton choix · clique la carte pour reprendre sa version actuelle.</small>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {styleChoisi && !styles.liste.some((s) => s.id === styleChoisi.id) && (
+                <p className="faint" role="status" data-mention="style-retire" style={{ fontSize: '11.5px', marginTop: 8 }}>Le style choisi pour ce projet n’est plus au catalogue de l’agence · choisis-en un autre, ou laisse choisir.</p>
+              )}
+            </section>
+          );
+        })()}
 
         <section aria-label="Autre direction" style={{ marginTop: 22 }}>
           <h2 style={{ marginBottom: 10 }}>Autre direction · Jarvis</h2>

@@ -16,6 +16,8 @@ const INTERDITS = [
   'violationsCatalogueStyles', 'VERSIONS_DIRECTIONS', 'FORMAT_BLOC_STYLE', 'MODES_STYLE',
   // L3 · ce qui lit le catalogue pour figer, recalculer ou choisir un style.
   'figerStyle', 'figerRef', 'motifStyleNonRecalcule', 'styleAFiger', 'CATALOGUE_STYLES_SERVEUR',
+  // L2 · la liste publique des styles se construit depuis le catalogue · serveur seulement.
+  'stylesPublics',
   // Le texte des 14 directions artistiques (`ad-directions.ts`).
   'AD_DIRECTIONS', 'directionByKey',
 ];
@@ -30,6 +32,25 @@ describe('L1 · le catalogue des styles n’est pas exporté par le baril du noy
   it('les modules serveur, eux, les exposent', async () => {
     const serveur = [...Object.keys(await import('../lib/studios/styles')), ...Object.keys(await import('../lib/studios/directions'))];
     for (const nom of INTERDITS) expect(serveur, `« ${nom} » absent des modules serveur`).toContain(nom);
+  });
+});
+
+describe('L2 · la liste des styles passée au client ne porte aucun texte de style', () => {
+  it('stylesPublics · identifiant, version, libellé et modes seulement · aucun fragment, aucune indication', async () => {
+    const { stylesPublics, CATALOGUE_STYLES, RECETTES_STYLE_PACK } = await import('../lib/studios/styles');
+    const { AD_DIRECTIONS } = await import('../lib/studios/directions');
+    const liste = stylesPublics();
+    expect(liste).toHaveLength(CATALOGUE_STYLES.length);
+    for (const s of liste) expect(Object.keys(s).sort(), s.id).toEqual(['id', 'libelle', 'modes', 'version']);
+    const json = JSON.stringify(liste);
+    const secrets = [
+      ...CATALOGUE_STYLES.flatMap((s) => Object.values(s.fragments).filter((t): t is string => typeof t === 'string')),
+      ...AD_DIRECTIONS.map((d) => d.hint),
+      ...RECETTES_STYLE_PACK.flatMap((r) => [r.material, r.lighting, r.composition]),
+    ];
+    expect(secrets.length).toBeGreaterThan(80);
+    const fuites = secrets.filter((t) => json.includes(t) || Array.from({ length: Math.max(0, t.length - 23) }, (_, i) => t.slice(i, i + 24)).some((f) => json.includes(f)));
+    expect(fuites, 'texte de style dans la liste publique').toEqual([]);
   });
 });
 
