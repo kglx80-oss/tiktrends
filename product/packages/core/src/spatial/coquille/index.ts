@@ -7,6 +7,7 @@ export * from './sous-nav-defilante';
 export * from './raccourcis';
 export * from './en-tete';
 export * from './couches-basses';
+export * from './hauteur-courte';
 export * from './lecture-jarvis';
 export * from './cibles-sous-zoom';
 export * from './cibles-isolees';
