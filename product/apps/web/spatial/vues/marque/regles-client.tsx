@@ -2,9 +2,15 @@
 
 import { useRef, useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { ajouterRegleMarque, lireReglesMarque, reglesParType, retirerRegleMarque, TYPES_REGLE_MARQUE, type TypeRegleMarque } from '@tiktrends/core';
+import { ATTRIBUT_ZONE_TACTILE, CIBLE_TACTILE_PX, ajouterRegleMarque, lireReglesMarque, reglesParType, retirerRegleMarque, styleZoneTactile, TYPES_REGLE_MARQUE, type TypeRegleMarque } from '@tiktrends/core';
 import { useSpatial } from '../../coquille/contexte';
-import { Ic, Lien } from '../../communs';
+import { Ic, Lien, useTelephone } from '../../communs';
+
+/** L'écart entre le texte d'une règle et sa croix « Retirer » (px), et la croix elle-même (icône de 16 px, mesurée au banc). */
+const ECART_PASTILLE = 6;
+const CROIX_PX = 16;
+/** Au téléphone · la zone de 44 px déborde de (44 − 16) / 2 = 14 px autour de la croix · cet écart, elle ne mord pas sur le texte. */
+const ECART_RETIRER_TELEPHONE = (CIBLE_TACTILE_PX - CROIX_PX) / 2;
 
 /**
  * Le formulaire « Ajouter une règle » et la liste des règles actives · lues et
@@ -23,6 +29,10 @@ export function ReglesMarque({ texte, enregistrer, raison, jarvis, sources, issu
   issues?: readonly string[];
 }) {
   const { toast } = useSpatial();
+  // « Retirer » · une croix de 16 px dans la pastille · au téléphone, une zone tactile invisible de 44 px centrée sur elle
+  // (`styleZoneTactile`). Elle déborde de 14 px de chaque côté · l'écart avec le texte de la règle passe de 6 à 14 px
+  // (`ECART_RETIRER_TELEPHONE`), pour qu'un doigt posé sur le texte ne retire jamais la règle.
+  const telephone = useTelephone();
   const router = useRouter();
   const [type, setType] = useState<TypeRegleMarque>('ban');
   const [actuel, setActuel] = useState(texte);
@@ -84,12 +94,14 @@ export function ReglesMarque({ texte, enregistrer, raison, jarvis, sources, issu
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {R.length === 0 && <span className="faint" style={{ fontSize: '12.5px' }}>Aucune règle</span>}
                   {R.map((r) => (
-                    <span key={r.ligne} className={`pill ${x.classe}`.trim()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'normal' }}>
+                    <span key={r.ligne} className={`pill ${x.classe}`.trim()} style={{ display: 'inline-flex', alignItems: 'center', gap: ECART_PASTILLE, whiteSpace: 'normal' }}>
                       {r.texte}
                       {depuisApprentissage.has(norme(r.texte)) && <span className="faint" data-origine="apprentissage" style={{ fontSize: '11px' }}>· d’un apprentissage</span>}
                       <button type="button" aria-label="Retirer cette règle" disabled={!enregistrer || encours} title={!enregistrer ? raison ?? undefined : undefined}
                         onClick={() => ecrire(retirerRegleMarque(actuel, r.ligne), `Règle retirée · ${r.texte}`)}
-                        style={{ all: 'unset', cursor: 'pointer', display: 'grid', placeItems: 'center', opacity: 0.7 } as React.CSSProperties}><Ic n="x" /></button>
+                        style={{ all: 'unset', cursor: 'pointer', display: 'grid', placeItems: 'center', opacity: 0.7, ...(telephone ? { position: 'relative', marginLeft: ECART_RETIRER_TELEPHONE - ECART_PASTILLE } : {}) } as React.CSSProperties}>
+                        <Ic n="x" />{telephone && <span {...{ [ATTRIBUT_ZONE_TACTILE]: '' }} aria-hidden="true" style={styleZoneTactile()} />}
+                      </button>
                     </span>
                   ))}
                 </div>

@@ -75,7 +75,7 @@ describe('Spatial · cibles tactiles (règles)', () => {
 
   it('une case dessinée (`zone`) ne reçoit ni taille, ni bordure, ni fond · seule une ligne trop serrée lui donne une marge verticale', () => {
     const zones = PRIMITIVES_TACTILES.filter((p) => p.mode === 'zone');
-    expect(zones.map((p) => p.selecteur)).toEqual(['.jx', '.dchk', '.dtr .dchk']);
+    expect(zones.map((p) => p.selecteur)).toEqual(['.jx', '.dstar', '.dtr .dstar', '.dchk', '.dtr .dchk']);
     for (const z of [1, ...Object.values(ZOOM_VUE_SECTION)]) {
       for (const p of zones) expect(Object.keys(styleCibleTactile(p, z)).filter((k) => !/^margin(Top|Bottom)$/.test(k)), `${p.selecteur} · le dessin changerait`).toEqual([]);
     }
@@ -83,6 +83,8 @@ describe('Spatial · cibles tactiles (règles)', () => {
     expect(styleCibleTactile(grille, 0.95), 'la carte de la grille n’est pas une ligne').toEqual({});
     const liste = zones.find((p) => p.selecteur === '.dtr .dchk')!;
     expect(styleCibleTactile(liste, 0.95), 'Bibliothèque (0,95) · lignes de 42 + 4 · 47 voulus').toEqual({ marginTop: '4.5px', marginBottom: '4.5px' });
+    expect(styleCibleTactile(zones.find((p) => p.selecteur === '.dstar')!, 0.95), '« … » de la carte n’est pas une ligne').toEqual({});
+    expect(styleCibleTactile(zones.find((p) => p.selecteur === '.dtr .dstar')!, 0.95), '« … » d’une ligne · 28 px dans une ligne de 42 + 4').toEqual({ marginTop: '1.5px', marginBottom: '1.5px' });
   });
 
   it('le pas d’une ligne (2 rembourrages + boîte de marge de la case + écart) atteint la cible À L’ÉCRAN sous chaque zoom', () => {

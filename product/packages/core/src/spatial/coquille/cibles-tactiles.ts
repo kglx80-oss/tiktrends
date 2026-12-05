@@ -126,6 +126,11 @@ export const PRIMITIVES_TACTILES: readonly PrimitiveTactile[] = [
   { selecteur: '.pill', mode: 'agrandir', motif: 'pastille cliquable « Ouvrir la fiche », « Cibler Jarvis » (fiche projet) · 27 px' },
   { selecteur: '.jx', mode: 'zone', hauteur: 24, motif: 'geste « Renommer » d’une conversation (Jarvis) · rond de 24 × 24 posé en absolu sur la ligne, dessin gardé' },
   { selecteur: '.jact', mode: 'agrandir', motif: 'geste « Copier » sous une réponse de Jarvis (écran et tiroir) · 78 × 25' },
+  // Relevé n° 2 (G9) · les cibles encore sous 44 px une fois les zones étendues comptées.
+  { selecteur: '.itsteps button', mode: 'agrandir', motif: 'étape de « Nouvelle itération » (`ol.itsteps`) · 42 px' },
+  { selecteur: '.bladd', mode: 'agrandir', motif: '« Ajouter une hypothèse » de la Boucle · 188 × 36 (34 sous le zoom de Résultats)' },
+  { selecteur: '.dstar', mode: 'zone', hauteur: 28, motif: 'menu « … » d’une carte de fichier (Bibliothèque) · rond de 28 × 28 en coin de carte, 27 à l’écran, dessin gardé' },
+  { selecteur: '.dtr .dstar', mode: 'zone', hauteur: 28, ligne: { rembourrage: 6, ecart: 4 }, motif: 'menu « … » d’une ligne de la liste (Bibliothèque) · 28 × 28 dans une ligne de 42 espacée de 4' },
   { selecteur: '.xtabs button', mode: 'agrandir', motif: 'onglets « Toutes les pubs / Tendance / Suivies » (Pubs du moment) · 26 px' },
   { selecteur: '.xfc', mode: 'agrandir', motif: 'tri et filtres (Pubs du moment) · 29 à 31 px' },
   { selecteur: '.xi', mode: 'agrandir', motif: 'icône « Sauvegarder » d’une carte (Pubs du moment) · 32 × 32' },
