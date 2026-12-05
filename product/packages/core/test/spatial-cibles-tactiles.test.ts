@@ -118,3 +118,25 @@ describe('Spatial · cibles tactiles (règles)', () => {
     for (const s of ['a[href]', 'button', 'select', 'textarea', 'summary', '[role=switch]', '[role=tab]']) expect(SELECTEUR_INTERACTIF.split(',')).toContain(s);
   });
 });
+
+describe('Cibles isolées · site d’une marque et « Retirer cette règle » (relecture de #1189)', () => {
+  it('le lien du site · 13 + 2 × 16 ≥ 44, marges négatives égales, et devant les compteurs', async () => {
+    const { styleLienSeulTelephone, LIGNE_SITE_MARQUE_PX } = await import('../src');
+    const s = styleLienSeulTelephone();
+    expect(LIGNE_SITE_MARQUE_PX + 2 * parseFloat(s.paddingTop!)).toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
+    expect([s.paddingBottom, s.marginTop, s.marginBottom]).toEqual([s.paddingTop, `-${s.paddingTop}`, `-${s.paddingTop}`]);
+    expect(s.position, 'sans `relative`, le `small` suivant passe devant la zone').toBe('relative');
+  });
+
+  it('« Retirer » · la zone ne mord ni sur le texte de la règle, ni sur la zone de la rangée voisine', async () => {
+    const { styleRetirerTelephone, PASTILLE_REGLE, ecartRangeesPastilles } = await import('../src');
+    const r = styleRetirerTelephone();
+    const deborde = (CIBLE_TACTILE_PX - PASTILLE_REGLE.croix) / 2;
+    expect(PASTILLE_REGLE.ecart + parseFloat(r.croix.marginLeft!), 'la zone mord sur le texte').toBeGreaterThanOrEqual(deborde);
+    const pas = PASTILLE_REGLE.hauteur + parseFloat(r.rangee.rowGap!);
+    expect(pas, 'deux zones de 44 px de rangées voisines se chevauchent').toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
+    expect(ecartRangeesPastilles(26, 6, 44)).toBe(18);
+    expect(ecartRangeesPastilles(50, 6, 44), 'une pastille assez haute garde son écart').toBe(6);
+    expect(r.zone.width).toBe(`${CIBLE_TACTILE_PX}px`);
+  });
+});

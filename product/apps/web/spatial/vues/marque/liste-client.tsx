@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { CIBLE_TACTILE_PX, colonnesGrilleMarques, styleGrilleMarques, styleLienEnLigne, type CarteMarque } from '@tiktrends/core';
+import { colonnesGrilleMarques, styleGrilleMarques, styleLienSeulTelephone, type CarteMarque } from '@tiktrends/core';
 import { useSpatial } from '../../coquille/contexte';
 import { Ic, useTelephone } from '../../communs';
 
@@ -25,21 +25,19 @@ export function RendreActive({ id, nom, choisir }: { id: string; nom: string; ch
   );
 }
 
-/** La ligne du site d'une carte de marque · `small` à 11,5 px, 13 px de haut (mesuré au banc, 390 et 360). */
-const LIGNE_SITE_PX = 13;
-
 /**
  * Le site d'une marque, SEUL dans sa ligne de la carte (`small`) · ni lien de
  * phrase (la coquille n'étend que ceux-là), ni bouton · 185 × 13 au téléphone
- * (relevé n° 2). Au téléphone, sa zone s'étend en hauteur jusqu'à la cible
- * (rembourrage et marge négative, `styleLienEnLigne`) · le texte ne bouge pas,
- * la carte non plus. Au bureau, le lien de la maquette, sans style.
+ * (relevé n° 2). Au téléphone, sa zone s'étend en hauteur jusqu'à la cible et
+ * passe devant les compteurs qui la suivent (`styleLienSeulTelephone`, noyau) ·
+ * le texte ne bouge pas, la carte non plus. Au bureau, le lien de la maquette,
+ * sans style.
  */
 export function LienSite({ domaine, children }: { domaine: string; children: ReactNode }) {
   const telephone = useTelephone();
   return (
     <a href={`https://${domaine}`} target="_blank" rel="noopener noreferrer nofollow" data-site=""
-      style={telephone ? { display: 'inline-block', ...styleLienEnLigne(LIGNE_SITE_PX, CIBLE_TACTILE_PX) } : undefined}>{children}</a>
+      style={telephone ? styleLienSeulTelephone() : undefined}>{children}</a>
   );
 }
 

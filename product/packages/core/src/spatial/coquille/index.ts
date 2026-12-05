@@ -9,3 +9,4 @@ export * from './en-tete';
 export * from './couches-basses';
 export * from './lecture-jarvis';
 export * from './cibles-sous-zoom';
+export * from './cibles-isolees';

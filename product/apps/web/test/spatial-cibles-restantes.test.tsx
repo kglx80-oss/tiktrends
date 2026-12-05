@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { CIBLE_TACTILE_PX, PRIMITIVES_TACTILES, ZOOM_VUE_SECTION, cibleSousZoom, entreesRail, entreesRailEspace, messagesListeMarques } from '@tiktrends/core';
+import { CIBLE_TACTILE_PX, PASTILLE_REGLE, PRIMITIVES_TACTILES, ZOOM_VUE_SECTION, cibleSousZoom, entreesRail, entreesRailEspace, messagesListeMarques } from '@tiktrends/core';
 
 /**
  * Les cibles tactiles restées sous 44 px · relevé n° 2, G9, re-mesuré au banc
@@ -97,7 +97,12 @@ describe('Cibles restantes au téléphone', () => {
     expect([z!.style.position, z!.style.width, z!.style.height]).toEqual(['absolute', `${CIBLE_TACTILE_PX}px`, `${CIBLE_TACTILE_PX}px`]);
     expect(b.style.position, 'la zone se poserait sur la pastille entière').toBe('relative');
     const ecart = px(b.parentElement!.style.gap) + px(b.style.marginLeft);
-    expect(ecart, 'la zone (14 px autour de la croix) déborde sur le texte · un doigt sur la règle la retirerait').toBeGreaterThanOrEqual((CIBLE_TACTILE_PX - 16) / 2);
+    expect(ecart, 'la zone (14 px autour de la croix) déborde sur le texte · un doigt sur la règle la retirerait').toBeGreaterThanOrEqual((CIBLE_TACTILE_PX - PASTILLE_REGLE.croix) / 2);
+    // Deux rangées de pastilles · la zone déborde de (44 − 26) / 2 = 9 px au-dessus et au-dessous de sa pastille.
+    const rangee = b.parentElement!.parentElement!;
+    const deborde = (CIBLE_TACTILE_PX - PASTILLE_REGLE.hauteur) / 2;
+    const ecartRangees = px(rangee.style.rowGap || rangee.style.gap);
+    expect(2 * deborde, `les zones de deux rangées voisines se chevauchent de ${2 * deborde - ecartRangees} px · toucher le bord retire la règle d’à côté`).toBeLessThanOrEqual(ecartRangees);
   });
 
   it('le site d’une marque · seul dans sa ligne, sa zone s’étend à 44 px de haut sans déplacer la carte', async () => {
@@ -105,6 +110,7 @@ describe('Cibles restantes au téléphone', () => {
     expect(a, 'le site n’est plus un lien étendu (`a[data-site]`) · 185 × 13').not.toBeNull();
     expect(a.getAttribute('href')).toBe('https://maison-solene.example');
     expect(a.style.display).toBe('inline-block');
+    expect(a.style.position, 'le `small` des compteurs, qui suit dans la grille, mange la zone du lien (≈ 37 px utiles)').toBe('relative');
     const v = px(a.style.paddingTop);
     expect(13 + 2 * v, 'lien de 13 px de haut · zone sous 44 px').toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
     expect([a.style.paddingBottom, a.style.marginTop, a.style.marginBottom], 'la zone pousserait les lignes de la carte').toEqual([`${v}px`, `-${v}px`, `-${v}px`]);
@@ -130,6 +136,7 @@ describe('Cibles restantes au bureau · rien ne change', () => {
     const r = h.querySelector<HTMLElement>('[aria-label="Retirer cette règle"]')!;
     expect(r.querySelector('[data-zone-tactile]'), 'la zone de « Retirer » existe au bureau').toBeNull();
     expect([r.style.position, r.style.marginLeft]).toEqual(['', '']);
+    expect(r.parentElement!.parentElement!.style.rowGap, 'l’écart des rangées de pastilles change au bureau').toBe('');
     expect(h.querySelector('a[data-site]')!.getAttribute('style'), 'le lien du site reçoit un style au bureau').toBeNull();
   });
 });
