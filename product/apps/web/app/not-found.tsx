@@ -7,6 +7,15 @@ import { AuthShell, primaryBtn } from '../components/AuthShell';
 export const metadata: Metadata = { title: 'Page introuvable', robots: { index: false } };
 
 /**
+ * La session, lue sans jamais faire tomber la page · base indisponible ou
+ * jeton illisible, la 404 reste une 404 (lien vers la connexion) au lieu de
+ * devenir une 500 servie par la page d'erreur anglaise de Next.
+ */
+async function connecte(): Promise<boolean> {
+  try { return !!(await getSession()); } catch { return false; }
+}
+
+/**
  * La page introuvable HORS coquille · une adresse qu'aucune page ne sert
  * (règle et textes · `pageIntrouvable`, noyau). La DA Aero des écrans de
  * connexion, en français, avec un retour qui suit la session (l'Accueil, ou la
@@ -18,7 +27,7 @@ export const metadata: Metadata = { title: 'Page introuvable', robots: { index: 
  * page se pose en `fixed` sur tout l'écran pour ne jamais la laisser voir.
  */
 export default async function Introuvable() {
-  const p = pageIntrouvable(!!(await getSession()));
+  const p = pageIntrouvable(await connecte());
   return (
     <div style={{ position: 'fixed', inset: 0, overflowY: 'auto' }}>
       <AuthShell title={p.titre} subtitle={p.texte}>

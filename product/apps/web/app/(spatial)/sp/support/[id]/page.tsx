@@ -9,6 +9,9 @@ import { Ticket } from '../../../../../spatial/vues/reglages/Support';
 
 export const dynamic = 'force-dynamic';
 
+/** `tickets.id` est un uuid · une autre valeur ferait lever Postgres (500) au lieu de la page introuvable. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Le fil d'un ticket · vague 4 · mêmes droits que l'écran V5 retiré · le
  * ticket doit être de l'espace (sinon introuvable) ; un membre ne lit que les
@@ -19,7 +22,7 @@ export default async function TicketSpatial({ params }: { params: Promise<{ id: 
   const s = await getSession();
   if (!s) redirect('/login');
   const { id } = await params;
-  if (!db) notFound();
+  if (!db || !UUID.test(id)) notFound();
   const admin = roleAtLeast(s.role, 'admin');
   const [tk] = await db.select().from(schema.tickets).where(and(eq(schema.tickets.id, id), eq(schema.tickets.workspaceId, s.workspaceId))).limit(1);
   if (!tk) notFound();

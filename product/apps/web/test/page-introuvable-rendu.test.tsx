@@ -21,8 +21,12 @@ import { CIBLE_TACTILE_MIN, TEXTE_INTROUVABLE, TITRE_INTROUVABLE } from '@tiktre
  * Et la portée · chaque `notFound()` de l'application vit sous
  * `app/(spatial)/sp`, donc sous la page de la coquille.
  */
-const session = vi.hoisted(() => ({ connecte: false }));
-vi.mock('../lib/auth', () => ({ getSession: async () => (session.connecte ? { uid: 'u1' } : null) }));
+const session = vi.hoisted(() => ({ connecte: false, panne: false }));
+vi.mock('../lib/auth', () => ({ getSession: async () => {
+  // Base indisponible · `getSession` lit Postgres sans filet (cookie valide, requête qui lève).
+  if (session.panne) throw new Error('connect ECONNREFUSED 127.0.0.1:5432');
+  return session.connecte ? { uid: 'u1' } : null;
+} }));
 
 import Introuvable from '../app/not-found';
 import IntrouvableSpatial from '../app/(spatial)/sp/not-found';
@@ -53,6 +57,15 @@ describe('Page introuvable · hors coquille (`app/not-found.tsx`)', () => {
     expect(a!.textContent).toBe('Revenir à l’accueil');
   });
 
+  it('base indisponible · la page reste une 404 en français, avec le lien vers la connexion (jamais une 500)', async () => {
+    session.panne = true;
+    try {
+      const d = await hors(true).catch((e: Error) => { throw new Error(`base indisponible · la 404 lève et devient une 500 (${e.message})`); });
+      expect(d.querySelector('h1')?.textContent).toBe(TITRE_INTROUVABLE);
+      expect(d.querySelector('a[data-retour]')?.getAttribute('href'), 'une session illisible vaut « sans session »').toBe('/login');
+    } finally { session.panne = false; }
+  });
+
   it('le lien est une cible de 44 px, et la page couvre l’écran (le `<body>` sans feuille garde sa marge)', async () => {
     const d = await hors(true);
     const a = d.querySelector('a[data-retour]') as HTMLElement;
@@ -77,12 +90,14 @@ describe('Page introuvable · dans la coquille (`app/(spatial)/sp/not-found.tsx`
   });
 
   it('chaque `notFound()` de l’application vit sous `app/(spatial)/sp` · la page de la coquille le couvre', () => {
-    const app = join(__dirname, '..', 'app');
+    const web = join(__dirname, '..');
+    const app = join(web, 'app');
     const appels: string[] = [];
-    const parcourir = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) parcourir(p); else if (/\.tsx?$/.test(n) && /\bnotFound\(\)/.test(readFileSync(p, 'utf8'))) appels.push(relative(app, p)); } };
-    parcourir(app);
+    // `app/`, mais aussi `lib/`, `spatial/` et `components/` · un appel caché dans un module partagé, espaces compris (`notFound ( )`).
+    const parcourir = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) parcourir(p); else if (/\.tsx?$/.test(n) && /\bnotFound\s*\(\s*\)/.test(readFileSync(p, 'utf8'))) appels.push(relative(web, p)); } };
+    for (const r of ['app', 'lib', 'spatial', 'components']) parcourir(join(web, r));
     expect(appels.length, 'plus aucun appel à notFound() · relire cette garde').toBeGreaterThan(0);
-    expect(appels.filter((f) => !f.startsWith(join('(spatial)', 'sp'))), 'un notFound() hors de l’arbre Spatial tomberait sur la page hors coquille').toEqual([]);
+    expect(appels.filter((f) => !f.startsWith(join('app', '(spatial)', 'sp'))), 'un notFound() hors de l’arbre Spatial tomberait sur la page hors coquille').toEqual([]);
     expect(existsSync(join(app, '(spatial)', 'sp', 'not-found.tsx'))).toBe(true);
     expect(existsSync(join(app, 'not-found.tsx'))).toBe(true);
   });
