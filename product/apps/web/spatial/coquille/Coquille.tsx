@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, basOrbe, couchesCourtes, feuilleTelephone, margeDroiteApplication, panneauTelephone, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
+import { FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, basOrbe, couchesCourtes, estPanneauEnTete, fermerAuFocusSortant, fermerDansPanneau, idDeclencheurPanneau, feuilleTelephone, margeDroiteApplication, panneauTelephone, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
 import { railCookieString } from '../../lib/rail-preference';
 import { setActiveBrand } from '../../app/actions/brands';
 import { listerProjets } from '../../app/actions/studios/projets';
@@ -225,6 +225,7 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
   // redescendent, la feuille et les panneaux vont jusqu'au bas (`hauteur-courte`).
   const court = useEcranCourt();
   const cc = telephone && court ? couchesCourtes(orbe) : null;
+  const courtActif = cc !== null;
   useCiblesTactiles(telephone);
   // Au téléphone, la sous-navigation tient sur une rangée qui défile (la
   // feuille la ferait passer à la ligne · `.seg{flex-wrap:wrap}`).
@@ -256,7 +257,10 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
     setPalette(false);
     setPanneau((cur) => {
       if (cur === p) { const el = declencheur.current; declencheur.current = null; if (el) setTimeout(() => el.focus(), 0); return null; }
-      declencheur.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+      // Un bouton touché n'a pas le focus sous iOS Safari · la cloche et l'avatar se retrouvent par leur id.
+      const actif = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+      const id = idDeclencheurPanneau(p);
+      declencheur.current = actif ?? (id ? document.getElementById(id) : null);
       return p;
     });
     if (p === 'notifs') { setMaintenant(new Date()); void chargerNotifs(); }
@@ -327,11 +331,33 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
     const clic = (e: MouseEvent) => {
       const t = e.target as Element | null;
       if (!t || t.closest(`#${id}`) || t.closest(declenche)) return;
+      // Le pointeur a choisi où va le focus · rien ne lui est rendu (le focus qui entre ailleurs, écran court, ne le vole pas).
+      declencheur.current = null;
       setPanneau(null);
     };
     document.addEventListener('mousedown', clic);
     return () => document.removeEventListener('mousedown', clic);
   }, [panneau]);
+  // Écran court · le panneau couvre son déclencheur · quand le focus ENTRE dans un élément hors de lui
+  // (tabulation au-delà de sa dernière commande, y compris après un passage par la barre du navigateur, où
+  // la sortie n'a pas de cible), il se ferme et rend le focus au déclencheur (`fermerAuFocusSortant`).
+  useEffect(() => {
+    if (!fermerDansPanneau({ court: courtActif, panneau })) return;
+    const el = document.getElementById(panneau === 'notifs' ? 'notif' : 'memenu');
+    if (!el) return;
+    const entree = (e: FocusEvent) => {
+      const cible = e.target instanceof Node ? e.target : null;
+      if (fermerAuFocusSortant({ court: courtActif, panneau, cibleHorsPanneau: cible ? !el.contains(cible) : null })) fermer();
+    };
+    document.addEventListener('focusin', entree);
+    return () => document.removeEventListener('focusin', entree);
+  }, [courtActif, panneau, fermer]);
+  // Écran court → portrait (rotation) avec le focus sur « Fermer » · le bouton disparaît, le focus tombait
+  // sur `body` · il revient au panneau, toujours ouvert.
+  useEffect(() => {
+    if (courtActif || !estPanneauEnTete(panneau) || document.activeElement !== document.body) return;
+    document.getElementById(panneau === 'notifs' ? 'notif' : 'memenu')?.focus();
+  }, [courtActif, panneau]);
   // Le panneau ouvert reçoit le focus (lecteur d'écran, clavier).
   useEffect(() => {
     const id = panneau === 'notifs' ? 'notif' : panneau === 'profil' ? 'memenu' : panneau === 'marques' || panneau === 'modules' ? 'sheet' : null;
@@ -483,14 +509,15 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
       <section className="notif glass memenu" id="memenu" tabIndex={-1} hidden={panneau !== 'profil'} aria-label="Profil" style={{ background: FOND_SURCOUCHE_OPAQUE, ...(telephone ? { ...panneauTelephone(), ...cc?.panneau } : null) }}>
         {panneau === 'profil' && (
           <MenuProfil utilisateur={d.utilisateur} equipe={ouvert('/team') ? '/team' : null} forfaits={ouvert('/billing') ? '/billing' : null}
-            demarrage={d.demarrage ?? null} deconnexion={d.deconnexion} />
+            demarrage={d.demarrage ?? null} deconnexion={d.deconnexion} onFermer={fermerDansPanneau({ court: courtActif, panneau }) ? fermer : undefined} />
         )}
       </section>
 
       <section className="notif glass" id="notif" tabIndex={-1} hidden={panneau !== 'notifs'} aria-label="Notifications" style={{ background: FOND_SURCOUCHE_OPAQUE, ...(telephone ? { ...panneauTelephone(), ...cc?.panneau } : null) }}>
         {panneau === 'notifs' && (
           <VueNotifications items={notifs.items} nonLues={notifs.nonLues} filtre={filtre} maintenant={maintenant}
-            onFiltre={setFiltre} onToutLire={notifs.toutLire} onOuvrir={ouvrirNotif} onMarquer={notifs.marquer} />
+            onFiltre={setFiltre} onToutLire={notifs.toutLire} onOuvrir={ouvrirNotif} onMarquer={notifs.marquer}
+            onFermer={fermerDansPanneau({ court: courtActif, panneau }) ? fermer : undefined} />
         )}
       </section>
 

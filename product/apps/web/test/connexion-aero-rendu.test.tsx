@@ -190,8 +190,9 @@ describe('Connexion Aero · la coquille ne peut pas déborder (rendu)', () => {
     const parcourir = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); statSync(p).isDirectory() ? parcourir(p) : /\.tsx?$/.test(n) && fichiers.push(p); } };
     for (const r of ['app', 'components', 'spatial', 'lib']) parcourir(join(WEB, r));
     const importeurs = fichiers.filter((f) => /from '[./]*\/components\/AuthShell'|from '\.\/AuthShell'/.test(readFileSync(f, 'utf8'))).map((f) => relative(WEB, f)).sort();
+    // La page introuvable hors coquille (`app/not-found.tsx`) · la même coquille sombre, son bouton de retour posé dessous.
     expect(importeurs, 'un écran hors authentification importe AuthShell · ses champs et son bouton sont faits pour le verre sombre').toEqual([
-      'app/forgot/page.tsx', 'app/invite/[token]/page.tsx', 'app/login/page.tsx', 'app/reset/[token]/page.tsx', 'app/signup/page.tsx',
+      'app/forgot/page.tsx', 'app/invite/[token]/page.tsx', 'app/login/page.tsx', 'app/not-found.tsx', 'app/reset/[token]/page.tsx', 'app/signup/page.tsx',
     ]);
   });
 
