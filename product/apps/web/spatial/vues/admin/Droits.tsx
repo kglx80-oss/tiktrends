@@ -1,7 +1,7 @@
 import type { AdmissibiliteMembre } from '@tiktrends/core';
 import { EnTete, Ic, Lien, Vue } from '../../communs';
 import { Pill, TeteAdmin, Vide, type BandeauAdmin } from './base';
-import { GererMembre, InviterMembre, MatriceDroitsSpatiale, type CaseDroit } from './droits-client';
+import { GererMembre, InviterMembre, MatriceDroitsSpatiale, TableEquipe, type CaseDroit } from './droits-client';
 
 /**
  * « Rôles & droits » · `docs/spatial/reference/a-droits.html`. PRÉSENTATIONNEL.
@@ -54,7 +54,7 @@ export function Droits(p: PropsDroits) {
       <div className="agrid2 sec">
         <section className="tile">
           <div className="sech"><h2>Équipe interne</h2>{p.rolesInvitation && <InviterMembre roles={p.rolesInvitation} />}</div>
-          <div className="atable">
+          <TableEquipe>
             {p.equipe.map((m) => (
               <div className="atr" key={m.email} data-membre={m.email} data-admissibilite={m.admissibilite?.statut} style={{ gridTemplateColumns: p.gestion && p.rolesInvitation ? 'auto 1.2fr 1fr 1fr auto' : 'auto 1.2fr 1fr 1fr' }}>
                 <span className="me" style={{ width: 30, height: 30, fontSize: '10.5px' }}>{m.initiales}</span><span><b>{m.email}</b></span>
@@ -65,7 +65,7 @@ export function Droits(p: PropsDroits) {
               </div>
             ))}
             {p.equipe.length === 0 && <Vide>Aucun membre inscrit · les fondateurs ont l’accès total par le code.</Vide>}
-          </div>
+          </TableEquipe>
         </section>
         <section className="tile">
           <div className="sech"><h2>Registre d’audit</h2>{p.journal && <Lien className="btn sm" href={p.journal} style={{ marginLeft: 'auto', minHeight: 44, display: 'inline-flex', alignItems: 'center' }} data-journal="">Journal complet<Ic n="arrow" /></Lien>}</div>
