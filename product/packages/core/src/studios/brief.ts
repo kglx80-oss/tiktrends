@@ -38,6 +38,7 @@ import { structureImportable, fuitesConcurrent, type ChampImportable } from './s
 import { idSourceProduit, type ReferenceProduitStudio } from './sources/produit';
 import type { HypotheseTest } from './sources/hypotheses';
 import { libelleVariable } from './variantes/test';
+import { STYLE_ID_MAX, STYLE_VERSION_MAX } from './styles/forme';
 import {
   violationsFormeReferenceAdsmap, violationPorteeReferenceAdsmap,
   type ReferenceAdsmap, type KindReferenceAdsmap, type PorteeAdsmap, type ResolveurReferencesAdsmap,
@@ -128,13 +129,25 @@ export interface BriefCanonique {
   concept?: string;
   conceptRef?: ReferenceAdsmap;
   desirRef?: ReferenceAdsmap;
+  /**
+   * Lot L2 · le style du catalogue de l'agence CHOISI EXPLICITEMENT pour le
+   * projet (carte de l'étape Direction) · identifiant et version seulement,
+   * jamais le texte du style (secret, serveur seulement). Absent : le serveur
+   * résout le style lui-même (`resoudreStyle` · reconnu dans l'intention de
+   * style, sinon choix automatique s'il est activé). À ne pas confondre avec
+   * `ContenuVersion.styleRef` (la recette de rendu du contenu de version).
+   */
+  styleRef?: RefStyleBrief;
 }
+
+/** Lot L2 · la référence d'un style du catalogue dans le brief · mêmes bornes que `StyleFige` (`styles/forme.ts`). */
+export interface RefStyleBrief { id: string; version: string }
 
 /** Les treize champs canoniques · REQUIS. L'identité du contrat historique. */
 export const CLES_BRIEF = ['objective', 'audience', 'hypothesisId', 'testedVariable', 'facts', 'invariants', 'variables', 'references', 'composition', 'styleIntent', 'texts', 'formats', 'exclusions'] as const;
 
 /** Les champs V5 · tous OPTIONNELS. */
-export const CLES_BRIEF_V5 = ['personaRef', 'objectifType', 'plateformes', 'angle', 'angleRef', 'concept', 'conceptRef', 'desirRef'] as const;
+export const CLES_BRIEF_V5 = ['personaRef', 'objectifType', 'plateformes', 'angle', 'angleRef', 'concept', 'conceptRef', 'desirRef', 'styleRef'] as const;
 
 /** Toutes les clés PERMISES dans un brief (requises + optionnelles V5). */
 export const CLES_BRIEF_TOUTES = [...CLES_BRIEF, ...CLES_BRIEF_V5] as const;
@@ -271,6 +284,22 @@ export function validerFormeBrief(x: unknown, chemin = '/brief'): ViolationBrief
   }
   for (const k of ['angle', 'concept'] as const) if (x[k] !== undefined) texte(v, x[k], `${chemin}/${k}`);
   for (const { cle } of REFS_ADSMAP_BRIEF) if (x[cle] !== undefined) v.push(...violationsFormeReferenceAdsmap(x[cle], `${chemin}/${cle}`));
+  if (x.styleRef !== undefined) v.push(...violationsRefStyleBrief(x.styleRef, `${chemin}/styleRef`));
+  return v;
+}
+
+/**
+ * Forme de `brief.styleRef` (lot L2) · `{ id, version }` exactement, bornés
+ * comme un style figé (`STYLE_ID_MAX`, `STYLE_VERSION_MAX`). Que le style
+ * existe, à cette version, et soit admis dans le mode, c'est le serveur qui le
+ * dit à la compilation (`resoudreStyle`) · ce module ne lit pas le catalogue.
+ */
+export function violationsRefStyleBrief(x: unknown, chemin = '/brief/styleRef'): ViolationBrief[] {
+  if (!estObjet(x)) return [{ chemin, raison: 'référence de style attendue ({ id, version })' }];
+  const v: ViolationBrief[] = [];
+  cles(v, x, chemin, ['id', 'version']);
+  if (typeof x.id !== 'string' || !/^[a-z0-9_]+$/.test(x.id) || x.id.length > STYLE_ID_MAX) v.push({ chemin: `${chemin}/id`, raison: 'clé de style attendue' });
+  if (typeof x.version !== 'string' || x.version.length < 1 || x.version.length > STYLE_VERSION_MAX) v.push({ chemin: `${chemin}/version`, raison: `version de 1 à ${STYLE_VERSION_MAX} caractères attendue` });
   return v;
 }
 

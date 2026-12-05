@@ -27,7 +27,7 @@ describe('défauts · nouveautés incomplètes coupées, produit existant allum�
 
   it('chaque capacité qui dépend d’un fournisseur non validé est marquée incomplète', () => {
     const incompletes = CAPACITES_STUDIOS.filter((c) => DEFINITIONS_CAPACITES[c].maturite === 'incomplete');
-    expect(incompletes).toEqual(['generation_image', 'controle_visuel', 'video', 'voix', 'benchmark_reel', 'shadow']);
+    expect(incompletes).toEqual(['generation_image', 'controle_visuel', 'video', 'voix', 'benchmark_reel', 'shadow', 'style_automatique']);
     for (const c of incompletes) expect(DEFINITIONS_CAPACITES[c].raison, c).toBeTruthy();
   });
 

@@ -49,7 +49,7 @@ import { schemaStructure } from '../../lib/studios/prompts/schema-structure';
 import { chargerSource } from '../../lib/studios/prompts/source';
 import { chargerCatalogueProjet } from '../../lib/studios/produit/catalogue';
 import { formatImageDuContenu } from '../../lib/studios/image/verification';
-import { ideeDuBriefPour } from '../../lib/studios/image/idee-angle';
+import { ideeEtStyleDuBriefPour } from '../../lib/studios/image/idee-angle';
 import { lireProjet, lireVersion } from '../../lib/studios/depot';
 import type { ContexteStudio } from '../../lib/studios/garde';
 
@@ -87,7 +87,10 @@ export async function requeteCompilationPas1(
   const cat = c.catalogue;
   const prep = controlerAvantCompilation({ mode: e.mode, brief: cat.brief, produit: cat.epingle, fichiers: cat.fichiers, referenceUnique: cat.referenceUnique });
   if (!prep.ok || !cat.brief) return { ok: false, raison: `contrôle avant compilation refusé · ${prep.violations.map((x) => x.raison).join(' ; ')}` };
-  const entree = entreeCompilation({ prep, brief: cat.brief, versionId: cat.version.id, mode: e.mode, largeur: format.largeur, hauteur: format.hauteur, idee: await ideeDuBriefPour(ctx, cat.projet.brandId, cat.brief) });
+  // Lot L2 · la MÊME idée que la compilation, style du projet compris (textes en calques, le défaut du pas 1).
+  const { idee, resolution } = await ideeEtStyleDuBriefPour(ctx, cat.projet.brandId, cat.brief, 'calques');
+  if (resolution.statut === 'refuse') return { ok: false, raison: `style du projet refusé · ${resolution.motif}` };
+  const entree = entreeCompilation({ prep, brief: cat.brief, versionId: cat.version.id, mode: e.mode, largeur: format.largeur, hauteur: format.hauteur, idee });
 
   const release = await releaseActive();
   if (!release) return { ok: false, raison: 'aucune release de prompts publiée' };
