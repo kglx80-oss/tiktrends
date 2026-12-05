@@ -10,7 +10,8 @@ import { getActiveBrand, listBrands } from '../../../../../../lib/brands';
 import { effectiveAccess } from '../../../../../../lib/access';
 import { FEATURES, canAccess, roleAtLeast } from '../../../../../../lib/rbac';
 import { gardeSources } from '../../../../../../lib/studios/sources/acces';
-import { refusCapacite } from '../../../../../../lib/studios/interrupteurs';
+import { etatInterrupteurs, refusCapacite } from '../../../../../../lib/studios/interrupteurs';
+import { stylesPublics } from '../../../../../../lib/studios/styles';
 import { chargerSources } from '../../../../../../lib/studios/sources/sources';
 import { adsDeLaMarque } from '../../../../../../lib/adsmap-marque';
 import { adDetailAction } from '../../../../../actions/adsmap-verdict';
@@ -106,6 +107,8 @@ export default async function NouveauProjetSpatial({ searchParams }: { searchPar
   const produits = ouverture?.ok ? ouverture.props.produits : [];
   // Lot 8 · les pastilles de la palette (étape Style) · la fiche de la marque active, dans la portée.
   const palette = etat.etat === 'pret' ? await couleursDeLaMarque(s.workspaceId, etat.marque.id).catch(() => []) : [];
+  // Lot L2 · les cartes de style de l'étape Direction · liste PUBLIQUE (id, version, libellé, modes), jamais le texte.
+  const styles = { liste: stylesPublics(), automatique: (await etatInterrupteurs(g.ctx.workspaceId)).actif('style_automatique') };
   const marques = (await listBrands(s.workspaceId)).filter((b) => g.ctx.marques.includes(b.id)).map((b) => ({ id: b.id, nom: b.name, active: b.id === active?.id }));
 
   // Le départ repris · l'annonce relue devient une référence (attachée au projet à sa création), le test gagnant devient le départ.
@@ -136,6 +139,7 @@ export default async function NouveauProjetSpatial({ searchParams }: { searchPar
       allegations={allegations}
       produits={produits}
       paletteMarque={palette}
+      styles={styles}
       contexte={{
         depart, references: selection?.ok ? selection.references : reference ? [reference] : [], repris, medias,
         notes: selection ? [...(selection.ok ? [] : [REFUS_SELECTION_PROJET]), ...notesContexte({ ...c, ref: null }, { refJointe: false, iteration, personaRetenu: !!personaInitial, offreRetenue: !!offreInitiale, mediasRetenus: medias.length })] : notesContexte(c, { refJointe: !!annonce, iteration, personaRetenu: !!personaInitial, offreRetenue: !!offreInitiale, mediasRetenus: medias.length }),

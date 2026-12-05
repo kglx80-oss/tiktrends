@@ -207,6 +207,16 @@ export function choisirDirection(styleIntent: string, recettes: readonly Recette
   return meilleur.d;
 }
 
+/**
+ * Lot L2 · la direction d'une CLÉ donnée (style choisi explicitement, ou par le
+ * choix automatique) · mêmes attributs que pour un style reconnu, pour que la
+ * ligne du résumé du brief nomme le style réellement figé. `null` si la clé
+ * n'est ni une direction ni une recette transmise.
+ */
+export function directionParCle(cle: string, recettes: readonly RecetteStyleLue[], directions: readonly DirectionLue[]): DirectionChoisie | null {
+  return candidats(recettes, directions).find((c) => c.d.cle === cle)?.d ?? null;
+}
+
 export function ligneDirection(d: DirectionChoisie): string {
   const attributs = d.origine === 'direction'
     ? `lumière · ${d.lumiere} ; finition · ${d.finition}`
@@ -216,8 +226,19 @@ export function ligneDirection(d: DirectionChoisie): string {
 
 /* ─────────────────────────── Lignes du résumé ────────────────────────────── */
 
-/** Ce que le serveur a relu pour une compilation · persona résolu dans la portée, direction reconnue. */
-export interface IdeeBrief { persona: PersonaResume | null; direction: DirectionChoisie | null }
+/**
+ * Ce que le serveur a relu pour une compilation · persona résolu dans la
+ * portée, direction reconnue. `prime` (lot L2) · la direction est le style
+ * FIGÉ pour le projet par un choix explicite ou automatique : il peut
+ * contredire l'intention de style libre, le résumé dit alors qu'il l'emporte.
+ * Absent (style reconnu, aucun style) · le résumé est celui d'avant.
+ */
+export interface IdeeBrief { persona: PersonaResume | null; direction: DirectionChoisie | null; prime?: boolean }
+
+/** La phrase posée après la direction d'un style figé · l'intention libre devient indicative. */
+export function ligneStylePrime(d: Pick<DirectionChoisie, 'libelle'>): string {
+  return `Priorité : le style « ${d.libelle} » est figé pour le projet · l’intention de style libre n’est qu’indicative, en cas d’écart le style figé l’emporte.`;
+}
 
 /** Ce que le brief V5 porte de l'idée · le texte libre d'abord, sinon le libellé de la référence. */
 export interface ChampsIdeeBrief {
@@ -244,7 +265,7 @@ export function lignesIdee(b: ChampsIdeeBrief, idee: IdeeBrief): { apresAudience
       concept && `Concept : ${concept}`,
       idee.persona ? lignePersona(idee.persona) : '',
     ].filter(Boolean),
-    apresStyle: idee.direction ? [ligneDirection(idee.direction)] : [],
+    apresStyle: idee.direction ? [ligneDirection(idee.direction), ...(idee.prime ? [ligneStylePrime(idee.direction)] : [])] : [],
   };
 }
 

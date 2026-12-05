@@ -15,8 +15,9 @@
  *    version peuvent être montrés. Le catalogue (8 recettes) et les fragments
  *    des 14 directions (`ad-directions.ts`, #1168) sont hors du baril, gardés
  *    par le graphe d'import et le scan des copies ;
- *  · un choix automatique (lots L2/L5) se branche par `choix` · ni le bloc ni
- *    la forme de l'instantané ne changent ;
+ *  · le choix (explicite, reconnu, automatique) est résolu par `resoudreStyle`
+ *    (lot L2) et dit par `choix` · ni le bloc ni la forme de l'instantané ne
+ *    changent ;
  *  · le style se fige au niveau du PROJET · le bloc ne dépend que de
  *    (style, mode), identique sur tous les plans.
  */
@@ -24,6 +25,8 @@
 import { styleParId, empreinteStyle, blocStyle, type ModeStyle } from './catalogue';
 import { versionCharteMarque, type CharteMarqueFigee } from '../sources/da-marque';
 import { ErreurStyleNonRecalculable, type CatalogueStyles, type ChoixStyle, type RefStyleConsigne, type StyleFige } from './forme';
+import { resoudreStyle, type BriefPourStyle, type ResolutionStyle } from './resolution';
+import { stylesPublics } from './publics';
 
 /**
  * Le style du catalogue, figé pour un mode · lève `ErreurStyleNonRecalculable`
@@ -72,17 +75,13 @@ export function figerRef(r: RefStyleConsigne, mode: ModeStyle): StyleFige {
 export const CATALOGUE_STYLES_SERVEUR: CatalogueStyles = { figerRef, motif: motifStyleNonRecalcule };
 
 /**
- * Le style à figer pour une compilation · le style passé EXPLICITEMENT dans
- * les paramètres d'abord, sinon celui que la règle existante a RECONNU dans
- * l'intention de style (`choisirDirection`). `null` si aucun, ou si le style
- * n'est pas admis dans ce mode (une recette, sans typographie, ne part pas en
- * entière) · en cas de doute, le silence. Le choix automatique (L2/L5) se
- * branchera ici comme troisième source, `choix: 'automatique'`.
+ * Le style à figer pour une compilation · la règle pure `resoudreStyle`
+ * (`resolution.ts`, lot L2) appliquée au catalogue RÉEL (sa liste publique) ·
+ * explicite (`brief.styleRef`), sinon reconnu dans l'intention de style
+ * (`choisirDirection`), sinon automatique si l'interrupteur est allumé. Un
+ * style explicite inconnu, changé ou inadmis dans ce mode est un REFUS nommé ·
+ * le serveur le rend avant tout appel payant, rien n'est figé en silence.
  */
-export function styleAFiger(e: { explicite?: string | null; reconnu?: string | null; mode: ModeStyle }): { id: string; choix: ChoixStyle } | null {
-  for (const [id, choix] of [[e.explicite, 'explicite'], [e.reconnu, 'reconnu']] as const) {
-    const s = styleParId(id ?? null);
-    if (s && blocStyle(s, e.mode) !== null) return { id: s.id, choix };
-  }
-  return null;
+export function styleAFiger(e: { brief: BriefPourStyle; reconnu?: string | null; mode: ModeStyle; automatique: boolean }): ResolutionStyle {
+  return resoudreStyle(e.brief, { mode: e.mode, catalogue: stylesPublics(), reconnu: e.reconnu ?? null, automatique: e.automatique });
 }

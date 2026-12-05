@@ -38,6 +38,8 @@ import { environnementPrompts } from '../lib/studios/prompts/environnement';
 import { compilerEtAttesterPour } from '../lib/studios/image/consigne';
 import { contexteDepuisSession } from '../lib/studios/garde';
 import { fauxAnthropic, type FauxServeur } from './helpers/faux-anthropic';
+import { eq } from 'drizzle-orm';
+import { enregistrerVersion } from '../lib/studios/depot';
 
 const ENV = {
   TIKTRENDS_ENV: 'recette', STUDIOS_PROMPTS_RECETTE_LOCALE: '1', AI_SPEND_CAP_USD: '15',
@@ -90,5 +92,29 @@ describe('devis de compilation · la requête réellement envoyée', () => {
     // Et ce n'est plus l'estimation figée (3,5 caractères par jeton) d'avant.
     console.info(`[e2:mesure] compilation image.compile · borne ${rc.requete.borneUsd} $ · ancienne estimation ${coutMaximalTexte(rc.requete.modele)} $`);
     expect(rc.requete.borneUsdMicros).not.toBe(Math.round(coutMaximalTexte(rc.requete.modele) * 1e6));
+  }, 60_000);
+
+  it('L2 · un style choisi au brief · le devis calcule la requête avec la MÊME idée que la compilation (style figé et sa priorité), et refuse un style périmé comme elle', async () => {
+    const versionCourante = async () => (await db.select().from(schema.studioProjects).where(eq(schema.studioProjects.id, RECETTE.projectId)))[0]!.currentVersionId!;
+    const ecrire = async (styleRef: { id: string; version: string }) => {
+      const contenu = (await db.select().from(schema.studioProjectVersions).where(eq(schema.studioProjectVersions.id, await versionCourante())))[0]!.content as { brief: { styleRef?: unknown } };
+      const w = await enregistrerVersion(ctx(), { projectId: RECETTE.projectId, baseVersionId: await versionCourante(), changes: [{ op: contenu.brief.styleRef === undefined ? 'add' : 'replace', path: '/brief/styleRef', newValue: styleRef, reason: 'style choisi · garde E2' }] });
+      if (!w.ok) throw new Error(JSON.stringify(w));
+    };
+    await ecrire({ id: 'bold', version: '1.0.0' });
+    const rc = await requeteCompilationPas1(ctx(), { projectId: RECETTE.projectId, mode: MODE_PAS1, maintenant: new Date('2026-10-09T10:00:00Z'), modelePour });
+    if (!rc.ok) throw new Error(rc.raison);
+    const usr = rc.requete.messages.filter((m) => m.role === 'user').map((m) => m.contenu).join('\n');
+    expect(usr, 'le devis ne calcule pas la requête avec le style figé').toContain('Direction artistique : Aplat pop (bold)');
+    expect(usr).toContain('Priorité : le style « Aplat pop » est figé pour le projet');
+    srv.comportement({ type: 'ok', entree: 5000, sortie: 400, texte: '{"status":"blocked","questions":["?"],"warnings":[],"evidenceIds":[],"result":null}' });
+    const avantAppel = srv.requetes();
+    const c = await compilerEtAttesterPour(ctx(), { projectId: RECETTE.projectId, mode: MODE_PAS1 }, { adaptateur: adaptateurAnthropicGarde(), environnement: environnementPrompts(ENV), veilleOuverte: true, maintenant: new Date('2026-10-09T10:00:00Z') });
+    expect(srv.requetes(), JSON.stringify(c)).toBe(avantAppel + 1);
+    expect(srv.corps()[avantAppel], 'la requête du devis n’est pas celle qui part').toEqual(rc.requete.payload);
+    // Un style périmé · le devis refuse, comme la compilation, sans rien calculer.
+    await ecrire({ id: 'bold', version: '0.1.0' });
+    const refus = await requeteCompilationPas1(ctx(), { projectId: RECETTE.projectId, mode: MODE_PAS1, maintenant: new Date('2026-10-09T10:00:00Z'), modelePour });
+    expect(refus).toEqual({ ok: false, raison: expect.stringContaining('« Aplat pop » a changé depuis ton choix') });
   }, 60_000);
 });

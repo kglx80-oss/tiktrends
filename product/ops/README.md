@@ -230,6 +230,7 @@ poser pour qu'elles le restent. Au premier déploiement, sans aucune variable :
 | `voix` | aucun fournisseur de voix n’est validé |
 | `shadow` | outil de recette interne, pas encore comparé en production |
 | `benchmark_reel` | campagne réelle non budgétée |
+| `style_automatique` | défaut éditorial (angle vers style) non mesuré · il changerait le prompt de tous les projets sans style, à valider par le propriétaire |
 
 Le reste (projets, éditeur, textes, export, canvas, propositions, identités)
 est actif ; l'ancienne expérience (Studio historique, Pubs IA, ADMIN IA) n'est

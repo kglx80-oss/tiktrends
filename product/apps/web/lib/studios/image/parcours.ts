@@ -36,6 +36,8 @@ import {
   type CopieDessinee, type StatutRelecture, type TypographieImage,
 } from '@tiktrends/core';
 import { borneControlePubMicros, CONTROLE_MODEL } from '@tiktrends/ai';
+import { etatStyleDuBrief, type EtatStyleBrief } from '@tiktrends/core';
+import { stylesPublics } from '../styles';
 
 /**
  * Studios · F-B · le parcours image vu de l'écran, et ses gestes.
@@ -161,6 +163,13 @@ export interface VueParcoursImage {
    * `annonceLogosAReimporter`). Absent ou `null` · rien à annoncer.
    */
   logosAReimporter?: AnnonceLogosAReimporter | null;
+  /**
+   * Lot L2 · le style CHOISI du brief (`brief.styleRef`), relu contre la liste
+   * publique · `perime` (retiré, ou changé de version) bloque la préparation
+   * et porte les sorties GRATUITES (« Reprendre la version actuelle »,
+   * « Laisser choisir ») · jamais le texte du style. Absent · aucun choix.
+   */
+  style?: EtatStyleBrief;
 }
 
 function vueConsigne(c: ConsigneImagePersistee, noms: ReadonlyMap<string, { libelle: string }>): ConsigneVue {
@@ -267,6 +276,7 @@ export async function lireParcoursImagePour(ctx: ContexteStudio, projectId: unkn
       pubEntiere: vuePubEntiere(cat.brief, formatImageDuContenu(contenu)),
       peutRelire: aPermissionEspace(ctx.permissions, 'studio.propose'),
       logosAReimporter,
+      style: etatStyleDuBrief(cat.brief, stylesPublics()),
     },
   };
 }

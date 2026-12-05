@@ -42,7 +42,7 @@ import { OPERATION_CONTROLE_PAROLE, OPERATION_CONTROLE_VISION } from './executio
 
 export const CAPACITES_STUDIOS = [
   'projets', 'editeur', 'textes', 'export', 'canvas', 'propositions', 'identites',
-  'generation_image', 'controle_visuel', 'video', 'voix', 'benchmark_reel', 'shadow',
+  'generation_image', 'controle_visuel', 'video', 'voix', 'benchmark_reel', 'shadow', 'style_automatique',
 ] as const;
 export type CapaciteStudio = (typeof CAPACITES_STUDIOS)[number];
 
@@ -78,6 +78,8 @@ export const DEFINITIONS_CAPACITES: Readonly<Record<CapaciteStudio, DefinitionCa
   voix: { libelle: 'Voix', couvre: 'modes de parole et prises de voix', maturite: 'incomplete', portee: 'espace', raison: 'aucun fournisseur de voix n’est validé' },
   benchmark_reel: { libelle: 'Benchmark réel', couvre: 'approbation du budget d’une campagne réelle', maturite: 'incomplete', portee: 'plateforme', raison: 'campagne réelle non budgétée' },
   shadow: { libelle: 'Résolution à blanc', couvre: 'requête de compilation image reconstruite sans appel ni écriture', maturite: 'incomplete', portee: 'espace', raison: 'outil de recette interne, pas encore comparé en production' },
+  // Lot L2 · le choix automatique du style (`resoudreStyle`, `studios/styles/resolution.ts`).
+  style_automatique: { libelle: 'Choix automatique du style', couvre: 'style du catalogue figé selon l’angle quand le client laisse choisir (consigne image)', maturite: 'incomplete', portee: 'espace', raison: 'défaut éditorial (angle vers style) non mesuré · il changerait le prompt de tous les projets sans style, à valider par le propriétaire' },
 };
 
 /** Variables d'environnement lues par la règle · noms seulement, jamais un secret. */

@@ -14,7 +14,8 @@ import type { AdaptateurModele } from '../prompts/adaptateur';
 import type { EnvironnementPrompts } from '../prompts/environnement';
 import { estUuid } from '../depot';
 import { chargerCatalogueProjet, type Resultat } from './catalogue';
-import { ideeDuBriefPour } from '../image/idee-angle';
+import { ideeEtStyleDuBriefPour } from '../image/idee-angle';
+import type { ChoixStyle } from '@tiktrends/core';
 
 /**
  * Compiler la consigne image (`image.compile`) d'un projet · contrôle AVANT
@@ -62,7 +63,7 @@ export async function preparerCompilationPour(ctx: ContexteStudio, e: { projectI
 }
 
 export type ResultatCompilation =
-  | { ok: true; statut: 'compilee'; consigne: ConsigneImage; runId: string; preparation: PreparationCompilation; projectVersionId: string; pubEntiere: PubEntiere | null; directionReconnue: string | null }
+  | { ok: true; statut: 'compilee'; consigne: ConsigneImage; runId: string; preparation: PreparationCompilation; projectVersionId: string; pubEntiere: PubEntiere | null; style: { id: string; choix: ChoixStyle } | null }
   | { ok: true; statut: 'questions'; questions: string[]; runId: string | null; preparation: PreparationCompilation; projectVersionId: string }
   | ErreurStudio;
 
@@ -101,7 +102,16 @@ export async function compilerConsigneImagePour(
   }
   if (!o.adaptateur) return erreurStudio('UNSUPPORTED_CAPABILITY', { traceId: ctx.traceId, message: MESSAGE_COMPILATION_SANS_FOURNISSEUR });
 
-  const idee = await ideeDuBriefPour(ctx, cat.projet.brandId, cat.brief);
+  // Lot L2 · le style du PROJET, résolu AVANT l'appel payant (`ideeEtStyleDuBriefPour`, partagée avec le devis de
+  // recette) · explicite (`brief.styleRef`), sinon reconnu (comportement de main), sinon automatique si l'interrupteur
+  // `style_automatique` est allumé (coupé par défaut). Un style explicite inconnu, changé ou inadmis est REFUSÉ ici,
+  // et le refus nomme la sortie gratuite de la page du projet.
+  const { idee, resolution } = await ideeEtStyleDuBriefPour(ctx, cat.projet.brandId, cat.brief, typographie === 'entiere' ? 'entiere' : 'calques');
+  if (resolution.statut === 'refuse') {
+    return erreurStudio('INVALID_SCHEMA', { traceId: ctx.traceId, targetIds: [cat.projet.id], violations: [{ chemin: '/brief/styleRef', raison: resolution.motif }], message: `${resolution.motif} Aucun appel IA n’a été lancé.` });
+  }
+  if (resolution.statut === 'aucun' && resolution.note) console.info(`[studios:style] ${ctx.traceId} ${resolution.note}`);
+  const style = resolution.statut === 'retenu' ? { id: resolution.style.id, choix: resolution.choix } : null;
   const entree = entreeCompilation({
     prep, brief: cat.brief, versionId: cat.version.id, mode, idee,
     largeur: typeof e.largeur === 'number' ? e.largeur : 1080, hauteur: typeof e.hauteur === 'number' ? e.hauteur : 1350,
@@ -138,6 +148,6 @@ export async function compilerConsigneImagePour(
   if (violations.length) {
     return erreurStudio('INVALID_SCHEMA', { traceId: ctx.traceId, violations, message: 'La consigne reçue attribue un rôle non choisi, nomme ou recopie le concurrent, ou ne protège pas un composant · rien n’a été retenu.' });
   }
-  // La direction RECONNUE par la règle existante (`choisirDirection`) · figée ensuite comme style du catalogue (L3).
-  return { ok: true, statut: 'compilee', consigne: consigneFinale(sortie.result, prep), runId: r.runId, preparation: prep, projectVersionId: cat.version.id, pubEntiere, directionReconnue: idee.direction?.cle ?? null };
+  // Le style RÉSOLU (L2) · figé ensuite tel quel depuis le catalogue (L3, `compilerEtAttesterPour`).
+  return { ok: true, statut: 'compilee', consigne: consigneFinale(sortie.result, prep), runId: r.runId, preparation: prep, projectVersionId: cat.version.id, pubEntiere, style };
 }

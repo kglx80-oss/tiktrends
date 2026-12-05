@@ -172,6 +172,8 @@ export * from './studios/video';
 export * from './studios/export';
 // La FORME d'un style figé seulement · le catalogue et ce qui le lit restent hors du baril (texte secret, voir studios/styles/index.ts).
 export * from './studios/styles/forme';
+// L2 · la RÉSOLUTION du style d'un projet (explicite, reconnu, automatique) · sans le catalogue, elle reçoit la liste publique.
+export * from './studios/styles/resolution';
 export * from './depense-prudente';
 export * from './studios/ux/projet-etats';
 export * from './studios/ux/projet-focus';

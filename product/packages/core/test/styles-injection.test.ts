@@ -137,10 +137,11 @@ describe('L3 · en calques et en image clé, aucune ligne de typo, et les interd
   it('une recette (sans typographie) n’est pas figée en entière · aucun style plutôt qu’un style tronqué', () => {
     expect(() => figerStyle('clay_playful', 'entiere', 'reconnu'), 'blocStyle nul sans erreur nommée').toThrow(ErreurStyleNonRecalculable);
     expect(() => figerStyle('maison', 'calques', 'reconnu')).toThrow(ErreurStyleNonRecalculable);
-    expect(styleAFiger({ reconnu: 'clay_playful', mode: 'entiere' })).toBeNull();
-    expect(styleAFiger({ reconnu: 'clay_playful', mode: 'calques' })).toEqual({ id: 'clay_playful', choix: 'reconnu' });
-    expect(styleAFiger({ explicite: 'bold', reconnu: 'nature', mode: 'entiere' })).toEqual({ id: 'bold', choix: 'explicite' });
-    expect(styleAFiger({ reconnu: null, mode: 'calques' })).toBeNull();
+    const retenu = (r: ReturnType<typeof styleAFiger>) => (r.statut === 'retenu' ? { id: r.style.id, choix: r.choix } : r.statut);
+    expect(retenu(styleAFiger({ brief: {}, reconnu: 'clay_playful', mode: 'entiere', automatique: false }))).toBe('aucun');
+    expect(retenu(styleAFiger({ brief: {}, reconnu: 'clay_playful', mode: 'calques', automatique: false }))).toEqual({ id: 'clay_playful', choix: 'reconnu' });
+    expect(retenu(styleAFiger({ brief: { styleRef: { id: 'bold', version: '1.0.0' } }, reconnu: 'nature', mode: 'entiere', automatique: false }))).toEqual({ id: 'bold', choix: 'explicite' });
+    expect(retenu(styleAFiger({ brief: {}, reconnu: null, mode: 'calques', automatique: false }))).toBe('aucun');
   });
 });
 
