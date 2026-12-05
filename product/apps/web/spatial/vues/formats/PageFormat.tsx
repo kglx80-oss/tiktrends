@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { LIGNES_LIENS_SEULS, NIVEAUX_CONSCIENCE, ZOOM_VUE_SECTION, styleCrea, type CleStyle, type PubLocale, type SignalLogoAReimporter } from '@tiktrends/core';
+import { LIGNES_LIENS_SEULS, MARGE_BAS_RETOUR_PX, NIVEAUX_CONSCIENCE, ZOOM_VUE_SECTION, styleCrea, type CleStyle, type PubLocale, type SignalLogoAReimporter } from '@tiktrends/core';
 import { ExemplesFormat } from './exemples-client';
 import { EnTete, Ic, Lien, LienSeul, SousNav, Vue } from '../../communs';
 import { Composition } from './Composition';
@@ -86,7 +86,7 @@ export function PageFormat(p: PropsPageFormat) {
     <Vue>
       <EnTete titre={f.nom} sous={f.definition} outils="credits" />
       <SousNav items={p.sousNav} actif="/veille/formats" />
-      <LienSeul ligne={LIGNES_LIENS_SEULS.courant} zoom={ZOOM_VUE_SECTION.veille} affichage="inline-flex" className="back2" href="/veille/formats"><Ic n="back" />Tous les formats</LienSeul>
+      <LienSeul ligne={LIGNES_LIENS_SEULS.courant} zoom={ZOOM_VUE_SECTION.veille} affichage="inline-flex" margeBas={MARGE_BAS_RETOUR_PX} className="back2" href="/veille/formats"><Ic n="back" />Tous les formats</LienSeul>
       <section className="fhero">
         <div className="fhv">{comp()}</div>
         <div className="fhi">

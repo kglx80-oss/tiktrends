@@ -13,7 +13,7 @@ import {
   destinationsDeplacementDossier, validerNomDossier,
   validerNomFichier, baseNomFichier, extensionNomFichier, messageFichierRenomme, destinationsDeplacementSelection, messageDossiersDeplaces,
   lienInterneFichier, lienInterneDossier, rechercheSansLien, MESSAGE_LIEN_COPIE, DETAIL_LIEN_INTERNE, type OuvertureLienInterne,
-  ATTRIBUT_ZONE_TACTILE, remplacementFichier,
+  ATTRIBUT_ZONE_TACTILE, STYLE_ZONE_HORS_FLUX, remplacementFichier,
   suiteListe, videListe, noteSelectionPartielle,
 } from '@tiktrends/core';
 import { uploadImageAssetsAction, presignAssetUploadAction, registerUploadedAssetAction, deleteAssetAction, importAssetAction, toggleAssetAiAction, basculerTemplateAction, tagAssetAction, tagUntaggedImagesAction, basculerAssetsIaAction, mettreAssetsCorbeilleAction, restaurerAssetsAction, renommerAssetAction } from '../../../app/actions/assets';
@@ -198,6 +198,8 @@ const SANS_DROIT = ':aucun';
  * sans toucher à son dessin.
  */
 const ZONE_TACTILE = <span {...{ [ATTRIBUT_ZONE_TACTILE]: '' }} aria-hidden="true" />;
+/** La zone d'une pastille de tag · la pastille est une boîte flexible avec un écart · la zone reste hors du flux (`STYLE_ZONE_HORS_FLUX`). */
+const ZONE_TACTILE_HORS_FLUX = <span {...{ [ATTRIBUT_ZONE_TACTILE]: '' }} aria-hidden="true" style={STYLE_ZONE_HORS_FLUX} />;
 
 /** Compresse une image navigateur en data URI léger (sans bucket) · même règle que l'écran V5. */
 function fichierEnDataUri(file: File, cote = 1400, qualite = 0.85): Promise<string> {
@@ -978,7 +980,7 @@ export function Bibliotheque(entree: PropsBibliotheque) {
               <span className="g">Tags</span>
               <div className="tgl">
                 {v.tags.length
-                  ? v.tags.map((t) => <button type="button" className={`tgchip ${t.actif ? 'on' : ''}`} key={t.cle} style={style({ '--tc': t.teinte })} aria-pressed={t.actif} onClick={() => filtrerTag(t.cle)}><i />{t.libelle}<span>{t.compte}</span>{ZONE_TACTILE}</button>)
+                  ? v.tags.map((t) => <button type="button" className={`tgchip ${t.actif ? 'on' : ''}`} key={t.cle} style={style({ '--tc': t.teinte })} aria-pressed={t.actif} onClick={() => filtrerTag(t.cle)}><i />{t.libelle}<span>{t.compte}</span>{ZONE_TACTILE_HORS_FLUX}</button>)
                   : <small className="faint">Ajoute un tag depuis un dossier.</small>}
               </div>
             </div>

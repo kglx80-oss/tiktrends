@@ -68,6 +68,16 @@ export type ModeCibleTactile = 'agrandir' | 'deborder' | 'zone';
 /** `zone` · l'attribut de l'enfant vide qui porte la zone tactile (rendu par l'écran dans la case). */
 export const ATTRIBUT_ZONE_TACTILE = 'data-zone-tactile';
 
+/**
+ * `zone` · le style que l'écran donne lui-même à l'enfant vide quand la case
+ * hôte est une boîte flexible ou une grille AVEC un écart (`gap`) · sinon, au
+ * bureau, l'enfant vide est un élément du flux et l'écart l'ajoute à la case
+ * (la pastille de tag s'élargissait de 6 px · relecture de #1193). Hors du
+ * flux, 0 × 0, il est inerte au bureau ; au téléphone, la coquille lui donne
+ * sa place et sa taille (`styleZoneTactile`, même `position`).
+ */
+export const STYLE_ZONE_HORS_FLUX: Readonly<Record<string, string>> = { position: 'absolute' };
+
 export interface PrimitiveTactile {
   /** Sélecteur CSS de la primitive (classes de `spatial.css`). */
   selecteur: string;

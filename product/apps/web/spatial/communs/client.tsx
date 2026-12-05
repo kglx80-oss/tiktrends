@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
-import { MEDIA_ECRAN_COURT, STYLE_EN_TETE_COURT, STYLE_EN_TETE_TELEPHONE, STYLE_MOT_INSECABLE, outilsEnTete, partSolde, segmentsTitre, styleLienSeulTelephone } from '@tiktrends/core';
+import { MEDIA_ECRAN_COURT, STYLE_EN_TETE_COURT, STYLE_EN_TETE_TELEPHONE, STYLE_MOT_INSECABLE, outilsEnTete, partSolde, segmentsTitre, styleLienSeulTelephone, STYLE_CELLULE_LIEN_SEUL } from '@tiktrends/core';
 import { useSpatial } from '../coquille/contexte';
 import { Anneau, Ic, Lien, formatNombre } from './base';
 import { Touche, useToucheVisible } from './touches';
@@ -105,9 +105,20 @@ export function useTelephone(): boolean {
  * `zoom` · celui de sa vue. Au bureau et au rendu serveur · le lien de la
  * maquette, son style inchangé.
  */
-export function LienSeul({ ligne, zoom, affichage, style, ...lien }: ComponentProps<typeof Lien> & { ligne: number; zoom?: number; affichage?: 'inline-block' | 'inline-flex' }) {
+export function LienSeul({ ligne, zoom, affichage, margeBas, style, ...lien }: ComponentProps<typeof Lien> & { ligne: number; zoom?: number; affichage?: 'inline-block' | 'inline-flex'; margeBas?: number }) {
   const telephone = useTelephone();
-  return <Lien {...lien} data-lien-seul="" style={telephone ? { ...style, ...styleLienSeulTelephone(ligne, { zoom, affichage }) } : style} />;
+  return <Lien {...lien} data-lien-seul="" style={telephone ? { ...style, ...styleLienSeulTelephone(ligne, { zoom, affichage, margeBas }) } : style} />;
+}
+
+/**
+ * La cellule de table (`.atr > span`) qui porte un `LienSeul` · la feuille la
+ * rogne, et rognait la zone étendue du lien. Au téléphone, elle laisse
+ * déborder (`STYLE_CELLULE_LIEN_SEUL`, noyau) ; au bureau et au rendu
+ * serveur, la cellule de la maquette, sans style.
+ */
+export function CelluleLienSeul({ children }: { children: ReactNode }) {
+  const telephone = useTelephone();
+  return <span style={telephone ? STYLE_CELLULE_LIEN_SEUL : undefined}>{children}</span>;
 }
 
 function suivreEcranCourt(f: () => void) {

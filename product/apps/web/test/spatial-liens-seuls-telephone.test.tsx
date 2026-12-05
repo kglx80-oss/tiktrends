@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { CIBLE_TACTILE_PX, ZOOM_VUE_SECTION } from '@tiktrends/core';
@@ -38,6 +40,26 @@ const monter = async (n: ReactNode) => {
   return hote;
 };
 afterEach(() => { act(() => racine?.unmount()); racine = null; hote?.remove(); telephone = true; });
+/**
+ * La VRAIE feuille de la maquette, chargée dans le document · la marge que la
+ * feuille donne au lien et le rognage de ses ancêtres (`.atr>span{overflow:hidden}`)
+ * se lisent dans le style calculé (relecture de #1193 · une somme de styles en
+ * ligne ne voyait ni l'un ni l'autre).
+ */
+const CSS = readFileSync(join(__dirname, '..', 'spatial', 'spatial.css'), 'utf8');
+let feuille: HTMLStyleElement;
+beforeAll(() => { feuille = document.createElement('style'); feuille.textContent = CSS; document.head.appendChild(feuille); });
+afterAll(() => feuille.remove());
+const ROGNE = /^(hidden|clip)$/;
+/** Les ancêtres PROCHES du lien (jusqu'à sa tuile, exclue · elle est loin du lien) qui rognent ce qui déborde. */
+const rogneurs = (a: HTMLElement) => {
+  const out: string[] = [];
+  for (let e = a.parentElement; e && !e.classList.contains('tile'); e = e.parentElement) {
+    const c = getComputedStyle(e);
+    if ([c.overflow, c.overflowX, c.overflowY].some((o) => ROGNE.test(o))) out.push(`${e.tagName.toLowerCase()}${e.className ? `.${e.className}` : ''} (overflow ${c.overflow || c.overflowY})`);
+  }
+  return out;
+};
 const px = (v: string) => Number.parseFloat(v) || 0;
 
 const CONCURRENTS = [
@@ -75,10 +97,25 @@ describe('Liens seuls au téléphone · 44 px à l’écran, la mise en page ne 
       // La ligne mesurée à l'écran, ramenée en px CSS, plus deux rembourrages · puis remise sous le zoom de la vue.
       const ecran = (r.ligne / r.zoom + 2 * v) * r.zoom;
       expect(ecran, `« ${r.texte} » · ${ecran.toFixed(1)} px de haut à l’écran, sous la cible`).toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
-      expect([a!.style.paddingBottom, a!.style.marginTop, a!.style.marginBottom], `« ${r.texte} » · la zone pousserait la mise en page`).toEqual([`${v}px`, `-${v}px`, `-${v}px`]);
+      expect([a!.style.paddingBottom, a!.style.marginTop], `« ${r.texte} » · la zone pousserait la mise en page vers le bas`).toEqual([`${v}px`, `-${v}px`]);
       expect(a!.style.position, 'sans `relative`, un voisin peint après passe devant la zone').toBe('relative');
+      expect(rogneurs(a!), `« ${r.texte} » · un ancêtre proche rogne la zone étendue · la cible réelle reste sous 44 px`).toEqual([]);
     });
   }
+
+  it('la marge du bas que la FEUILLE donne au lien est gardée · rembourrage + marge en ligne = marge de la feuille (« Tous les formats » · 14 px)', async () => {
+    for (const r of RELEVE) {
+      telephone = false;
+      const base = px(getComputedStyle(lien(await monter(r.vue), r.texte)!).marginBottom);
+      act(() => racine?.unmount()); racine = null; hote.remove();
+      telephone = true;
+      const a = lien(await monter(r.vue), r.texte)!;
+      const v = px(a.style.paddingBottom);
+      expect(v + px(a.style.marginBottom), `« ${r.texte} » · la suite remonte de ${base - v - px(a.style.marginBottom)} px (marge de la feuille ${base} px écrasée)`).toBe(base);
+      act(() => racine?.unmount()); racine = null; hote.remove();
+    }
+    expect(px(/\.back2\{[^}]*margin-bottom:(\d+)px/.exec(CSS)?.[1] ?? '0'), '`.back2{margin-bottom}` a changé · relire `MARGE_BAS_RETOUR_PX`').toBe(14);
+  });
 
   it('« Tous les formats » garde son icône alignée (inline-flex), les autres deviennent des blocs en ligne', async () => {
     expect(lien(await monter(format), 'Tous les formats')!.style.display, 'l’icône de retour décroche de son texte').toBe('inline-flex');

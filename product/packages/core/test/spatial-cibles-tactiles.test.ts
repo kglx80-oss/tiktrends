@@ -137,6 +137,10 @@ describe('Cibles isolées · site d’une marque et « Retirer cette règle » (
     expect(s.display).toBe('inline-flex');
     expect(LIGNES_LIENS_SEULS.petit + 2 * parseFloat(styleLienSeulTelephone(LIGNES_LIENS_SEULS.petit).paddingTop!)).toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
     expect(styleLienSeulTelephone(), 'le site d’une marque change').toEqual(styleLienSeulTelephone(13, { zoom: 1 }));
+    // La marge de la feuille est gardée (relecture de #1193) · « Tous les formats », 14 px.
+    const { MARGE_BAS_RETOUR_PX } = await import('../src');
+    const r = styleLienSeulTelephone(LIGNES_LIENS_SEULS.courant, { zoom, affichage: 'inline-flex', margeBas: MARGE_BAS_RETOUR_PX });
+    expect(parseFloat(r.paddingBottom!) + parseFloat(r.marginBottom!), 'la suite remonte · la marge de la feuille est écrasée').toBe(MARGE_BAS_RETOUR_PX);
   });
 
   it('« Retirer » · la zone ne mord ni sur le texte de la règle, ni sur la zone de la rangée voisine', async () => {

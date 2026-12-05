@@ -221,9 +221,32 @@ describe('Spatial · pastilles de tag · la coquille montée au téléphone', ()
     }
   });
 
-  it('au bureau · ni la pastille ni sa zone ne reçoivent de style', async () => {
+  it('au bureau · la pastille ne reçoit aucun style, et sa zone reste hors du flux (0 × 0, inerte)', async () => {
     telephone = false;
     await monter(TAGS);
-    for (const b of pastilles()) { expect(b.getAttribute('style'), 'la pastille change au bureau').toMatch(/^--tc: ?#[0-9a-f]{6};?$/); expect(zoneDe(b)!.getAttribute('style')).toBeNull(); }
+    for (const b of pastilles()) {
+      expect(b.getAttribute('style'), 'la pastille change au bureau').toMatch(/^--tc: ?#[0-9a-f]{6};?$/);
+      expect(zoneDe(b)!.getAttribute('style'), 'la zone reçoit une taille au bureau, ou entre dans le flux').toBe('position: absolute;');
+    }
+  });
+
+  it('une case hôte flexible ou en grille AVEC un écart · sa zone n’est jamais dans le flux (sinon l’écart l’ajoute à la case · +6 px par pastille au bureau)', async () => {
+    telephone = false;
+    await monter(TAGS);
+    const avecEcart = PRIMITIVES_TACTILES.filter((p) => p.mode === 'zone').filter((p) => {
+      const d = regle(p.selecteur);
+      return /(^|;)display:(inline-)?(flex|grid)/.test(d) && px(d, 'gap') > 0;
+    });
+    expect(avecEcart.map((p) => p.selecteur), 'la feuille ne donne plus d’écart à une case hôte · relire cette garde').toContain('.tgchip');
+    let vues = 0;
+    for (const p of avecEcart) {
+      for (const hoteZone of hote.querySelectorAll<HTMLElement>(p.selecteur)) {
+        const z = zoneDe(hoteZone);
+        expect(z, `${p.selecteur} · pas de zone`).not.toBeNull();
+        expect(z!.style.position, `${p.selecteur} « ${hoteZone.textContent} » · la zone est dans le flux · l’écart de la case l’élargit au bureau`).toBe('absolute');
+        vues++;
+      }
+    }
+    expect(vues, 'aucune case hôte avec écart rendue · la garde ne regarde rien').toBeGreaterThan(0);
   });
 });

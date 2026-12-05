@@ -60,11 +60,26 @@ export const LIGNES_LIENS_SEULS = { petit: 17.4, courant: 18.85 } as const;
  */
 export function styleLienSeulTelephone(
   hauteurLigne: number = LIGNE_SITE_MARQUE_PX,
-  { zoom = 1, affichage = 'inline-block' }: { zoom?: number; affichage?: 'inline-block' | 'inline-flex' } = {},
+  { zoom = 1, affichage = 'inline-block', margeBas = 0 }: { zoom?: number; affichage?: 'inline-block' | 'inline-flex'; margeBas?: number } = {},
 ): Record<string, string> {
   const v = Math.max(0, Math.ceil((cibleSousZoom(zoom) - hauteurLigne) / 2));
-  return { display: affichage, position: 'relative', paddingTop: `${v}px`, paddingBottom: `${v}px`, marginTop: `-${v}px`, marginBottom: `-${v}px` };
+  // La marge du bas que la feuille donne au lien (`margeBas`) est GARDÉE · la marge posée en ligne la remplace, elle la retranche
+  // donc du rembourrage (« Tous les formats » · `.back2{margin-bottom:14px}` · sans cela, la suite remontait de 14 px).
+  return { display: affichage, position: 'relative', paddingTop: `${v}px`, paddingBottom: `${v}px`, marginTop: `-${v}px`, marginBottom: `${margeBas - v}px` };
 }
+
+/** La marge du bas de « Tous les formats » dans la feuille (`.back2{margin-bottom:14px}`), gardée par `margeBas`. */
+export const MARGE_BAS_RETOUR_PX = 14;
+
+/**
+ * La cellule de table (`.atr > span`) qui porte un lien seul · la feuille la
+ * rogne (`.atr>span{overflow:hidden;text-overflow:ellipsis}`), et rognait avec
+ * elle la zone étendue du lien · le titre d'un ticket (`/console`) ne
+ * répondait que sur ≈ 32 px, l'extension du haut coupée (relecture de #1193).
+ * Au téléphone, la cellule laisse déborder (le titre passe déjà à la ligne,
+ * l'ellipse n'y joue pas).
+ */
+export const STYLE_CELLULE_LIEN_SEUL: Readonly<Record<string, string>> = { overflow: 'visible' };
 
 /**
  * La pastille d'une règle · 26 px dessinés par la feuille (4 + 4 de rembourrage,

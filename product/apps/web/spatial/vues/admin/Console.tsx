@@ -1,7 +1,7 @@
 import { updatePlanConfigAction } from '../../../app/actions/platform';
 import { grantTestPackAction, revokeTrialAction } from '../../../app/actions/beta';
 import { LARGEUR_MIN_TABLE_TELEPHONE, LIGNES_LIENS_SEULS, styleTableDefilante } from '@tiktrends/core';
-import { Lien, LienSeul, Vue } from '../../communs';
+import { CelluleLienSeul, Lien, LienSeul, Vue } from '../../communs';
 import { Barre, Kpis, Pill, TeteAdmin, Vide, type BandeauAdmin, type ClassePill, type KpiAdmin } from './base';
 
 /**
@@ -140,7 +140,7 @@ export function Console(p: PropsConsole) {
             <div className="sech"><h2>Derniers tickets</h2><LienSeul ligne={LIGNES_LIENS_SEULS.petit} className="faint" href="/support" style={{ marginLeft: 'auto', fontSize: 12 }}>Support</LienSeul></div>
             <div className="atable">
               {p.espace.tickets.map((t) => (
-                <div className="atr" key={t.id} style={{ gridTemplateColumns: '1.6fr auto' }}><span><LienSeul ligne={LIGNES_LIENS_SEULS.courant} href={`/support/${t.id}`}><b>{t.titre}</b></LienSeul><small className="faint" style={{ display: 'block' }}>{t.auteur} · {t.le}</small></span><span><Pill>{t.statut}</Pill></span></div>
+                <div className="atr" key={t.id} style={{ gridTemplateColumns: '1.6fr auto' }}><CelluleLienSeul><LienSeul ligne={LIGNES_LIENS_SEULS.courant} href={`/support/${t.id}`}><b>{t.titre}</b></LienSeul><small className="faint" style={{ display: 'block' }}>{t.auteur} · {t.le}</small></CelluleLienSeul><span><Pill>{t.statut}</Pill></span></div>
               ))}
               {p.espace.tickets.length === 0 && <Vide>Aucun ticket.</Vide>}
             </div>
