@@ -148,7 +148,11 @@ export function propositionDepuisPatch(sortie: unknown, d: { cible: CibleProposi
 export function propositionDepuisBrief(sortie: unknown, d: { baseVersionId: string; contenuBase: ContenuVersion }): ResultatConstruction {
   const env = lireEnveloppe(sortie);
   if (!env.ok) return env.refus;
-  const brief = env.result;
+  // Lot L2 · le style choisi pour le projet (`brief.styleRef`) n'est pas un champ que Jarvis écrit · un brief
+  // proposé qui ne le porte pas le REPREND de la version de base, sinon l'appliquer effacerait le choix du
+  // client. Les autres champs V5 ne sont pas reportés ici (défaut préexistant, hors de ce lot).
+  const styleBase = estObjet(d.contenuBase.brief) ? d.contenuBase.brief.styleRef : undefined;
+  const brief = env.result.styleRef === undefined && styleBase !== undefined ? { ...env.result, styleRef: styleBase } : env.result;
   const objectif = typeof brief.objective === 'string' ? brief.objective.trim() : '';
   const variable = typeof brief.testedVariable === 'string' ? brief.testedVariable.trim() : '';
   const explication = [

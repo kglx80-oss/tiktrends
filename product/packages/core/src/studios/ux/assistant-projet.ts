@@ -33,10 +33,12 @@
 
 import {
   validerFormeBrief, faitsHypothese, OBJECTIFS_V5, PLATEFORMES_V5,
-  type BriefCanonique, type ObjectifType, type PlateformeV5, type ViolationBrief,
+  type BriefCanonique, type ObjectifType, type PlateformeV5, type ViolationBrief, type RefStyleBrief,
 } from '../brief';
 import { FORMATS_DOCUMENT, ORDRE_FORMATS, estFormatDocument, formatDepuisBrief, FORMAT_PAR_DEFAUT, type FormatDocument } from '../calques/formats';
 import type { ChangementPatch } from '../patch';
+import { verdictRefStyle, SORTIE_STYLE_LAISSER, SORTIE_STYLE_REPRENDRE, type StylePublic } from '../styles/resolution';
+import type { ModeStyle } from '../styles/catalogue';
 import type { HypotheseTest } from '../sources/hypotheses';
 import type { ReferenceAdsmap } from '../references-adsmap';
 import { faitsAvecOffre, offreDuBrief, type OffreBrief } from '../../spatial/marque/offres';
@@ -360,6 +362,85 @@ export function changementAngleManuel(brief: BriefCanonique, angle: string): Cha
 /** « Écrire l'intention de style » · `styleIntent` est canonique (toujours présent) · `replace`. */
 export function changementStyleManuel(style: string): ChangementPatch {
   return { op: 'replace', path: BRIEF_STYLE, newValue: borne(style), reason: 'Intention de style écrite à la main · direction' };
+}
+
+/* ───────────── Lot L2 · le style du catalogue, choisi à l'étape Direction ───────────── */
+
+const BRIEF_STYLE_REF = '/brief/styleRef';
+
+/** La référence d'un style de la liste publique · identifiant et version, rien d'autre. */
+export function refStyle(s: Pick<StylePublic, 'id' | 'version'>): RefStyleBrief {
+  return { id: s.id, version: s.version };
+}
+
+/**
+ * Le CHANGEMENT (pur) qui écrit le style choisi dans le brief · `null` quand
+ * rien ne change. `choix` nul = « Laisser choisir » (la référence est
+ * retirée). Le choix est une référence COMPLÈTE (identifiant ET version) : la
+ * référence du brief, inchangée, n'écrit rien même si le catalogue a monté la
+ * version · la nouvelle version ne s'écrit qu'une fois choisie (carte cliquée,
+ * « Reprendre la version actuelle »). Un choix absent de la liste publique, à
+ * cette version, n'écrit rien. Jamais le texte du style.
+ */
+export function changementStyleCatalogue(brief: Pick<BriefCanonique, 'styleRef'>, choix: RefStyleBrief | null, liste: readonly StylePublic[]): ChangementPatch | null {
+  const actuel = brief.styleRef ?? null;
+  if (choix === null) return actuel ? { op: 'remove', path: BRIEF_STYLE_REF, newValue: null, reason: 'Style du catalogue retiré · laisser choisir' } : null;
+  if (actuel && actuel.id === choix.id && actuel.version === choix.version) return null;
+  const s = liste.find((x) => x.id === choix.id && x.version === choix.version);
+  if (!s) return null;
+  return { op: actuel ? 'replace' : 'add', path: BRIEF_STYLE_REF, newValue: refStyle(s), reason: `Style du catalogue choisi · ${s.libelle}` };
+}
+
+/** Une sortie GRATUITE d'un style choisi qui ne peut plus partir · une proposition manuelle sur `brief.styleRef`. */
+export interface SortieStyle { cle: 'reprendre' | 'laisser'; libelle: string; changement: ChangementPatch }
+
+/**
+ * L'état du style CHOISI d'un brief, pour la page du projet · lu au serveur
+ * (liste publique), rendu tel quel par `ParcoursImage` :
+ *  · `aucun` · pas de `styleRef` (le serveur résoudra reconnu ou automatique) ;
+ *  · `valide` · le style existe à cette version · ses modes disent s'il part en
+ *    pub entière ; « Laisser choisir » reste offert pour le cas où il n'y part pas ;
+ *  · `perime` · retiré du catalogue, ou changé de version · la compilation
+ *    refuserait ; les sorties gratuites (« Reprendre la version actuelle » s'il
+ *    existe encore, « Laisser choisir ») portent le changement à proposer.
+ */
+export type EtatStyleBrief =
+  | { statut: 'aucun' }
+  | { statut: 'valide'; libelle: string; modes: readonly ModeStyle[]; sorties: SortieStyle[] }
+  | { statut: 'perime'; motif: string; sorties: SortieStyle[] };
+
+export function etatStyleDuBrief(brief: Pick<BriefCanonique, 'styleRef'> | null, liste: readonly StylePublic[]): EtatStyleBrief {
+  if (!brief?.styleRef) return { statut: 'aucun' };
+  const laisser: SortieStyle = { cle: 'laisser', libelle: SORTIE_STYLE_LAISSER, changement: changementStyleCatalogue(brief, null, liste)! };
+  const v = verdictRefStyle(brief.styleRef, liste, null);
+  if (v.ok) return { statut: 'valide', libelle: v.style.libelle, modes: v.style.modes, sorties: [laisser] };
+  const reprendre = v.actuel ? changementStyleCatalogue(brief, refStyle(v.actuel), liste) : null;
+  return { statut: 'perime', motif: v.motif, sorties: [...(reprendre ? [{ cle: 'reprendre' as const, libelle: SORTIE_STYLE_REPRENDRE, changement: reprendre }] : []), laisser] };
+}
+
+/** Une carte de l'étape Direction · le style, et s'il est celui proposé pour l'angle. */
+export interface CarteStyleCatalogue { style: StylePublic; propose: boolean; repere: string }
+
+/** Le repère d'une carte · où le style peut partir, jamais ce qu'il contient. */
+export function repereModesStyle(s: Pick<StylePublic, 'modes'>): string {
+  return s.modes.includes('entiere') ? 'Texte en calques ou pub entière' : 'Texte en calques seulement';
+}
+
+/** Les cartes · le style PROPOSÉ pour l'angle en tête, puis les autres dans l'ordre du catalogue. */
+export function cartesStyle(liste: readonly StylePublic[], propose: StylePublic | null): CarteStyleCatalogue[] {
+  const carte = (s: StylePublic): CarteStyleCatalogue => ({ style: s, propose: s.id === propose?.id, repere: repereModesStyle(s) });
+  const tete = propose ? liste.filter((s) => s.id === propose.id) : [];
+  return [...tete, ...liste.filter((s) => s.id !== propose?.id)].map(carte);
+}
+
+/**
+ * Ce que dit la carte « Laisser choisir » · honnête sur l'interrupteur :
+ * allumé, le système figera le style proposé (sauf style nommé dans
+ * l'intention) ; coupé, il suit l'intention de style et n'impose rien.
+ */
+export function phraseLaisserChoisir(e: { automatique: boolean; propose: Pick<StylePublic, 'libelle'> | null }): string {
+  if (e.automatique && e.propose) return `Jarvis retiendra « ${e.propose.libelle} », le style proposé pour cet angle, sauf si ton intention de style en nomme un autre.`;
+  return 'Jarvis suit ton intention de style · s’il n’y reconnaît aucun style du catalogue, aucun n’est imposé.';
 }
 
 /**

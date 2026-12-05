@@ -4,8 +4,8 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   capacitesDuRefus, detailSansEtat, raisonFermeture, libelleCaseControleVisuel, libelleCredits, libellePrix, mentionAppelTexte, creditsAppelAnnonceMicros, phraseCreditsDevis, MENTION_INCLUS,
-  LIBELLES_PORTEE, LIBELLES_ROLE, VALIDITE_DEVIS_MS,
-  type ErreurStudio, type ModeImage, type PorteeReference, type RoleReference,
+  LIBELLES_PORTEE, LIBELLES_ROLE, VALIDITE_DEVIS_MS, ALLOWED_PATHS_BRIEF, motifStyleInadmis,
+  type ErreurStudio, type ModeImage, type PorteeReference, type RoleReference, type SortieStyle,
 } from '@tiktrends/core';
 // Pub entière · le choix des textes, ce qu'il garantit, la copie dessinée, la relecture sur le rendu.
 import { LIBELLES_TYPOGRAPHIE, PORTEE_TYPOGRAPHIE, TYPOGRAPHIE_PAR_DEFAUT, controleCocheParDefaut, libelleCaseRelecturePubEntiere, type CopieDessinee, type TypographieImage } from '@tiktrends/core';
@@ -15,6 +15,7 @@ import {
 } from '../../../app/actions/studios/image';
 import { accepterMedia, annulerJob, rejeterMedia } from '../../../app/actions/studios/execution';
 import { trancherComposants } from '../../../app/actions/studios/produit';
+import { appliquerProposition, creerPropositionManuelle } from '../../../app/actions/studios/propositions';
 import { MESSAGE_APPEL_PAYANT, resultatPayantIncertain, useAppelPayant } from '../../../lib/studios/appel-payant';
 import { useRegime, useSpatial } from '../../coquille/contexte';
 import { Ic, Lien } from '../../communs';
@@ -205,7 +206,12 @@ export function ParcoursImage({ projectId, versionId, initial = null }: { projec
   // Les raisons écrites à côté des boutons fermés · l'action en cours n'en est pas une (le bouton pressé le dit lui-même).
   const pe = vue.pubEntiere;
   const raisonEntiere = !pe ? 'Indisponible · relis l’état du visuel.' : !pe.prix ? `Indisponible · ${pe.motif}.` : pe.raisonSansCopie ? `Indisponible · ${pe.raisonSansCopie}` : '';
-  const raisonCompiler = raisonFermeture(horsLigne, !d.compilation.disponible && `Indisponible · ${d.compilation.raison}`, !modeChoisi?.pret && 'Indisponible · choisis une méthode de création disponible.', typographie === 'entiere' && !!raisonEntiere && raisonEntiere);
+  // Lot L2 · un style CHOISI qui ne peut pas partir (retiré, changé de version, ou sans typographie en pub
+  // entière) ferme la préparation AVANT tout clic payant, et offre ses sorties gratuites.
+  const st = vue.style;
+  const styleBloque = st?.statut === 'perime' ? { motif: st.motif, sorties: st.sorties }
+    : st?.statut === 'valide' && typographie === 'entiere' && !st.modes.includes('entiere') ? { motif: motifStyleInadmis(st, 'entiere'), sorties: st.sorties } : null;
+  const raisonCompiler = raisonFermeture(horsLigne, !d.compilation.disponible && `Indisponible · ${d.compilation.raison}`, !modeChoisi?.pret && 'Indisponible · choisis une méthode de création disponible.', typographie === 'entiere' && !!raisonEntiere && raisonEntiere, !!styleBloque && `Indisponible · ${styleBloque.motif}`);
   const retenueEntiere = vue.retenue?.typographie === 'entiere';
   const prixAffiche = retenueEntiere && pe?.prix ? pe.prix : vue.prix;
   const raisonRetenir = raisonFermeture(horsLigne, !d.retenir.disponible && d.retenir.raison);
@@ -227,6 +233,16 @@ export function ParcoursImage({ projectId, versionId, initial = null }: { projec
     }
     return r;
   }, 'Ta direction créative est prête à être relue.');
+  // Lot L2 · la sortie gratuite d'un style bloqué · une proposition manuelle sur `brief.styleRef`, appliquée tout de suite.
+  const sortirStyle = (s: SortieStyle) => agir(`style-${s.cle}`, async () => {
+    const cree = await creerPropositionManuelle({ projectId, baseVersionId: vue.version.id, cible: 'brief', changes: [s.changement], explication: `${s.libelle} · style du projet, sans appel IA`, allowedPaths: ALLOWED_PATHS_BRIEF });
+    if (!cree.ok) return cree;
+    if (cree.statut !== 'proposee') return { ok: false, code: 'INVALID_SCHEMA', status: 422, message: 'Le style n’a pas pu être mis à jour · relis le projet.', targetIds: [], recoverable: true, traceId: '' } as ErreurStudio;
+    const a = await appliquerProposition({ projectId, baseVersionId: vue.version.id, proposalId: cree.proposition.id });
+    if (!a.ok) return a;
+    router.refresh();
+    return { ok: true };
+  }, s.cle === 'reprendre' ? 'Style repris à sa version actuelle · tu peux préparer ton visuel.' : 'Style retiré · Jarvis suivra ton intention de style.');
   const retenir = (runId: string) => agir('retenir', async () => {
     const r = await retenirConsigneImage({ projectId, baseVersionId: vue.version.id, runId });
     if (!r.ok) return r;
@@ -267,6 +283,18 @@ export function ParcoursImage({ projectId, versionId, initial = null }: { projec
               ))}
             </div>
             {raisonEntiere && <RaisonFermee id={`${id}-entiere`} cle="typographie-entiere">{raisonEntiere}</RaisonFermee>}
+            {styleBloque && (
+              <div className="sugg" data-zone="style-bloque">
+                <p style={{ fontSize: '12.5px' }} data-champ="motif-style">{styleBloque.motif}</p>
+                <div className="kc" style={{ marginTop: 8, alignItems: 'center' }}>
+                  {styleBloque.sorties.map((s) => (
+                    <button key={s.cle} className="btn sm" type="button" style={CIBLE} data-sortie-style={s.cle}
+                      {...boutonAction({ presse: enCours === `style-${s.cle}`, occupe: !!enCours, ferme: horsLigne || !vue.peutRelire, surClic: () => void sortirStyle(s) })}>{s.libelle}</button>
+                  ))}
+                  <small className="faint" style={{ fontSize: '11.5px' }}>{vue.peutRelire ? 'Gratuit · aucun appel IA, seul le style du brief change.' : 'Tes droits ne permettent pas de modifier le brief.'}</small>
+                </div>
+              </div>
+            )}
             <small className="faint" style={{ fontSize: '11.5px' }} data-champ="portee-typographie">{PORTEE_TYPOGRAPHIE[typographie].garantit} {PORTEE_TYPOGRAPHIE[typographie].reserve}</small>
             {typographie === 'entiere' && pe?.copie && (
               <div className="sugg" data-champ="copie-dessinee">

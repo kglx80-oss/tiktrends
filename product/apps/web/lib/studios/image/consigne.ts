@@ -11,7 +11,7 @@ import { enregistrerVersion, estUuid, lireProjet, lireVersion, type VersionStudi
 import { compilerConsigneImagePour, type DependancesCompilation } from '../produit/compilation';
 import { consigneDuRun, formatImageDuContenu } from './verification';
 import { lireMarqueDaBrute } from '../prompts/contexte';
-import { styleAFiger, figerStyle } from '../styles';
+import { figerStyle } from '../styles';
 
 /**
  * Studios · F-B · la consigne image compilée, conservée CÔTÉ SERVEUR.
@@ -61,10 +61,11 @@ export async function compilerEtAttesterPour(ctx: ContexteStudio, e: { projectId
   // La version compilée (la courante au moment de la compilation) · relue, jamais reçue.
   const v = r.projectVersionId === avant.version.id ? avant : await lireVersion(ctx, r.projectVersionId);
   if (!v.ok) return v;
-  // L3 · le style RECONNU par la règle existante est figé tel quel (texte du catalogue, jamais
-  // paraphrasé), avec la charte visuelle de la marque, prioritaire. Aucun style reconnu : rien ne change.
+  // L3 · le style RÉSOLU à la compilation (L2 · `resoudreStyle` : explicite, reconnu, automatique) est figé
+  // tel quel (texte du catalogue, jamais paraphrasé), avec la charte visuelle de la marque, prioritaire.
+  // Aucun style : rien ne change.
   const modeStyle = r.pubEntiere ? 'entiere' : 'calques';
-  const choix = styleAFiger({ reconnu: r.directionReconnue, mode: modeStyle });
+  const choix = r.style;
   const marque = choix ? await lireMarqueDaBrute({ workspaceId: p.projet.workspaceId, brandId: p.projet.brandId }) : null;
   // Filet : une charte qui ne passerait pas la relecture est retirée (et dite), jamais un échec de compilation.
   const sur = choix ? sansCharteInvalide(figerStyle(choix.id, modeStyle, choix.choix, marque ? charteVisuelleMarque(marque) : null)) : null;
