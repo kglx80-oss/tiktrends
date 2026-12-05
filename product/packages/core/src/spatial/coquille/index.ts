@@ -11,3 +11,4 @@ export * from './hauteur-courte';
 export * from './lecture-jarvis';
 export * from './cibles-sous-zoom';
 export * from './cibles-isolees';
+export * from './tables-defilantes';
