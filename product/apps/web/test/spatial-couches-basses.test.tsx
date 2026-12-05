@@ -78,7 +78,7 @@ let telephone = false;
 const restaurer: Array<() => void> = [];
 beforeAll(() => {
   const mm = window.matchMedia;
-  window.matchMedia = ((q: string) => ({ matches: telephone && q.includes('760') && !q.includes('landscape'), // téléphone en PORTRAIT (le paysage a sa garde · `spatial-hauteur-courte`)
+  window.matchMedia = ((q: string) => ({ matches: telephone && q.includes('760') && !q.includes('aspect-ratio'), // téléphone en PORTRAIT · ce qui est gardé ici (plancher des panneaux compris) ne vaut plus qu'en portrait · le paysage a sa garde, `spatial-hauteur-courte`
     media: q, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as typeof window.matchMedia;
   restaurer.push(() => { window.matchMedia = mm; });
 });

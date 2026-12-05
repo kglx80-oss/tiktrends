@@ -23,12 +23,24 @@
  *  · l'en-tête tient sur la hauteur de ses outils · titre et sous-titre
  *    empilés à côté d'eux, le titre au pas inférieur de l'échelle de la maquette.
  *
- * Le portrait (390, 360) et le bureau ne changent pas · la règle exige le
- * paysage ET la largeur du téléphone ET une hauteur sous le seuil.
+ * Le portrait (390, 360) et le bureau ne changent pas · la règle exige la
+ * largeur du téléphone ET un écran au moins 1,5 fois plus large que haut ET une
+ * hauteur sous le seuil.
  *
- * Même compromis que l'en-tête du téléphone (`en-tete`) · le rendu serveur
- * ne connaît pas l'écran ; la coquille lit la requête média au montage
- * (`matchMedia`) et suit les rotations.
+ * Écarts ASSUMÉS ·
+ *  · un SAUT à l'hydratation, en paysage · le rendu serveur ne connaît pas
+ *    l'écran et sert la mise en page du portrait ; la coquille lit la requête
+ *    média au montage (`matchMedia`) et replie ses couches · au premier
+ *    affichage d'une page chargée à froid, le rail passe du bas au côté et le
+ *    contenu remonte, une fois (même compromis que l'en-tête du téléphone,
+ *    `en-tete`, et les cibles tactiles). Une navigation dans l'application ne
+ *    saute pas. L'éviter demanderait l'écran côté serveur (Client Hints), ou
+ *    une règle dans la feuille, figée ;
+ *  · une fenêtre de BUREAU étroite et basse (≤ 760 px de large, ratio ≥ 1,5,
+ *    ≤ 640 px de haut · 700 × 460, 760 × 500) reçoit la mise en page courte ·
+ *    voulu, la contrainte est la même que celle du téléphone en paysage (peu
+ *    de hauteur sous des couches pensées pour le portrait). 700 × 500 (ratio
+ *    1,4) n'y tombe pas.
  */
 
 import { COUCHES_BASSES } from './couches-basses';
@@ -114,12 +126,25 @@ export const EXCEPTIONS_PAYSAGE: readonly (MesurePaysage & { raison: string })[]
 export const BANDE_RAIL_BAS = C.railBas + C.railHauteur;
 
 /**
- * Le chrome (bas de l'en-tête et de la sous-nav) en mise en page téléphone à
- * 667 × 375, relevé sur les 88 écrans Spatial du banc (main 6cb383ab,
- * `releve-2.json`, comptes admin et fondateur) · min 101, MÉDIANE 173, 3e
- * quartile 273 (Tour de contrôle · bandeau Admin+), max 273 px.
+ * Le chrome (bas de l'en-tête et de la sous-nav, px) en mise en page téléphone
+ * à 667 × 375, relevé sur les 88 écrans Spatial du banc (main 6cb383ab,
+ * `releve-2.json`, comptes admin et fondateur) · valeur → nombre d'écrans.
+ * 273 · la Tour de contrôle (bandeau Admin+) ; 103 · le canevas d'un projet et
+ * Jarvis (sans sous-nav).
  */
-export const CHROME_PAYSAGE_MEDIAN = 173;
+export const CHROMES_PAYSAGE_BANC: Readonly<Record<number, number>> = {
+  101: 2, 103: 18, 111: 1, 115: 1, 124: 1, 168: 5, 172: 15, 173: 19, 187: 3, 273: 23,
+};
+
+/** La médiane d'une distribution `valeur → effectif` (effectif pair · la moyenne des deux du milieu). */
+export function medianeDistribution(d: Readonly<Record<number, number>>): number {
+  const valeurs = Object.entries(d).flatMap(([v, n]) => Array.from({ length: n }, () => Number(v))).sort((a, b) => a - b);
+  const m = valeurs.length / 2;
+  return valeurs.length % 2 ? valeurs[Math.floor(m)]! : (valeurs[m - 1]! + valeurs[m]!) / 2;
+}
+
+/** Le chrome médian des 88 écrans · 173 px (min 101, 3e quartile et max 273). */
+export const CHROME_PAYSAGE_MEDIAN = medianeDistribution(CHROMES_PAYSAGE_BANC);
 
 /**
  * Le SEUIL de hauteur (px) · sous lui, la mise en page du téléphone laisse
@@ -127,17 +152,28 @@ export const CHROME_PAYSAGE_MEDIAN = 173;
  * `(chrome médian + bande du rail) ÷ (1 − part)` = (173 + 80) ÷ 0,4 = 632,5,
  * arrondi à la dizaine supérieure · 640. Marges · le plus haut paysage mesuré
  * (375) est 265 px dessous ; le portrait le plus court du lot (360 × 740) est
- * 100 px au-dessus, et le paysage est exigé (un portrait court, iPhone SE
- * barres affichées · 375 × 548, ne perd pas 140 px de largeur pour une colonne).
+ * 100 px au-dessus.
  */
 export const SEUIL_HAUTEUR_COURTE = Math.ceil((CHROME_PAYSAGE_MEDIAN + BANDE_RAIL_BAS) / (1 - PART_CONTENU_MIN) / 10) * 10;
 
-/** La requête média de l'écran court · paysage, largeur du téléphone, hauteur sous le seuil. */
-export const MEDIA_ECRAN_COURT = `(max-width: ${LARGEUR_TELEPHONE_MAX}px) and (orientation: landscape) and (max-height: ${SEUIL_HAUTEUR_COURTE}px)`;
+/**
+ * Le rapport largeur ÷ hauteur exigé (`min-aspect-ratio: 3/2`) · PAS
+ * l'orientation · `(orientation: landscape)` bascule à l'ouverture du clavier
+ * dans les vues web et les navigateurs qui redimensionnent la fenêtre · un
+ * portrait de 360 × 640 devient 360 × 270 pendant la saisie (1,33) et le rail
+ * sauterait sous le doigt. Un téléphone en paysage est à 1,78 et plus
+ * (568 × 320, 667 × 375 · 1,78 ; 740 × 360 · 2,06) ; un portrait clavier
+ * ouvert entre 1,0 et 1,35 ; un portrait court (375 × 548) ne perd pas 140 px
+ * de largeur pour une colonne.
+ */
+export const RAPPORT_ECRAN_COURT = { largeur: 3, hauteur: 2 } as const;
 
-/** La même règle, pour un écran donné (px CSS) · `orientation: landscape` vaut largeur > hauteur. */
+/** La requête média de l'écran court · largeur du téléphone, rapport ≥ 3/2, hauteur sous le seuil. */
+export const MEDIA_ECRAN_COURT = `(max-width: ${LARGEUR_TELEPHONE_MAX}px) and (min-aspect-ratio: ${RAPPORT_ECRAN_COURT.largeur}/${RAPPORT_ECRAN_COURT.hauteur}) and (max-height: ${SEUIL_HAUTEUR_COURTE}px)`;
+
+/** La même règle, pour un écran donné (px CSS) · `min-aspect-ratio: 3/2` vaut 2 × largeur ≥ 3 × hauteur. */
 export function ecranCourt(e: { largeur: number; hauteur: number }): boolean {
-  return e.largeur <= LARGEUR_TELEPHONE_MAX && e.largeur > e.hauteur && e.hauteur <= SEUIL_HAUTEUR_COURTE;
+  return e.largeur <= LARGEUR_TELEPHONE_MAX && e.largeur * RAPPORT_ECRAN_COURT.hauteur >= e.hauteur * RAPPORT_ECRAN_COURT.largeur && e.hauteur <= SEUIL_HAUTEUR_COURTE;
 }
 
 /** La part du premier écran laissée au contenu · du bas du chrome au haut de la couche qui coupe. */
@@ -145,6 +181,10 @@ export function partContenu(m: { hauteur: number; chrome: number; couche: number
   return Math.max(0, Math.min(m.couche, m.hauteur) - m.chrome) / m.hauteur;
 }
 
+/** `.rail{gap:6px}` de la feuille · l'écart entre deux entrées du rail, repris par la grille. */
+export const ECART_ENTREES_RAIL = 6;
+/** La hauteur d'une entrée du rail au téléphone · `.rail a{width:44px;height:44px}` (« Plus de modules » · 48). */
+export const ENTREE_RAIL_PX = 44;
 /** La marge de l'application au téléphone (12 px) · le rail et la gouttière de l'orbe s'y posent. */
 const MARGE = C.appMargeTelephone;
 /** La colonne du rail · sa marge gauche, son épaisseur (celle de la barre du bas) et un écart. */
@@ -153,6 +193,21 @@ export const RETRAIT_RAIL_COTE = MARGE + C.railHauteur + C.ecart;
 export const FENETRE_MARGE_TELEPHONE = 16;
 export const ORBE_DROITE_TELEPHONE = 14;
 export const GOUTTIERE_ORBE_COURTE = ORBE_DROITE_TELEPHONE + C.orbeTelephone + C.ecart - FENETRE_MARGE_TELEPHONE;
+/**
+ * Le haut des panneaux de l'en-tête sur un écran court · le bas des outils de
+ * l'en-tête court (marge de l'application 12 + marge haute de la fenêtre 12 +
+ * outils 44 = 68) et un écart de 8.
+ */
+/** L'écart entre un panneau et ce qui le borne (les outils au-dessus, le bas de l'écran). */
+export const ECART_PANNEAU = 8;
+export const PANNEAU_HAUT_COURT = MARGE + MARGE + ENTREE_RAIL_PX + ECART_PANNEAU;
+/**
+ * Le plancher des panneaux sur un écran court · le châssis (191), un titre de
+ * groupe (17) et UNE notification courte (67) = 275 · la liste garde une
+ * notification lisible ; l'écran le plus court du lot (740 × 360) en a la place
+ * (76 + 275 = 351, 9 px sous le bas).
+ */
+export const PLANCHER_PANNEAU_COURT = C.panneauChassis + C.notifGroupe + C.notifCourte;
 /** La réserve sous le contenu · la barre d'action posée à la place du rail, et un écart. */
 export const RESERVE_BAS_COURTE = C.railBas + C.ornHauteur + C.ecart;
 
@@ -162,8 +217,17 @@ export const RESERVE_BAS_COURTE = C.railBas + C.ornHauteur + C.ecart;
  */
 export function couchesCourtes(orbe: boolean) {
   return {
+    /**
+     * Une GRILLE d'une colonne, rangées à leur hauteur (`max-content`) · en
+     * colonne flexible, la feuille ne protège ses enfants (`flex-shrink:0`)
+     * qu'au bureau · avec les barres du navigateur affichées (100svh ≈ 280 à
+     * 325 px), le rail (266 px, 320 avec la Tour de contrôle) rétrécissait ses
+     * boutons sous 44 px au lieu de défiler. Ici il défile, « Plus de modules »
+     * reste au bout.
+     */
     rail: {
-      flexDirection: 'column', top: `calc(${MARGE}px + ${SURE_HAUT})`, bottom: 'auto',
+      display: 'grid', gridAutoRows: 'max-content', justifyItems: 'center', alignContent: 'start', rowGap: `${ECART_ENTREES_RAIL}px`,
+      top: `calc(${MARGE}px + ${SURE_HAUT})`, bottom: 'auto',
       maxHeight: `calc(100svh - ${2 * MARGE}px - ${SURE_HAUT} - ${SURE_BAS})`, overflowY: 'auto', scrollbarWidth: 'none',
     },
     /** La fenêtre · sa marge haute de téléphone (20 px) ramenée à celle de l'application (12 px). */
@@ -180,7 +244,17 @@ export function couchesCourtes(orbe: boolean) {
     /** Centrée sur la colonne de contenu et jamais plus large qu'elle · elle ne passe pas sur le rail (la feuille la centre sur l'écran). */
     barreAction: { bottom: `calc(${C.railBas}px + ${SURE_BAS})`, left: `calc(50% + ${(RETRAIT_RAIL_COTE - MARGE) / 2}px)`, maxWidth: `calc(100vw - ${2 * RETRAIT_RAIL_COTE}px)` },
     feuille: { bottom: `calc(${C.railBas}px + ${SURE_BAS})`, maxHeight: `calc(100svh - ${2 * C.railBas}px - ${SURE_HAUT} - ${SURE_BAS})` },
-    panneau: { maxHeight: `calc(100svh - ${C.panneauHaut + C.railBas}px - ${SURE_HAUT} - ${SURE_BAS})` },
+    /**
+     * Les panneaux de l'en-tête (cloche, profil) · ils partent sous l'en-tête
+     * COURT (76 px au lieu de 86) et descendent jusqu'au bas · avec un
+     * PLANCHER (`PLANCHER_PANNEAU_COURT`) · sans lui, à 100svh = 290 (barres
+     * affichées), la cloche tombait à 190 px, sous son seul châssis (191) ·
+     * aucune notification lisible.
+     */
+    panneau: {
+      top: `calc(${PANNEAU_HAUT_COURT}px + ${SURE_HAUT})`,
+      maxHeight: `max(calc(100svh - ${PANNEAU_HAUT_COURT + C.railBas}px - ${SURE_HAUT} - ${SURE_BAS}), min(${PLANCHER_PANNEAU_COURT}px, calc(100vh - ${PANNEAU_HAUT_COURT + ECART_PANNEAU}px)))`,
+    },
   } as const;
 }
 

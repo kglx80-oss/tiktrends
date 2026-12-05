@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BANDE_RAIL_BAS, CHROME_PAYSAGE_MEDIAN, COUCHES_BASSES as C, EXCEPTIONS_PAYSAGE, MEDIA_ECRAN_COURT, MESURES_PAYSAGE, PART_CONTENU_MIN, SEUIL_HAUTEUR_COURTE,
+  BANDE_RAIL_BAS, CHROMES_PAYSAGE_BANC, CHROME_PAYSAGE_MEDIAN, COUCHES_BASSES as C, EXCEPTIONS_PAYSAGE, MEDIA_ECRAN_COURT, MESURES_PAYSAGE, PART_CONTENU_MIN, SEUIL_HAUTEUR_COURTE,
   couchesCourtes, ecranCourt, partContenu,
 } from '../src';
 
@@ -18,6 +18,14 @@ import {
  */
 
 describe('écran court · le seuil vient de la mesure', () => {
+  it('la médiane des 88 chromes relevés au banc, recalculée ici · 173 px', () => {
+    const valeurs = Object.entries(CHROMES_PAYSAGE_BANC).flatMap(([v, n]) => Array(n).fill(Number(v)) as number[]).sort((a, b) => a - b);
+    expect(valeurs.length, 'les 88 écrans Spatial du relevé').toBe(88);
+    const mediane = (valeurs[43]! + valeurs[44]!) / 2;
+    expect(mediane).toBe(173);
+    expect(CHROME_PAYSAGE_MEDIAN, 'le module doit dériver sa médiane du tableau').toBe(mediane);
+  });
+
   it('(chrome médian + bande du rail) ÷ 0,4, à la dizaine supérieure', () => {
     expect(BANDE_RAIL_BAS).toBe(C.railBas + C.railHauteur);
     const brut = (CHROME_PAYSAGE_MEDIAN + BANDE_RAIL_BAS) / (1 - PART_CONTENU_MIN);
@@ -29,13 +37,14 @@ describe('écran court · le seuil vient de la mesure', () => {
   });
 
   it('la requête média dit la même chose que la règle', () => {
-    expect(MEDIA_ECRAN_COURT).toBe(`(max-width: 760px) and (orientation: landscape) and (max-height: ${SEUIL_HAUTEUR_COURTE}px)`);
+    expect(MEDIA_ECRAN_COURT).toBe(`(max-width: 760px) and (min-aspect-ratio: 3/2) and (max-height: ${SEUIL_HAUTEUR_COURTE}px)`);
   });
 });
 
 describe('écran court · qui y tombe', () => {
   const courts = [[667, 375], [740, 360], [568, 320], [640, 360], [732, 412]] as const;
-  const intacts = [[390, 844], [360, 740], [375, 548], [320, 568], [1440, 900], [1280, 800], [1280, 600], [844, 390], [760, 760]] as const;
+  // 360 × 270 · un portrait de 360 × 640 clavier ouvert (fenêtre redimensionnée) ; 700 × 500 · bureau étroit (1,4).
+  const intacts = [[390, 844], [360, 740], [375, 548], [320, 568], [360, 270], [700, 500], [1440, 900], [1280, 800], [1280, 600], [844, 390], [760, 760]] as const;
   for (const [largeur, hauteur] of courts) it(`${largeur} × ${hauteur} (paysage) · court`, () => expect(ecranCourt({ largeur, hauteur })).toBe(true));
   for (const [largeur, hauteur] of intacts) it(`${largeur} × ${hauteur} · inchangé`, () => expect(ecranCourt({ largeur, hauteur })).toBe(false));
 });
@@ -72,7 +81,8 @@ describe('écran court · les exceptions déclarées · elles gagnent, sans pass
 describe('écran court · les couches', () => {
   it('le rail en colonne, l’orbe et la barre d’action à 14 px du bas, la gouttière de l’orbe seulement si elle est posée', () => {
     const a = couchesCourtes(true), b = couchesCourtes(false);
-    expect(a.rail.flexDirection).toBe('column');
+    expect(a.rail.display).toBe('grid');
+    expect(a.rail.gridAutoRows, 'des rangées à leur hauteur · les entrées ne rétrécissent jamais').toBe('max-content');
     expect(a.orbe.bottom).toBe(`calc(${C.railBas}px + env(safe-area-inset-bottom, 0px))`);
     expect(a.barreAction.bottom).toBe(a.orbe.bottom);
     expect('paddingRight' in a.app).toBe(true);

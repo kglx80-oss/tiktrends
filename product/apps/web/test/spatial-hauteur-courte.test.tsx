@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import {
-  COUCHES_BASSES, MEDIA_ECRAN_COURT, ecranCourt, entreesRail, entreesRailEspace,
+  COUCHES_BASSES, ECART_ENTREES_RAIL, ENTREE_RAIL_PX, MEDIA_ECRAN_COURT, ecranCourt, entreesRail, entreesRailEspace,
 } from '@tiktrends/core';
 
 /**
@@ -76,6 +76,7 @@ async function monter() {
     app: hote.querySelector<HTMLElement>('.app')!, rail: hote.querySelector<HTMLElement>('nav.rail')!,
     orbe: hote.querySelector<HTMLElement>('#jv')!, orn: hote.querySelector<HTMLElement>('#orn')!, entete: hote.querySelector<HTMLElement>('header.top')!,
     fenetre: hote.querySelector<HTMLElement>('#win')!,
+    notif: hote.querySelector<HTMLElement>('#notif')!, profil: hote.querySelector<HTMLElement>('#memenu')!, feuille: hote.querySelector<HTMLElement>('#sheet')!,
   };
 }
 
@@ -88,13 +89,38 @@ function px(v: string): number | null {
 }
 
 const C = COUCHES_BASSES;
+
+/**
+ * Une longueur CSS résolue comme le navigateur, zone sûre à 0 · `calc`, `max`,
+ * `min`, sommes et différences, `px`, `vh`, `svh` (barres du navigateur
+ * affichées · plus petit que `vh`).
+ */
+function resoudre(css: string, ecran: { vh: number; svh: number }): number {
+  const decouper = (t: string) => { const out: string[] = []; let p = 0, d = 0; for (let i = 0; i < t.length; i++) { const c = t[i]; if (c === '(') p++; else if (c === ')') p--; else if (c === ',' && p === 0) { out.push(t.slice(d, i)); d = i + 1; } } out.push(t.slice(d)); return out; };
+  const val = (t: string): number => {
+    const e = t.trim();
+    let p = 0, op = -1;
+    for (let i = 0; i < e.length; i++) { const c = e[i]; if (c === '(') p++; else if (c === ')') p--; else if (p === 0 && (e.startsWith(' + ', i) || e.startsWith(' - ', i))) op = i; }
+    if (op >= 0) return e[op + 1] === '+' ? val(e.slice(0, op)) + val(e.slice(op + 3)) : val(e.slice(0, op)) - val(e.slice(op + 3));
+    if (/^calc\(/.test(e)) return val(e.slice(5, -1));
+    if (/^\(/.test(e)) return val(e.slice(1, -1));
+    if (/^max\(/.test(e)) return Math.max(...decouper(e.slice(4, -1)).map(val));
+    if (/^min\(/.test(e)) return Math.min(...decouper(e.slice(4, -1)).map(val));
+    if (/^env\(/.test(e)) return 0;
+    if (/^-?[\d.]+svh$/.test(e)) return (parseFloat(e) * ecran.svh) / 100;
+    if (/^-?[\d.]+vh$/.test(e)) return (parseFloat(e) * ecran.vh) / 100;
+    if (/^-?[\d.]+px$/.test(e)) return parseFloat(e);
+    throw new Error(`valeur non résolue · ${e}`);
+  };
+  return val(css);
+}
 const FENETRE = 16; // `.win{padding:20px 16px 26px}` au téléphone
 
 describe('Spatial · coquille en paysage simulé (667 × 375) · les couches se replient', () => {
   it('le rail passe sur le côté · il ne coupe plus la colonne de contenu', async () => {
     simulerEcran(667, 375);
     const { app, rail } = await monter();
-    expect(rail.style.flexDirection, 'le rail doit passer en colonne (sur le côté)').toBe('column');
+    expect(rail.style.display, 'le rail doit passer en colonne (une grille d’une colonne, sur le côté)').toBe('grid');
     // Le rail · `left:12px` (feuille), sa largeur = l'épaisseur de la barre du bas (66 px).
     const railDroite = C.appMargeTelephone + C.railHauteur;
     const colonneGauche = (px(app.style.paddingLeft) ?? C.appMargeTelephone) + FENETRE;
@@ -151,9 +177,51 @@ describe('Spatial · coquille en paysage simulé (667 × 375) · les couches se 
   it('740 × 360 · même repli', async () => {
     simulerEcran(740, 360);
     const { rail, orbe } = await monter();
-    expect(rail.style.flexDirection).toBe('column');
+    expect(rail.style.display).toBe('grid');
     expect(px(orbe.style.bottom)).toBe(C.railBas);
   });
+});
+
+describe('Spatial · paysage, barres du navigateur affichées (100svh = 280) · le rail défile, ses boutons gardent 44 px', () => {
+  it('compte admin (Tour de contrôle) · aucune entrée ne peut rétrécir sous 44 px, « Plus de modules » reste au bout du défilement', async () => {
+    simulerEcran(667, 375);
+    const { rail } = await monter();
+    expect(rail.querySelector('#radmin'), 'le compte admin porte la Tour de contrôle').toBeTruthy();
+    // Les enfants que la feuille montre au téléphone · ni `.more-only`, ni `.railtg`, `.rup`, `.rspacer`, `.sepr` ; la rangée de marque masquée en ligne.
+    const masque = (e: HTMLElement) => e.matches('.more-only, .railtg, .rup, .rspacer, .sepr') || e.style.display === 'none';
+    const enfants = [...rail.children].filter((e): e is HTMLElement => e instanceof HTMLElement && !masque(e));
+    const hauteurs = enfants.map((e) => (e.id === 'morebtn' ? 48 : ENTREE_RAIL_PX));
+    expect(enfants.at(-1)?.id, '« Plus de modules » ferme le rail').toBe('morebtn');
+    const disponible = resoudre(rail.style.maxHeight, { vh: 280, svh: 280 }) - 2 * 8 - 2;
+    const demande = hauteurs.reduce((a, b) => a + b, 0) + ECART_ENTREES_RAIL * (hauteurs.length - 1);
+    expect(demande, `le rail admin (${demande} px) dépasse l’écran (${disponible} px) · le cas à garder`).toBeGreaterThan(disponible);
+    // Grille à rangées `max-content` · chaque entrée garde sa hauteur, le rail défile. Colonne flexible · chaque enfant
+    // sans `flex-shrink:0` rétrécit en proportion (la feuille ne le protège qu'au bureau).
+    const grille = rail.style.display === 'grid' && rail.style.gridAutoRows === 'max-content';
+    const plusPetite = grille || enfants.every((e) => e.style.flexShrink === '0')
+      ? Math.min(...hauteurs)
+      : Math.min(...hauteurs.map((h) => h - ((demande - disponible) * h) / hauteurs.reduce((a, b) => a + b, 0)));
+    expect(plusPetite, `une entrée du rail tombe à ${plusPetite.toFixed(1)} px (cible tactile 44)`).toBeGreaterThanOrEqual(ENTREE_RAIL_PX);
+    expect(rail.style.overflowY, 'le rail doit défiler pour atteindre « Plus de modules »').toBe('auto');
+  });
+});
+
+describe('Spatial · paysage · la cloche, le profil et « Tous les modules » restent lisibles (100svh = 290)', () => {
+  for (const [largeur, hauteur] of [[667, 375], [740, 360]] as const) {
+    it(`${largeur} × ${hauteur} · une notification courte lisible, rien sous le bas de l’écran`, async () => {
+      simulerEcran(largeur, hauteur);
+      const { notif, profil, feuille } = await monter();
+      const ecran = { vh: hauteur, svh: 290 };
+      for (const [nom, p] of [['cloche', notif], ['profil', profil]] as const) {
+        const haut = resoudre(p.style.top, ecran), max = resoudre(p.style.maxHeight, ecran);
+        expect(max - C.panneauChassis, `${nom} · la liste fait ${max - C.panneauChassis} px (une notification courte · ${C.notifGroupe + C.notifCourte})`).toBeGreaterThanOrEqual(C.notifGroupe + C.notifCourte);
+        expect(haut + max, `${nom} · le panneau sort par le bas (${haut} + ${max})`).toBeLessThanOrEqual(hauteur);
+      }
+      const bas = resoudre(feuille.style.bottom, ecran), maxF = resoudre(feuille.style.maxHeight, ecran);
+      expect(maxF, '« Tous les modules » · titre et trois entrées au moins (≈ 200 px), la suite défile').toBeGreaterThanOrEqual(200);
+      expect(bas + maxF).toBeLessThanOrEqual(hauteur);
+    });
+  }
 });
 
 describe('Spatial · portrait et bureau · RIEN ne change', () => {
