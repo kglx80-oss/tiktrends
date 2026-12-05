@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { attendreEtat, pasDansAct, SONDAGES_ABSENCE } from './helpers/attendre-etat';
 import {
   COUCHES_BASSES, ECART_ENTREES_RAIL, ENTREE_RAIL_PX, MEDIA_ECRAN_COURT, ecranCourt, entreesRail, entreesRailEspace,
 } from '@tiktrends/core';
@@ -257,7 +258,10 @@ async function ouvrir(bouton: '#bell' | '#me') {
   await act(async () => { b.focus(); b.click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 }
-const attendreTour = () => act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+/** L'état attendu après un geste · sondé dans `act`, jamais une durée. */
+const attendreQue = (condition: string, sonde: () => unknown) => attendreEtat(condition, sonde, { pas: pasDansAct });
+/** Une ABSENCE · l'état doit tenir toute la fenêtre mesurée (`SONDAGES_ABSENCE`). */
+const rienNeBouge = (condition: string, sonde: () => unknown) => attendreEtat(condition, sonde, { pas: pasDansAct, stabilite: SONDAGES_ABSENCE, echecImmediat: true });
 
 describe('Spatial · écran court · le panneau couvre son déclencheur · on peut le fermer, et le focus n’en sort pas vers ce qu’il cache', () => {
   for (const [bouton, id, nom] of [['#bell', 'notif', 'notifs'], ['#me', 'memenu', 'profil']] as const) {
@@ -272,7 +276,7 @@ describe('Spatial · écran court · le panneau couvre son déclencheur · on pe
       expect(fermer!.getAttribute('aria-label')).toMatch(/^Fermer /);
       expect([px(fermer!.style.width), px(fermer!.style.height)], 'cible tactile de 44 px').toEqual([44, 44]);
       await act(async () => { fermer!.click(); });
-      await attendreTour();
+      await attendreQue('le panneau fermé, le focus au déclencheur', () => panneau.hidden && document.activeElement === hote!.querySelector(bouton));
       expect(panneau.hidden, `${id} · le bouton n’a pas fermé le panneau`).toBe(true);
       expect(document.activeElement, 'le focus revient au déclencheur').toBe(hote!.querySelector(bouton));
     });
@@ -284,11 +288,11 @@ describe('Spatial · écran court · le panneau couvre son déclencheur · on pe
       const panneau = document.getElementById(id)!;
       const dedans = panneau.querySelector<HTMLElement>('a[href], button')!;
       await act(async () => { dedans.focus(); });
-      await attendreTour();
+      await rienNeBouge('le panneau reste ouvert', () => !panneau.hidden);
       expect(panneau.hidden, 'un focus DANS le panneau ne le ferme pas').toBe(false);
       // Une tabulation au-delà · la cible suivante est sous le panneau (la recherche de l'en-tête).
       await act(async () => { hote!.querySelector<HTMLElement>('#srch')!.focus(); });
-      await attendreTour();
+      await attendreQue('le panneau fermé, le focus au déclencheur', () => panneau.hidden && document.activeElement === hote!.querySelector(bouton));
       expect(panneau.hidden, `${id} · le focus est parti sous le panneau, il est resté ouvert`).toBe(true);
       expect(document.activeElement, 'le focus revient au déclencheur').toBe(hote!.querySelector(bouton));
     });
@@ -302,7 +306,7 @@ describe('Spatial · écran court · le panneau couvre son déclencheur · on pe
       const panneau = document.getElementById('notif')!;
       expect(panneau.querySelector('[data-fermer-panneau]')).toBeNull();
       await act(async () => { hote!.querySelector<HTMLElement>('#srch')!.focus(); });
-      await attendreTour();
+      await rienNeBouge('le panneau reste ouvert', () => !panneau.hidden);
       expect(panneau.hidden, 'le comportement d’avant · le panneau reste ouvert').toBe(false);
     });
   }
