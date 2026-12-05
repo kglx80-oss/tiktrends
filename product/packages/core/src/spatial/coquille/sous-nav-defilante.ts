@@ -41,6 +41,18 @@ export const SELECTEUR_RANGEE_ONGLETS = RANGEES_ONGLETS.map((r) => r.selecteur).
 export const SELECTEUR_ONGLET_ACTIF = 'a[aria-current="page"], button[aria-pressed="true"], button[aria-current="step"]';
 
 /**
+ * L'onglet qui devient actif SANS être touché · l'étape en cours d'un
+ * assistant (`aria-current="step"`), qui avance par la barre d'action en bas
+ * d'écran. La rangée est déjà là · sans recentrage, l'étape suivante restait
+ * sous le fondu ou hors de la rangée (relecture de #1190). Un onglet de page
+ * (`aria-current="page"`) ou enfoncé (`aria-pressed`) vient d'être touché ·
+ * il est visible, la rangée ne bouge pas sous le doigt.
+ */
+export function recentrerQuandActif(ariaCurrent: string | null): boolean {
+  return ariaCurrent === 'step';
+}
+
+/**
  * La largeur du fondu de bord (px CSS) · de l'ordre du rembourrage d'un onglet
  * (`.seg a{padding:7px 14px}`) plus l'écart (`.seg{gap:4px}`), assez pour
  * entamer le libellé suivant sans le rendre illisible.

@@ -33,3 +33,12 @@ describe('Spatial · sous-navigation au téléphone (règles)', () => {
     expect(defilementCentre({ gauche: 200, largeur: 80 }, { visible: 360, totale: 300 }), 'rangée qui tient · aucun défilement').toBe(0);
   });
 });
+
+describe('recentrerQuandActif · seule l’étape d’un assistant (qui avance sans qu’on la touche) recentre une rangée déjà là', () => {
+  it('step · oui ; page, absent · non', async () => {
+    const { recentrerQuandActif } = await import('../src');
+    expect(recentrerQuandActif('step')).toBe(true);
+    expect(recentrerQuandActif('page')).toBe(false);
+    expect(recentrerQuandActif(null)).toBe(false);
+  });
+});

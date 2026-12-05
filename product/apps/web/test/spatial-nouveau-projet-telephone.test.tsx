@@ -71,6 +71,8 @@ const monter = async () => {
 afterEach(() => { act(() => racine?.unmount()); racine = null; hote?.remove(); telephone = true; });
 
 const etapes = (h: ParentNode) => h.querySelector<HTMLElement>('nav.steps');
+/** Les mots du titre rendus dans un `<span>` sans césure (le résultat HTML, pas une propriété). */
+const insecables = (h1: Element) => [...h1.querySelectorAll('span[data-insecable]')].map((x) => x.textContent);
 const CSS = readFileSync(join(__dirname, '..', 'spatial', 'spatial.css'), 'utf8');
 
 describe('Nouveau projet · la cause, dans la feuille de la maquette', () => {
@@ -103,28 +105,44 @@ describe('Nouveau projet au téléphone', () => {
     expect(nav.querySelector(SELECTEUR_ONGLET_ACTIF)?.textContent, 'la rangée ne sait pas quelle étape centrer').toBe('1Que créer ?');
   });
 
+  it('avancer d’une étape par la barre d’action ramène la nouvelle étape au centre de la rangée', async () => {
+    const h = await monter();
+    const nav = etapes(h)!;
+    const poses: number[] = [];
+    // jsdom ne met rien en page · on espionne ce que la coquille écrit dans `scrollLeft` (le recentrage).
+    Object.defineProperty(nav, 'scrollLeft', { configurable: true, get: () => 0, set: (v: number) => { poses.push(v); } });
+    const bouton = document.querySelector<HTMLButtonElement>('[data-bouton="vers-brief"]');
+    expect(bouton, 'la barre d’action n’offre plus « Écrire le brief »').not.toBeNull();
+    await act(async () => { bouton!.click(); for (let i = 0; i < 4; i++) await Promise.resolve(); });
+    expect(nav.getAttribute('data-etape')).toBe('brief');
+    expect(nav.querySelector('[aria-current="step"]')?.textContent).toBe('2Brief');
+    expect(poses.length, 'l’étape « Brief » devient l’étape en cours, mais la rangée ne la recentre pas').toBeGreaterThan(0);
+  });
+
   it('le titre ne coupe plus un mot de moins de 8 lettres (« Nou- / veau projet »)', async () => {
     const h1 = (await monter()).querySelector<HTMLElement>('header.top h1')!;
     expect(h1.textContent).toBe('Nouveau projet');
     expect(h1.style.getPropertyValue('hyphens'), 'les mots longs ne se coupent plus du tout').toBe('auto');
-    expect(h1.style.getPropertyValue('hyphenate-limit-chars'), 'la césure coupe encore « Nouveau »').toBe(String(MOT_SECABLE_MIN_LETTRES));
-    expect('Nouveau'.length, '« Nouveau » (7 lettres) resterait sécable · la limite doit dépasser sa longueur').toBeLessThan(MOT_SECABLE_MIN_LETTRES);
+    expect(insecables(h1), '« Nouveau » n’est pas protégé de la césure (Safari ignore `hyphenate-limit-chars`)').toEqual(['Nouveau', 'projet']);
+    expect(h1.style.getPropertyValue('hyphenate-limit-chars'), 'le filet `hyphenate-limit-chars` a disparu').toBe(String(MOT_SECABLE_MIN_LETTRES));
   });
 });
 
-describe('Tout titre d’en-tête au téléphone · un mot court ne se coupe jamais (source commune `EnTete`)', () => {
+describe('Tout titre d’en-tête au téléphone · un mot court ne se coupe jamais, Safari compris (source commune `EnTete`)', () => {
   // Les titres où la césure a coupé un mot court au banc · « Nou- / veau projet » (390, 360), l'Accueil
-  // « Bon- / jour Kevin » (360), « Bon- / jour Bo » (320).
-  const TITRES = ['Nouveau projet', 'Bonjour Kevin', 'Bonjour Marie', 'Bonjour Bo', 'À décider', 'Rôles & droits'];
+  // « Bon- / jour Kevin » (360), « Bon- / jour Bo » (320). Plus un titre à mot long, qui garde sa césure.
+  const TITRES = ['Nouveau projet', 'Bonjour Kevin', 'Bonjour Marie', 'Bonjour Bo', 'À décider', 'Rôles & droits', 'Apprentissages', 'Intelligence marché'];
+  const lettres = (m: string) => [...m].filter((c) => /\p{L}/u.test(c)).length;
   for (const titre of TITRES) {
-    it(`« ${titre} » · aucun de ses mots de moins de ${MOT_SECABLE_MIN_LETTRES} lettres n’est sécable`, async () => {
+    it(`« ${titre} » · chaque mot de moins de ${MOT_SECABLE_MIN_LETTRES} lettres est rendu dans un \`<span>\` sans césure, les mots longs non`, async () => {
       hote = document.createElement('div'); document.body.appendChild(hote);
       await act(async () => { racine = createRoot(hote); racine.render(<Coquille donnees={DONNEES}><div className="view"><EnTete titre={titre} /></div></Coquille>); });
       const h1 = hote.querySelector<HTMLElement>('header.top h1')!;
+      expect(h1.textContent, 'le titre rendu a changé de texte').toBe(titre);
       expect(h1.style.getPropertyValue('hyphens'), 'les titres longs ne se coupent plus (« Apprentissages » déborderait)').toBe('auto');
-      const limite = Number(h1.style.getPropertyValue('hyphenate-limit-chars'));
-      expect(limite, `« ${titre} » · aucune limite de césure · la césure coupe un mot court`).toBeGreaterThan(0);
-      for (const mot of titre.split(/\s+/).filter((m) => [...m].length <= 7)) expect([...mot].length, `« ${mot} » reste sécable dans « ${titre} »`).toBeLessThan(limite);
+      const attendus = titre.split(/\s+/).filter((m) => { const n = lettres(m); return n > 0 && n < MOT_SECABLE_MIN_LETTRES; });
+      expect(insecables(h1), `« ${titre} » · un mot court reste sécable (« Bon-jour », « Nou-veau » sur iPhone)`).toEqual(attendus);
+      for (const sp of h1.querySelectorAll<HTMLElement>('span[data-insecable]')) expect(sp.style.getPropertyValue('hyphens'), `« ${sp.textContent} » enveloppé, mais sa césure n’est pas coupée`).toBe('manual');
     });
   }
 });
@@ -137,5 +155,6 @@ describe('Nouveau projet au bureau · la maquette, intacte', () => {
     expect(nav.getAttribute('style'), 'la rangée des étapes reçoit un style au bureau').toBeNull();
     for (const b of nav.querySelectorAll('button')) expect(b.getAttribute('style')).toBeNull();
     expect(h.querySelector('header.top h1')!.getAttribute('style')).toBeNull();
+    expect(h.querySelector('header.top h1 span'), 'le titre du bureau reçoit des `<span>` (parité avec la maquette)').toBeNull();
   });
 });
