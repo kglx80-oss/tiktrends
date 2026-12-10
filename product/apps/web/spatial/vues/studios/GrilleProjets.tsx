@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { TITRE_PROJET_MAX, cartesFiltreesSpatial, filtresProjetsSpatial, gestesCarteSpatiale, titreProjetValide, type CleFiltreSpatial, type EtapeProjet } from '@tiktrends/core';
+import { TITRE_PROJET_MAX, cartesFiltreesSpatial, styleTexteSecondaireSurAccent, filtresProjetsSpatial, gestesCarteSpatiale, titreProjetValide, type CleFiltreSpatial, type EtapeProjet } from '@tiktrends/core';
 import { supprimerProjet, restaurerProjet } from '../../../app/actions/studios/archivage';
 import { dupliquerProjet, renommerProjet } from '../../../app/actions/studios/projets';
 import { Ic, Lien } from '../../communs';
@@ -139,7 +139,9 @@ export function GrilleProjets({ projets, archives: archivesInitiales = null, nou
         {nouveau && (
           <Lien className="ctanew" href={nouveau.href}>
             <span className="cn-ic"><Ic n="plus" s={false} /></span>
-            <span className="cn-t"><strong>Nouveau projet</strong><small>Le type, le brief, puis le style dans le projet</small></span>
+            {/* Le sous-titre, estompé par la feuille (`.ctanew small{opacity:.85}`) · sous l'encre sombre de
+                Studios il tombait à 4,04:1 à l'arrêt violet · encre pleine (`encre-corail`). */}
+            <span className="cn-t"><strong>Nouveau projet</strong><small style={styleTexteSecondaireSurAccent('studios', 'opacite')}>Le type, le brief, puis le style dans le projet</small></span>
             <Ic n="arrow" />
           </Lien>
         )}
