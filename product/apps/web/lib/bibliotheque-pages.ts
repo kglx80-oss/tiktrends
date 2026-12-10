@@ -6,6 +6,8 @@ import {
   type CurseurBibliotheque, type DemandePageBibliotheque, type FiltreTypeDrive, type LigneCompteBibliotheque, type MediaSource, type PageBibliotheque,
 } from '@tiktrends/core';
 import { toItem } from './asset-item';
+import { filtreMarquesLisibles } from './brands';
+import type { MarquesALire } from '@tiktrends/core';
 
 /**
  * Bibliothèque · les lectures BORNÉES des médias (`assets`) · la fenêtre de la
@@ -16,18 +18,29 @@ import { toItem } from './asset-item';
  * Aucune garde ICI · chaque appelant passe la sienne AVANT (la page
  * `/assets` · `refusLectureBibliotheque` ; l'action `pageBibliothequeAction` ·
  * `gardeLectureBibliotheque`) et transmet la PORTÉE de la session · l'espace
- * (frontière dure) et la marque active (ses médias et les communs), la même
+ * (frontière dure) et la marque active (ses médias et les communs), sinon les
+ * marques LISIBLES de la session et les communs (`getPorteeMarques`), la même
  * que `listAssets`. Rien du navigateur n'entre dans une requête sans être
  * passé par `lireDemandePage`.
  */
 
-export interface PorteeBibliotheque { workspaceId: string; marque: string | null }
+export interface PorteeBibliotheque {
+  workspaceId: string;
+  marque: string | null;
+  /** Sans marque active · les marques que la session peut lire (`getPorteeMarques`) · `'toutes'` ne filtre rien. */
+  lisibles: MarquesALire;
+}
 
 const A = schema.assets;
 const F = schema.libraryFolders;
 // Colonnes et ordre lus à l'appel, jamais à l'import · un test qui simule la base sans tables importe la page sans erreur.
 
-const portee = (p: PorteeBibliotheque): SQL[] => [eq(A.workspaceId, p.workspaceId), ...(p.marque ? [or(eq(A.brandId, p.marque), isNull(A.brandId))!] : [])];
+/** La marque active et ses communs · sinon les marques lisibles et les communs (rien de plus pour `'toutes'`). */
+const porteeMarque = (col: typeof A.brandId | typeof F.brandId, p: PorteeBibliotheque): SQL[] => {
+  const f = p.marque ? or(eq(col, p.marque), isNull(col)) : filtreMarquesLisibles(col, p.lisibles, { communs: true });
+  return f ? [f] : [];
+};
+const portee = (p: PorteeBibliotheque): SQL[] => [eq(A.workspaceId, p.workspaceId), ...porteeMarque(A.brandId, p)];
 
 /** Les colonnes lues · jamais le contenu embarqué (`url` en base64), le curseur à la microseconde. */
 const colonnes = () => ({
@@ -75,7 +88,7 @@ function filtreType(f: FiltreTypeDrive): SQL[] {
 export async function lireDossiersPortee(p: PorteeBibliotheque) {
   if (!db) return [];
   return db.select({ id: F.id, parentId: F.parentId, name: F.name, brandId: F.brandId, locked: F.locked, colorTag: F.colorTag, deletedAt: F.deletedAt, createdAt: F.createdAt }).from(F)
-    .where(and(eq(F.workspaceId, p.workspaceId), ...(p.marque ? [or(eq(F.brandId, p.marque), isNull(F.brandId))!] : [])));
+    .where(and(eq(F.workspaceId, p.workspaceId), ...porteeMarque(F.brandId, p)));
 }
 
 /**
