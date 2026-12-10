@@ -7,7 +7,7 @@ import {
   type FormatCreatifId, type TagVeille,
 } from '@tiktrends/core';
 import { getSession } from '../../lib/auth';
-import { getActiveBrand } from '../../lib/brands';
+import { filtreMarquesLisibles, getPorteeMarques, ligneLisible } from '../../lib/brands';
 import { FEATURES, denyReason } from '../../lib/rbac';
 import { effectiveAccess } from '../../lib/access';
 import { gardeVeille } from '../../lib/veille-garde';
@@ -49,7 +49,9 @@ export async function saveAd(input: { platform: string; externalId: string; snap
   const { s } = g;
   const m = validerMeta(input);
   if (!m.ok) return { ok: false, error: m.error };
-  const brand = await getActiveBrand(s.workspaceId, s.user.id);
+  // Marque active, sinon les marques LISIBLES de la session (`getPorteeMarques`) ·
+  // un membre restreint sans marque active n'atteint que les siennes et les communes.
+  const { active: brand, lisibles } = await getPorteeMarques(s.workspaceId, s.user.id);
   // Un classement ne voyage jamais avec la sauvegarde · il s'écrit par
   // `classerFormatSauvegarde` (validé, daté, signé), pas depuis le client.
   const ecrite = await db!.insert(schema.savedAds)
@@ -60,14 +62,18 @@ export async function saveAd(input: { platform: string; externalId: string; snap
   // annonce déjà gardée pour une AUTRE marque n'est pas réécrite, et elle reste
   // invisible dans les sauvegardes de la marque active · répondre « oui » serait
   // un faux succès (★ plein ici, absente de Sauvegardes et de Formats).
-  if (ecrite.length === 0 && brand) {
+  if (ecrite.length === 0 && (brand || lisibles !== 'toutes')) {
     const [deja] = await db!.select({ brandId: schema.savedAds.brandId }).from(schema.savedAds).where(and(
       eq(schema.savedAds.workspaceId, s.workspaceId),
       eq(schema.savedAds.platform, input.platform),
       eq(schema.savedAds.externalId, input.externalId),
     )).limit(1);
-    if (deja && deja.brandId !== brand.id) {
+    if (deja && brand && deja.brandId !== brand.id) {
       return { ok: false, error: 'Annonce déjà sauvegardée pour une autre marque de l’espace · elle n’apparaît pas dans les sauvegardes de cette marque.' };
+    }
+    // Membre restreint sans marque active · une sauvegarde d'une marque qui lui est interdite n'est ni lue ni réécrite.
+    if (deja && !brand && !ligneLisible(deja.brandId, lisibles, { communs: true })) {
+      return { ok: false, error: 'Annonce déjà sauvegardée pour une autre marque de l’espace · elle n’apparaît pas dans tes sauvegardes.' };
     }
   }
   if (!metaDemandee(m.meta)) return { ok: true };
@@ -78,7 +84,7 @@ export async function saveAd(input: { platform: string; externalId: string; snap
       eq(schema.savedAds.workspaceId, s.workspaceId),
       eq(schema.savedAds.platform, input.platform),
       eq(schema.savedAds.externalId, input.externalId),
-      ...(brand ? [eq(schema.savedAds.brandId, brand.id)] : []),
+      brand ? eq(schema.savedAds.brandId, brand.id) : filtreMarquesLisibles(schema.savedAds.brandId, lisibles, { communs: true }),
     )).limit(1);
   if (!ligne) return { ok: false, error: 'Annonce introuvable dans tes sauvegardes · recharge la page.' };
   const sauvegarde = await ecrireMetaSauvegarde({ savedAdId: ligne.id, workspaceId: s.workspaceId, brandId: ligne.brandId, userId: s.user.id }, m.meta);
@@ -108,7 +114,8 @@ export async function classerFormatSauvegarde(input: { platform: string; externa
   // Message 55 · c · le MÊME périmètre que `/veille/formats` et Sauvegardes ·
   // l'espace de la session ET, quand une marque est active, cette marque · une
   // sauvegarde d'une autre marque n'est ni lue ni écrite depuis celle-ci.
-  const marque = await getActiveBrand(s.workspaceId, s.user.id);
+  // Sans marque active · les marques LISIBLES de la session (`getPorteeMarques`) et les communes.
+  const { active: marque, lisibles } = await getPorteeMarques(s.workspaceId, s.user.id);
   const introuvable = marque
     ? 'Annonce introuvable dans les sauvegardes de cette marque · recharge la page.'
     : 'Annonce introuvable dans ton espace · recharge la page.';
@@ -116,7 +123,7 @@ export async function classerFormatSauvegarde(input: { platform: string; externa
     eq(schema.savedAds.workspaceId, s.workspaceId),
     eq(schema.savedAds.platform, platform),
     eq(schema.savedAds.externalId, externalId),
-    ...(marque ? [eq(schema.savedAds.brandId, marque.id)] : []),
+    marque ? eq(schema.savedAds.brandId, marque.id) : filtreMarquesLisibles(schema.savedAds.brandId, lisibles, { communs: true }),
   );
   const [ligne] = await db!.select({ snapshot: schema.savedAds.snapshot }).from(schema.savedAds).where(ici).limit(1);
   if (!ligne) return { ok: false, error: introuvable };
@@ -152,7 +159,8 @@ async function gardeEcritureSauvegarde(input: { platform: unknown; externalId: u
   if (denyReason(effectiveAccess(s), Veille) === 'role') {
     return { ok: false, error: 'Ton rôle ne permet pas d’utiliser la Veille · demande à un administrateur de l’espace.' } as const;
   }
-  const marque = await getActiveBrand(s.workspaceId, s.user.id);
+  // Sans marque active · les marques LISIBLES de la session (`getPorteeMarques`) et les communes.
+  const { active: marque, lisibles } = await getPorteeMarques(s.workspaceId, s.user.id);
   const platform = typeof input.platform === 'string' ? input.platform : '';
   const externalId = typeof input.externalId === 'string' ? input.externalId : '';
   const espace = and(
@@ -160,11 +168,12 @@ async function gardeEcritureSauvegarde(input: { platform: unknown; externalId: u
     eq(schema.savedAds.platform, platform),
     eq(schema.savedAds.externalId, externalId),
   );
-  const ici = marque ? and(espace, eq(schema.savedAds.brandId, marque.id)) : espace;
+  const lisiblesIci = filtreMarquesLisibles(schema.savedAds.brandId, lisibles, { communs: true });
+  const ici = marque ? and(espace, eq(schema.savedAds.brandId, marque.id)) : lisiblesIci ? and(espace, lisiblesIci) : espace;
   const introuvable = marque
     ? 'Annonce introuvable dans les sauvegardes de cette marque · recharge la page.'
     : 'Annonce introuvable dans ton espace · recharge la page.';
-  return { ok: true, s, marque, espace, ici, introuvable } as const;
+  return { ok: true, s, marque, lisibles, espace, ici, introuvable } as const;
 }
 
 /** Range une créa sauvegardée dans un board/dossier (null = « Sans dossier »). */
@@ -214,7 +223,7 @@ export async function lireSauvegardeVeille(input: { platform: string; externalId
   const brandId = ligne ? ligne.brandId : g.marque?.id ?? null;
   const [vocabulaire, collections, sauvegarde] = await Promise.all([
     lireVocabulaire(g.s.workspaceId, brandId),
-    lireCollectionsDisponibles(g.s.workspaceId, brandId),
+    lireCollectionsDisponibles(g.s.workspaceId, brandId, g.lisibles),
     ligne ? relireMeta(g.s.workspaceId, ligne.id) : Promise.resolve<MetaRelue>({ tags: [], note: null, collections: [] }),
   ]);
   return { ok: true, sauvee: !!ligne, sauvegarde, vocabulaire: vocabulaire.map(({ cle, nom }) => ({ cle, nom })), collections };
@@ -271,9 +280,10 @@ export async function unsaveAd(input: { platform: string; externalId: string }):
   const g = await gardeEcritureSauvegarde(input);
   if (!g.ok) return { ok: false, error: g.error };
   const retirees = await db!.delete(schema.savedAds).where(g.ici).returning({ id: schema.savedAds.id });
-  if (retirees.length === 0 && g.marque) {
-    // Rien dans CETTE marque · si l'espace la garde pour une autre marque, on le
-    // dit au lieu de répondre « retirée ». Absente partout · déjà retirée, oui.
+  if (retirees.length === 0 && (g.marque || g.lisibles !== 'toutes')) {
+    // Rien dans CETTE marque (ou, membre restreint, dans ses marques lisibles) ·
+    // si l'espace la garde pour une autre marque, on le dit au lieu de répondre
+    // « retirée ». Absente partout · déjà retirée, oui.
     const [ailleurs] = await db!.select({ id: schema.savedAds.id }).from(schema.savedAds).where(g.espace).limit(1);
     if (ailleurs) return { ok: false, error: g.introuvable };
   }
@@ -292,15 +302,31 @@ export async function followBrand(input: { platform: string; name: string; exter
   if ('error' in g) return { ok: false, error: g.error };
   const { s } = g;
   if (!db || !input.name) return { ok: false, error: 'Marque introuvable · recharge la page.' };
-  const brand = await getActiveBrand(s.workspaceId, s.user.id);
+  const { active: brand, atteignables } = await getPorteeMarques(s.workspaceId, s.user.id);
   // On capte le domaine de la créa qui a servi à suivre · c'est ce qui offre le
   // lien « site » sur la puce, sans nouvelle recherche.
   const domain = input.domain?.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '').trim() || null;
-  await db.insert(schema.followedBrands)
+  const ajout = db.insert(schema.followedBrands)
     .values({ workspaceId: s.workspaceId, brandId: brand?.id ?? null, platform: input.platform, name: input.name, externalId: input.externalId || null, logoUrl: input.logoUrl || null, domain })
     .onConflictDoNothing();
+  // Membre sans restriction · la requête d'avant, rien de plus.
+  if (atteignables === 'toutes') { await ajout; return { ok: true }; }
+  // Membre restreint · la clé unique est (espace, plateforme, nom) · une marque
+  // déjà suivie pour une marque qui lui est interdite n'est pas réécrite et
+  // reste invisible dans son Radar · répondre « ajoutée » serait un faux succès.
+  const ecrite = await ajout.returning({ id: schema.followedBrands.id });
+  if (ecrite.length === 0) {
+    const [deja] = await db.select({ brandId: schema.followedBrands.brandId }).from(schema.followedBrands).where(and(
+      eq(schema.followedBrands.workspaceId, s.workspaceId),
+      eq(schema.followedBrands.platform, input.platform),
+      eq(schema.followedBrands.name, input.name),
+    )).limit(1);
+    if (deja && !ligneLisible(deja.brandId, atteignables, { communs: true })) return { ok: false, error: SUIVIE_AILLEURS };
+  }
   return { ok: true };
 }
+
+const SUIVIE_AILLEURS = 'Marque suivie pour une autre marque de l’espace · elle n’apparaît pas dans ton Radar.';
 
 /**
  * Ne plus suivre un concurrent · même matrice que les écritures sur une
@@ -317,10 +343,23 @@ export async function unfollowBrand(input: { platform: string; name: string }): 
   if (denyReason(effectiveAccess(s), Veille) === 'role') {
     return { ok: false, error: 'Ton rôle ne permet pas d’utiliser la Veille · demande à un administrateur de l’espace.' };
   }
-  await db.delete(schema.followedBrands).where(and(
+  // Membre restreint · seules ses marques et les communes (`atteignables`) ·
+  // jamais le suivi d'une marque qui lui est interdite, ni ses nouveautés
+  // (`brand_tracker_events` · suppression en cascade). Membre sans
+  // restriction · `'toutes'`, aucun filtre, la requête d'avant.
+  const { atteignables } = await getPorteeMarques(s.workspaceId, s.user.id);
+  const espace = and(
     eq(schema.followedBrands.workspaceId, s.workspaceId),
     eq(schema.followedBrands.platform, input.platform),
     eq(schema.followedBrands.name, input.name),
-  ));
+  );
+  const atteint = filtreMarquesLisibles(schema.followedBrands.brandId, atteignables, { communs: true });
+  if (!atteint) { await db.delete(schema.followedBrands).where(espace); return { ok: true }; }
+  const retirees = await db.delete(schema.followedBrands).where(and(espace, atteint)).returning({ id: schema.followedBrands.id });
+  if (retirees.length === 0) {
+    // Rien dans sa portée · si l'espace la suit pour une autre marque, on le dit au lieu de répondre « retirée ».
+    const [ailleurs] = await db.select({ id: schema.followedBrands.id }).from(schema.followedBrands).where(espace).limit(1);
+    if (ailleurs) return { ok: false, error: SUIVIE_AILLEURS };
+  }
   return { ok: true };
 }

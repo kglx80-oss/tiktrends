@@ -23,7 +23,11 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
 vi.mock('../lib/auth', () => ({
   getSession: async () => ({ user: { id: ids.camille, email: 'camille@agence-a.test', name: 'Camille' }, workspaceId: ids.wsA, workspaceName: 'Agence A', role: 'member', plan: 'core' }),
 }));
-vi.mock('../lib/brands', () => ({ getActiveBrand: async () => ({ id: ids.marqueY, name: 'Marque Y', workspaceId: ids.wsA }) }));
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => ({ id: ids.marqueY, name: 'Marque Y', workspaceId: ids.wsA });
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 vi.mock('next/navigation', () => ({
   redirect: (u: string) => { throw new Error('redirect ' + u); },
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),

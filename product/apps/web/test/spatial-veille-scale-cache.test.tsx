@@ -35,7 +35,11 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
 });
 vi.mock('next/navigation', () => ({ redirect: () => { throw new Error('redirect'); }, notFound: () => { throw new Error('404'); } }));
 vi.mock('../lib/auth', () => ({ getSession: async () => ({ workspaceId: '00000000-0000-4000-8000-000000000001', role: 'owner', plan: 'plus', user: { id: 'u', email: 'owner@l0.test' } }) }));
-vi.mock('../lib/brands', async (orig) => ({ ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: async () => null }));
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => null;
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 // Spatial · la page rend la vue de la maquette · neutralisée, seules les lectures et écritures comptent.
 vi.mock('../spatial/vues/veille/CeQuiScale', () => ({ CeQuiScale: () => null }));
 vi.mock('@tiktrends/integrations', async (importOriginal) => {

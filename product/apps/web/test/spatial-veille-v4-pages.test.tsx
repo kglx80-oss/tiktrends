@@ -20,7 +20,11 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
 });
 vi.mock('next/navigation', () => ({ redirect: (u: string) => { throw new Error('redirect ' + u); }, notFound: () => { throw new Error('404'); } }));
 vi.mock('../lib/auth', () => ({ getSession: async () => ({ workspaceId: '00000000-0000-4000-8000-000000000004', role: 'owner', plan: 'plus', user: { id: 'u', email: 'owner@v4.test' } }) }));
-vi.mock('../lib/brands', async (orig) => ({ ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: async () => null }));
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => null;
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 vi.mock('@tiktrends/integrations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tiktrends/integrations')>();
   return {

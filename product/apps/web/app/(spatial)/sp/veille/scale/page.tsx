@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation';
 import { ttSearchAds, SAMPLE_INSPO_ADS, type InspoAd } from '@tiktrends/integrations';
-import { and, eq } from 'drizzle-orm';
 import {
   ANGLE_LABEL, accrocheDe, anglesPresentsScale, apercuImage, bibliothequePub, capPerBrand, classerParDuree, classifyAngle, joursCourts, libelleBibliotheque,
   lireOutilsScale, requetesOutilsScale, statsOutilsScale, veilleSeedDefaut, veillePersistable, lireCpmVeille, annonceConversationJarvis,
@@ -11,7 +10,8 @@ import { db, schema } from '@tiktrends/db';
 import { getSession } from '../../../../../lib/auth';
 import { FEATURES, canAccess, denyReason, PLAN_LABEL } from '../../../../../lib/rbac';
 import { effectiveAccess } from '../../../../../lib/access';
-import { getActiveBrand } from '../../../../../lib/brands';
+import { getPorteeMarques } from '../../../../../lib/brands';
+import { ouSauvegardes, ouSuivis } from '../../../../../lib/veille-portee';
 import { getVeilleCache, isFresh, refreshAllowed, setVeilleCache } from '../../../../../lib/veille-cache';
 import { lireRecherche, ecrireRecherche, cleRecherche } from '../../../../../lib/veille-search-cache';
 import { estMonoMarque, hoteRequete, plafondParMarque } from '../../../../../lib/scale-requete';
@@ -53,7 +53,9 @@ export default async function ScaleSpatial({ searchParams }: { searchParams: Pro
   }
 
   const sp = await searchParams;
-  const brand = db ? await getActiveBrand(s.workspaceId, s.user.id) : null;
+  // Marque active, sinon les marques LISIBLES de la session (`getPorteeMarques` · un membre restreint ne lit que les siennes).
+  const portee = db ? await getPorteeMarques(s.workspaceId, s.user.id) : null;
+  const brand = portee?.active ?? null;
   const explicite = (typeof sp.q === 'string' ? sp.q : '').trim().slice(0, 120);
   const seed = veilleSeedDefaut({ category: brand?.category });
   const q = explicite || seed.seed;
@@ -101,8 +103,8 @@ export default async function ScaleSpatial({ searchParams }: { searchParams: Pro
   // État « gardée » et « suivie » · mêmes portées que la V5 (marque active, sinon l'espace).
   let gardees = new Set<string>(); let suivies = new Set<string>();
   if (db && !sample && ads.length) {
-    const ouS = brand ? and(eq(schema.savedAds.workspaceId, s.workspaceId), eq(schema.savedAds.brandId, brand.id)) : eq(schema.savedAds.workspaceId, s.workspaceId);
-    const ouF = brand ? and(eq(schema.followedBrands.workspaceId, s.workspaceId), eq(schema.followedBrands.brandId, brand.id)) : eq(schema.followedBrands.workspaceId, s.workspaceId);
+    const ouS = ouSauvegardes(s.workspaceId, portee!);
+    const ouF = ouSuivis(s.workspaceId, portee!);
     const [sv, fl] = await Promise.all([
       db.select({ p: schema.savedAds.platform, e: schema.savedAds.externalId }).from(schema.savedAds).where(ouS),
       db.select({ p: schema.followedBrands.platform, n: schema.followedBrands.name }).from(schema.followedBrands).where(ouF),
