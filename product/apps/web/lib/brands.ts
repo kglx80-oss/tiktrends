@@ -1,17 +1,19 @@
 import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
-import { and, eq, inArray, isNull, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import { marqueActiveResolue, marquesAccessibles, marquesALire, type MarquesALire } from '@tiktrends/core';
+import { lireMarquesSession, type BrandLite } from './portee-socle';
+import { getMarquesAtteignables } from './portee-identifiant';
+
+// Le filtre SQL et le test de ligne vivent au socle (`portee-socle`) · un seul
+// de chaque, partagé avec l'accès par identifiant. Réexportés ici, leurs
+// appelants historiques n'ont pas bougé.
+export { filtreMarquesLisibles, ligneLisible } from './portee-socle';
+export type { BrandLite } from './portee-socle';
 
 export const BRAND_COOKIE = 'tt_brand';
-
-export interface BrandLite {
-  id: string; name: string; logoUrl?: string | null; url?: string | null; category?: string | null;
-  /** Empreintes des logos importés (`brands.logo_empreintes_json`) · lue avec la marque active seulement. */
-  logoEmpreintes?: unknown;
-}
 
 export async function listBrands(workspaceId: string): Promise<BrandLite[]> {
   if (!db) return [];
@@ -20,26 +22,6 @@ export async function listBrands(workspaceId: string): Promise<BrandLite[]> {
   return db.select({ id: schema.brands.id, name: schema.brands.name, logoUrl: schema.brands.logoUrl, url: schema.brands.url })
     .from(schema.brands).where(eq(schema.brands.workspaceId, workspaceId));
 }
-
-/**
- * Les deux lectures de la portée de marque · les marques de l'ESPACE (colonnes
- * de `BrandLite` comprises) et les restrictions de marque de l'utilisateur
- * (`studio_member_brand_scopes`). Mémorisées par rendu serveur (`cache` de
- * React, par espace et utilisateur) · `getActiveBrand` et `getPorteeMarques`
- * les partagent, la coquille, la page et les pastilles les relisent sans
- * requête de plus. Hors rendu (action, route) et sous vitest, `cache` n'est
- * qu'un passe-plat.
- */
-const lireMarquesSession = cache(async (workspaceId: string, userId: string): Promise<{ espace: BrandLite[]; restrictions: string[] }> => {
-  if (!db) return { espace: [], restrictions: [] };
-  const R = schema.studioMemberBrandScopes;
-  const [espace, restrictions] = await Promise.all([
-    db.select({ id: schema.brands.id, name: schema.brands.name, logoUrl: schema.brands.logoUrl, url: schema.brands.url, category: schema.brands.category, logoEmpreintes: schema.brands.logoEmpreintes })
-      .from(schema.brands).where(eq(schema.brands.workspaceId, workspaceId)),
-    db.select({ id: R.brandId }).from(R).where(and(eq(R.workspaceId, workspaceId), eq(R.userId, userId))),
-  ]);
-  return { espace, restrictions: restrictions.map((r) => r.id) };
-});
 
 /**
  * Marque active, validée dans l'espace de la session et dans les droits de
@@ -79,10 +61,13 @@ export interface PorteeMarques {
   accessibles: string[];
   /**
    * Les marques qu'une ÉCRITURE de la session peut atteindre, marque active ou
-   * non · `marquesALire` sans marque active · `'toutes'` pour un membre sans
-   * restriction (aucun filtre, la requête d'avant), sinon ses marques
-   * accessibles. Sert aux écritures qui, avec une marque active, visent déjà
-   * toutes les marques de l'espace (suivre, ne plus suivre).
+   * non · `getMarquesAtteignables` (`lib/portee-identifiant.ts`, règle au noyau
+   * `marquesAtteignables`) telle quelle, la MÊME valeur que l'accès par
+   * identifiant · `'toutes'` pour un membre sans restriction (aucun filtre, la
+   * requête d'avant), sinon ses marques accessibles ; sans base, `[]`
+   * (fermé). Sert aux écritures qui, avec une marque active, visent déjà
+   * toutes les marques de l'espace (suivre, ne plus suivre · elles refusent
+   * sans base avant de la lire).
    */
   atteignables: MarquesALire;
 }
@@ -93,6 +78,10 @@ export interface PorteeMarques {
  * requête de plus dans un rendu qui lit déjà la marque active), la règle au
  * noyau (`marquesALire`). Un membre sans restriction obtient `'toutes'` · ses
  * requêtes restent celles d'avant (`filtreMarquesLisibles` ne pose rien).
+ *
+ * Sans base, `lisibles` reste `'toutes'` (les lectures rendent des listes
+ * vides, les listes de dev n'en sont pas changées) · seul `atteignables` est
+ * fermé, comme tout accès par identifiant.
  */
 export const getPorteeMarques = cache(async (workspaceId: string, userId: string): Promise<PorteeMarques> => {
   const active = await getActiveBrand(workspaceId, userId);
@@ -102,28 +91,6 @@ export const getPorteeMarques = cache(async (workspaceId: string, userId: string
     active,
     lisibles: marquesALire({ active: active?.id ?? null, marquesDuWorkspace, restrictionsMarque: restrictions }),
     accessibles: marquesAccessibles({ marquesDuWorkspace, restrictionsMarque: restrictions }),
-    atteignables: marquesALire({ active: null, marquesDuWorkspace, restrictionsMarque: restrictions }),
+    atteignables: await getMarquesAtteignables(workspaceId, userId),
   };
 });
-
-/**
- * Le filtre SQL des marques lisibles, sur une colonne `brand_id` · posé sur le
- * chemin SANS marque active (le chemin avec marque active garde son filtre).
- *
- *  · `'toutes'` → `undefined` · `and()` l'ignore, la requête est celle d'avant ;
- *  · une liste → la marque dans la liste ; `communs` · les lignes sans marque
- *    (éléments communs à l'espace) restent visibles, comme aujourd'hui ;
- *  · une liste VIDE → rien d'une marque (les communs seuls si `communs`).
- */
-export function filtreMarquesLisibles(colonne: AnyColumn, lisibles: MarquesALire, o: { communs: boolean }): SQL | undefined {
-  if (lisibles === 'toutes') return undefined;
-  if (lisibles.length === 0) return o.communs ? isNull(colonne) : sql`false`;
-  return o.communs ? or(inArray(colonne, lisibles), isNull(colonne)) : inArray(colonne, lisibles);
-}
-
-/** La même règle, sur une ligne déjà lue · `brandId` nul = élément commun. */
-export function ligneLisible(brandId: string | null, lisibles: MarquesALire, o: { communs: boolean }): boolean {
-  if (lisibles === 'toutes') return true;
-  if (brandId === null) return o.communs;
-  return lisibles.includes(brandId);
-}
