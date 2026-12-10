@@ -304,6 +304,12 @@ export interface LigneArchive {
   supprime: boolean;
   dossierId: string | null;
   extension?: string | null;
+  /**
+   * Hors de la portée de la SESSION (fichier d'une marque qu'elle n'atteint
+   * pas · restriction de marque, `objetAtteignable`). Demandé par son id, il
+   * est refusé comme un inconnu ; dans un dossier, il n'entre jamais.
+   */
+  horsPortee?: boolean;
 }
 
 export interface DossierArchive {
@@ -401,8 +407,9 @@ const ordreFr = (a: { nom?: string; id: string }, b: { nom?: string; id: string 
  * l'arborescence (la requête ne lit jamais un autre espace), `dossiers` tous
  * les dossiers de l'espace.
  *
- * Refus TOTAL dès qu'un fichier ou un dossier DEMANDÉ manque ou n'est pas
- * vivant, au-delà des plafonds de nombre, ou dès qu'un chemin dépasse
+ * Refus TOTAL dès qu'un fichier ou un dossier DEMANDÉ manque, n'est pas
+ * vivant ou est hors de la portée de la session (`horsPortee` · même phrase
+ * qu'un inconnu, aucun oracle d'existence), au-delà des plafonds de nombre, ou dès qu'un chemin dépasse
  * `CHEMIN_ARCHIVE_OCTETS_MAX`. Dans l'arborescence, un fichier ou un
  * sous-dossier en corbeille est seulement EXCLU. Les fichiers demandés seuls
  * viennent d'abord, à la racine, dans l'ordre de la demande · puis chaque
@@ -418,7 +425,7 @@ export function selectionArchive(demande: DemandeArchive, lignes: readonly Ligne
   const demandes: LigneArchive[] = [];
   for (const id of demande.fichiers) {
     const l = parId.get(cleId(id));
-    if (!l || l.supprime || !ix.vivant(l.dossierId)) return { ok: false, raison: RAISONS_ARCHIVE.introuvable };
+    if (!l || l.supprime || l.horsPortee || !ix.vivant(l.dossierId)) return { ok: false, raison: RAISONS_ARCHIVE.introuvable };
     demandes.push(l);
   }
   const arbre = demande.dossiers.length ? arborescenceArchive(demande.dossiers, dossiers) : { ok: true as const, racines: [] as string[], dossiers: [] as string[] };
@@ -430,7 +437,7 @@ export function selectionArchive(demande: DemandeArchive, lignes: readonly Ligne
   const vus = new Set<string>();
   for (const l of lignes) {
     const d = l.dossierId ? cleId(l.dossierId) : null;
-    if (!d || !inclus.has(d) || l.supprime || vus.has(cleId(l.id))) continue;
+    if (!d || !inclus.has(d) || l.supprime || l.horsPortee || vus.has(cleId(l.id))) continue;
     vus.add(cleId(l.id));
     contenu.set(d, [...(contenu.get(d) ?? []), l]);
   }

@@ -7,6 +7,8 @@ import { assetServing } from '../../../../lib/asset-url';
 import { octetsDataUri } from '../../../../lib/import-image';
 import { refusMedia, servirMedia, servirAdresseDirecte } from '../../../../lib/media-reponse';
 import { refusLectureBibliotheque } from '../../../../lib/bibliotheque-acces';
+import { getMarquesAtteignables } from '../../../../lib/portee-identifiant';
+import { objetAtteignable } from '@tiktrends/core';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -68,6 +70,15 @@ export const dynamic = 'force-dynamic';
  * 404 neutre reste pour l'asset inconnu ou d'un autre espace. Toute
  * réponse, refus et redirection compris, porte `ENTETES_MEDIA_FERMES`
  * (`nosniff`, CSP `default-src 'none'; sandbox`).
+ *
+ * ── Restrictions de marque · un id ne suffit pas ─────────────────────────────
+ *
+ * La ligne était lue dans l'espace seul · un membre restreint à la marque A
+ * qui connaissait l'id d'un fichier de la marque B en recevait les octets,
+ * Drive de B compris (`driveRefreshTokenFor(…, a.brandId)`). Le fichier doit
+ * être ATTEIGNABLE (`objetAtteignable`, noyau · aucune restriction, fichier
+ * commun ou marque permise), sinon le même 404 neutre qu'un id inconnu, avant
+ * tout octet, toute redirection et tout jeton.
  */
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const s = await getSession();
@@ -84,7 +95,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     .from(schema.assets)
     .where(and(eq(schema.assets.id, id), eq(schema.assets.workspaceId, s.workspaceId)))
     .limit(1);
-  if (!a) return refusMedia(404);
+  if (!a || !objetAtteignable(a.brandId, await getMarquesAtteignables(s.workspaceId, s.user.id))) return refusMedia(404);
   if (new URL(req.url).searchParams.get("thumb") === "1") {
     if (!a.thumbUrl) return refusMedia(404);
     return servirAdresseDirecte(req, a.thumbUrl, { id, nom: a.name, workspaceId: s.workspaceId });
