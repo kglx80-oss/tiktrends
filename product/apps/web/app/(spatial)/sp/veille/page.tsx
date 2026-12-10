@@ -11,7 +11,8 @@ import {
 import { getSession } from '../../../../lib/auth';
 import { FEATURES, canAccess, denyReason, PLAN_LABEL } from '../../../../lib/rbac';
 import { effectiveAccess } from '../../../../lib/access';
-import { getActiveBrand } from '../../../../lib/brands';
+import { getPorteeMarques } from '../../../../lib/brands';
+import { ouSauvegardes, ouSuivis } from '../../../../lib/veille-portee';
 import { cleRecherche, lireRecherche, ecrireRecherche } from '../../../../lib/veille-search-cache';
 import { baseUrlRecette, cleEffective } from '../../../../lib/veille-recette-base';
 import { annonceConversationJarvis } from '@tiktrends/core';
@@ -73,7 +74,9 @@ export default async function VeilleSpatiale({ searchParams }: { searchParams: P
   const rafraichir = sp.refresh === '1';
   const baseUrl = baseUrlRecette();
   const apiKey = cleEffective(baseUrl, process.env.TRENDTRACK_API_KEY);
-  const brand = db ? await getActiveBrand(s.workspaceId, s.user.id) : null;
+  // Marque active, sinon les marques LISIBLES de la session (`getPorteeMarques` · un membre restreint ne lit que les siennes).
+  const portee = db ? await getPorteeMarques(s.workspaceId, s.user.id) : null;
+  const brand = portee?.active ?? null;
   // Les vues enregistrées de CETTE personne dans CET espace (session) · lecture pure.
   const vues = await lireVuesVeille(s.workspaceId, s.user.id);
 
@@ -103,8 +106,8 @@ export default async function VeilleSpatiale({ searchParams }: { searchParams: P
   let followSet = new Set<string>();
   let suivis: Array<{ id: string; platform: string; name: string }> = [];
   if (db) {
-    const savedWhere = brand ? and(eq(schema.savedAds.workspaceId, s.workspaceId), eq(schema.savedAds.brandId, brand.id)) : eq(schema.savedAds.workspaceId, s.workspaceId);
-    const followWhere = brand ? and(eq(schema.followedBrands.workspaceId, s.workspaceId), eq(schema.followedBrands.brandId, brand.id)) : eq(schema.followedBrands.workspaceId, s.workspaceId);
+    const savedWhere = ouSauvegardes(s.workspaceId, portee!);
+    const followWhere = ouSuivis(s.workspaceId, portee!);
     const [sv, fl] = await Promise.all([
       db.select({ id: schema.savedAds.id, p: schema.savedAds.platform, e: schema.savedAds.externalId }).from(schema.savedAds).where(savedWhere),
       db.select({ id: schema.followedBrands.id, platform: schema.followedBrands.platform, name: schema.followedBrands.name }).from(schema.followedBrands).where(followWhere).orderBy(desc(schema.followedBrands.createdAt)),

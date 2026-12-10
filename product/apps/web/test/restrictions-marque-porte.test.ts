@@ -175,25 +175,14 @@ const DETTE_BIBLIOTHEQUE: string[] = [];
  *
  *
  */
-const DETTE_VEILLE: string[] = [
-  'app/(spatial)/sp/radar/page.tsx',
-  'app/(spatial)/sp/saved/page.tsx',
-  'app/(spatial)/sp/veille/formats/donnees.ts',
-  'app/(spatial)/sp/veille/page.tsx',
-  'app/(spatial)/sp/veille/scale/page.tsx',
-  'app/(spatial)/sp/veille/tendances/page.tsx',
-  'app/actions/inspo.ts',
-  'lib/veille-tags.ts',
-];
+const DETTE_VEILLE: string[] = [];
 
 /*
  * (séparateur · chaque lot ne touche que sa liste)
  *
  *
  */
-const DETTE_RESTE: string[] = [
-  'lib/accueil-v5.ts',
-];
+const DETTE_RESTE: string[] = [];
 
 const DETTE = new Set([...DETTE_BIBLIOTHEQUE, ...DETTE_VEILLE, ...DETTE_RESTE]);
 

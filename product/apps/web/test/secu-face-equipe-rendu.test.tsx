@@ -25,7 +25,11 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
 });
 vi.mock('next/navigation', () => ({ redirect: (u: string) => { throw new Error('redirect ' + u); }, notFound: () => { throw new Error('404'); }, usePathname: () => '/veille/formats', useRouter: () => ({ refresh: () => {}, push: () => {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('../lib/auth', () => ({ getSession: async () => h.session }));
-vi.mock('../lib/brands', async (orig) => ({ ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: async () => null }));
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => null;
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 
 import { avecSpatial } from './spatial/fournisseur';
 import FormatsPage from '../app/(spatial)/sp/veille/formats/page';

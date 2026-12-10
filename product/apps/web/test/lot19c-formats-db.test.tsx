@@ -34,7 +34,11 @@ vi.mock('../lib/auth', () => ({
     workspaceId: ids.wsA, workspaceName: 'Agence A', role: session.role, plan: session.plan,
   }),
 }));
-vi.mock('../lib/brands', () => ({ getActiveBrand: async () => null }));
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => null;
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 vi.mock('next/navigation', () => ({
   redirect: (u: string) => { throw new Error('redirect ' + u); },
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),

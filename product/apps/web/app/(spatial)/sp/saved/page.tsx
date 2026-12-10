@@ -7,7 +7,8 @@ import { AFFICHAGE_SAUVEGARDES_COOKIE, accesHypothese, affichageDepuisCookie, PR
 import { getSession } from '../../../../lib/auth';
 import { FEATURES, canAccess, denyReason, roleAtLeast } from '../../../../lib/rbac';
 import { effectiveAccess } from '../../../../lib/access';
-import { getActiveBrand } from '../../../../lib/brands';
+import { getPorteeMarques } from '../../../../lib/brands';
+import { ouSauvegardes } from '../../../../lib/veille-portee';
 import { studioDepuisVeille } from '../../../../lib/veille-link';
 import { Sauvegardes } from '../../../../spatial/vues/veille/Sauvegardes';
 import type { SauvegardeDonnees } from '../../../../spatial/vues/veille/sauvegardes-client';
@@ -45,10 +46,12 @@ export default async function SauvegardesSpatiales({ searchParams }: { searchPar
   if (onglet === 'marques') redirect('/radar');
   if (onglet === 'nouveautes') redirect('/veille?vue=suivies');
 
-  const brand = db ? await getActiveBrand(s.workspaceId, s.user.id) : null;
+  // Marque active, sinon les marques LISIBLES de la session (`getPorteeMarques` · un membre restreint ne lit que les siennes).
+  const portee = db ? await getPorteeMarques(s.workspaceId, s.user.id) : null;
+  const brand = portee?.active ?? null;
   const lignes = db
     ? await db.select().from(schema.savedAds)
-      .where(brand ? and(eq(schema.savedAds.workspaceId, s.workspaceId), eq(schema.savedAds.brandId, brand.id)) : eq(schema.savedAds.workspaceId, s.workspaceId))
+      .where(ouSauvegardes(s.workspaceId, portee!))
       .orderBy(desc(schema.savedAds.createdAt))
     : [];
 

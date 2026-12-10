@@ -46,7 +46,11 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
   return { ...actual, db: drizzle(pg, { schema: actual.schema as unknown as Record<string, unknown> }) };
 });
 vi.mock('../lib/auth', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/auth')>()), getSession: async () => h.session }));
-vi.mock('../lib/brands', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/brands')>()), getActiveBrand: async () => h.marque }));
+vi.mock('../lib/brands', async (importOriginal) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => h.marque;
+  return { ...(await importOriginal<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 // La VRAIE source de la pastille « à importer », comptée · un membre ne doit même pas la lire.
 vi.mock('../lib/spatial/pastilles/import', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/spatial/pastilles/import')>();

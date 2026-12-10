@@ -1,7 +1,8 @@
 import 'server-only';
 import { and, asc, count, desc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
-import { collectionsDeSauvegarde, ecritureCollections, rattacherTags, trierTags, type TagVeille } from '@tiktrends/core';
+import { collectionsDeSauvegarde, ecritureCollections, rattacherTags, trierTags, type MarquesALire, type TagVeille } from '@tiktrends/core';
+import { filtreMarquesLisibles } from './brands';
 
 /**
  * Lot 6 V5 · lectures et écritures des TAGS, de la NOTE et des COLLECTIONS
@@ -63,9 +64,12 @@ export async function lireMetaSauvegardes(workspaceId: string, ids: readonly str
 }
 
 /** Les noms de collection en usage dans ce périmètre de sauvegardes (dossiers + liens 0070). */
-export async function lireCollectionsDisponibles(workspaceId: string, brandId: string | null): Promise<string[]> {
+export async function lireCollectionsDisponibles(workspaceId: string, brandId: string | null, lisibles: MarquesALire): Promise<string[]> {
   if (!db) return [];
-  const ici = brandId ? and(eq(schema.savedAds.workspaceId, workspaceId), eq(schema.savedAds.brandId, brandId)) : eq(schema.savedAds.workspaceId, workspaceId);
+  // Sans marque · les marques LISIBLES de la session (`getPorteeMarques`) et les communes · un membre
+  // restreint ne voit pas les noms de collection des marques qui lui sont interdites.
+  const f = filtreMarquesLisibles(schema.savedAds.brandId, lisibles, { communs: true });
+  const ici = brandId ? and(eq(schema.savedAds.workspaceId, workspaceId), eq(schema.savedAds.brandId, brandId)) : f ? and(eq(schema.savedAds.workspaceId, workspaceId), f) : eq(schema.savedAds.workspaceId, workspaceId);
   const [dossiers, liens] = await Promise.all([
     db.selectDistinct({ nom: schema.savedAds.folder }).from(schema.savedAds).where(and(ici, sql`${schema.savedAds.folder} IS NOT NULL`)).limit(200),
     db.selectDistinct({ nom: schema.savedAdCollections.name }).from(schema.savedAdCollections)
