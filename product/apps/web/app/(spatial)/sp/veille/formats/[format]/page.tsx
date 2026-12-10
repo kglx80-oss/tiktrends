@@ -8,7 +8,7 @@ import {
 import { getSession } from '../../../../../../lib/auth';
 import { FEATURES, canAccess, denyReason } from '../../../../../../lib/rbac';
 import { effectiveAccess } from '../../../../../../lib/access';
-import { getActiveBrand } from '../../../../../../lib/brands';
+import { getPorteeMarques } from '../../../../../../lib/brands';
 import { studioDepuisVeille } from '../../../../../../lib/veille-link';
 import { PageFormat, type ExempleFormat } from '../../../../../../spatial/vues/formats/PageFormat';
 import { AccesFerme } from '../../../../../../spatial/vues/formats/AccesFerme';
@@ -36,8 +36,10 @@ export default async function FormatSpatial({ params }: { params: Promise<{ form
   const access = effectiveAccess(s);
   if (!canAccess(access, Veille)) return <AccesFerme titre={style.nom} sousNav={SOUS_NAV_VEILLE} actif="/veille/formats" raison={denyReason(access, Veille) === 'plan' ? 'plan' : 'role'} />;
 
-  const marque = await getActiveBrand(s.workspaceId, s.user.id);
-  const [annonces, suivis, vignette] = await Promise.all([lireSauvegardes(s, marque), lireSuivis(s, marque), lireImageMarque(s, marque)]);
+  // Marque active, sinon les marques LISIBLES de la session (`getPorteeMarques` · un membre restreint ne lit que les siennes).
+  const portee = await getPorteeMarques(s.workspaceId, s.user.id);
+  const marque = portee.active;
+  const [annonces, suivis, vignette] = await Promise.all([lireSauvegardes(s, portee), lireSuivis(s, portee), lireImageMarque(s, marque)]);
   const stats = statsParStyle(annonces)[format];
   const { tendances } = detecterTendances(observationsSauvegardes(sauvegardesPourTendances(annonces), suivis), Date.now());
   const tendance = tendances.find((t) => t.type === 'format' && t.groupe === format) ?? null;

@@ -3,7 +3,7 @@ import { cartesStyles, compterFormats, detecterTendances, filesClassement, obser
 import { getSession } from '../../../../../lib/auth';
 import { FEATURES, canAccess, denyReason } from '../../../../../lib/rbac';
 import { effectiveAccess } from '../../../../../lib/access';
-import { getActiveBrand } from '../../../../../lib/brands';
+import { getPorteeMarques } from '../../../../../lib/brands';
 import { TousLesFormats } from '../../../../../spatial/vues/formats/TousLesFormats';
 import { AccesFerme } from '../../../../../spatial/vues/formats/AccesFerme';
 import { SOUS_NAV_VEILLE } from '../../../../../spatial/vues/formats/sous-nav';
@@ -35,8 +35,10 @@ export default async function FormatsSpatial({ searchParams }: { searchParams: P
   const access = effectiveAccess(s);
   if (!canAccess(access, Veille)) return <AccesFerme titre="Tous les formats" sousNav={SOUS_NAV_VEILLE} actif="/veille/formats" raison={denyReason(access, Veille) === 'plan' ? 'plan' : 'role'} />;
 
-  const marque = await getActiveBrand(s.workspaceId, s.user.id);
-  const [annonces, suivis, vignette] = await Promise.all([lireSauvegardes(s, marque), lireSuivis(s, marque), lireImageMarque(s, marque)]);
+  // Marque active, sinon les marques LISIBLES de la session (`getPorteeMarques` · un membre restreint ne lit que les siennes).
+  const portee = await getPorteeMarques(s.workspaceId, s.user.id);
+  const marque = portee.active;
+  const [annonces, suivis, vignette] = await Promise.all([lireSauvegardes(s, portee), lireSuivis(s, portee), lireImageMarque(s, marque)]);
   const stats = statsParStyle(annonces);
   const { tendances } = detecterTendances(observationsSauvegardes(sauvegardesPourTendances(annonces), suivis), Date.now());
   const compte = compterFormats(annonces);

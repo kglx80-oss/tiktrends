@@ -39,11 +39,13 @@ vi.mock('../lib/auth', () => ({
     workspaceId: ids.ws, workspaceName: 'Agence', role: session.role, plan: session.plan,
   }),
 }));
-vi.mock('../lib/brands', () => ({
-  getActiveBrand: async () => (session.marque === 'X'
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => (session.marque === 'X'
     ? { id: ids.marqueX, name: 'Marque X', workspaceId: ids.ws }
-    : { id: ids.marqueY, name: 'Marque Y', workspaceId: ids.ws }),
-}));
+    : { id: ids.marqueY, name: 'Marque Y', workspaceId: ids.ws });
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 // Rien de payant ni de lent · la mémoire Jarvis (statistiques) est neutralisée.
 vi.mock('../lib/jarvis-memory', () => ({ invalidateJarvisMemory: () => {}, briefConceptBeforeLaunch: async () => ({ summary: '' }) }));
 vi.mock('next/navigation', () => ({
