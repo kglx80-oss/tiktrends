@@ -3,7 +3,7 @@ import { morceauxBornes, plafondArchiveReel } from '../../../../lib/archive-lect
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import {
-  arborescenceArchive, conclureArchive, fluxZip, nomArchive, relecturesArchive, selectionArchive, tailleRelue, validerDemandeArchive, extensionArchive,
+  arborescenceArchive, conclureArchive, fluxZip, nomArchive, objetAtteignable, relecturesArchive, selectionArchive, tailleRelue, validerDemandeArchive, extensionArchive,
   ENTETES_MEDIA_FERMES, PLAFOND_ARCHIVE_FICHIERS, RAISONS_ARCHIVE,
   type EntreeZip, type LigneArchive,
 } from '@tiktrends/core';
@@ -16,6 +16,7 @@ import { driveRefreshTokenFor } from '../../../../lib/drive-token';
 import { assetServing, isPrivateDriveUrl } from '../../../../lib/asset-url';
 import { octetsDataUri } from '../../../../lib/import-image';
 import { refusLectureBibliotheque, TEXTE_REFUS_BIBLIOTHEQUE } from '../../../../lib/bibliotheque-acces';
+import { getMarquesAtteignables } from '../../../../lib/portee-identifiant';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,6 +48,13 @@ export const dynamic = 'force-dynamic';
  * un fichier d'une autre marque n'y entre pas), sinon les marques LISIBLES de
  * la session et les communs (`getPorteeMarques` · tout l'espace pour un membre
  * sans restriction, jamais une marque interdite à un membre restreint).
+ *
+ * Un FICHIER demandé par son id · il doit être atteignable par la session
+ * (`objetAtteignable`, noyau · aucune restriction, fichier commun ou marque
+ * permise · la marque active n'y entre pas, comme pour `/api/asset/[id]`) ·
+ * sinon `selectionArchive` le refuse comme un inconnu (`horsPortee`), même
+ * code, même phrase. Avant, un membre restreint à A téléchargeait un fichier
+ * de B en donnant son id.
  *
  * Chaque objet est lu par son adresse EN BASE, par les mêmes portes que le
  * proxy : octets embarqués décodés, objet du bucket de l'espace lu par
@@ -178,6 +186,8 @@ export async function POST(req: Request): Promise<Response> {
   type Ligne = Awaited<ReturnType<typeof lireDemandes>>[number];
   const lireDemandes = () => (v.fichiers.length ? db!.select(colonnes).from(A).where(and(eq(A.workspaceId, ws), inArray(A.id, v.fichiers))) : Promise.resolve([]));
   const demandes = await lireDemandes();
+  // Les fichiers demandés · atteignables par la session, sinon refusés comme inconnus (noyau, `horsPortee`).
+  const atteignables = demandes.length ? await getMarquesAtteignables(ws, s.user.id) : 'toutes';
   const F = schema.libraryFolders;
   // Un dossier · même portée que l'écran (`listAssets`, page Bibliothèque) · la marque
   // active et les éléments communs, sinon les marques lisibles et les communs. Ce qu'on voit est ce qu'on télécharge.
@@ -203,7 +213,8 @@ export async function POST(req: Request): Promise<Response> {
   }
   const parId = new Map<string, Ligne>();
   for (const l of [...demandes, ...contenus]) parId.set(l.id, l);
-  const lignes: LigneArchive[] = [...parId.values()].map((l) => ({ id: l.id, nom: l.name, tailleOctets: l.sizeBytes, supprime: l.deletedAt != null, dossierId: l.folderId, extension: extensionArchive(l.mimeType) }));
+  const demandesHorsPortee = new Set(demandes.filter((l) => !objetAtteignable(l.brandId, atteignables)).map((l) => l.id));
+  const lignes: LigneArchive[] = [...parId.values()].map((l) => ({ id: l.id, nom: l.name, tailleOctets: l.sizeBytes, supprime: l.deletedAt != null, dossierId: l.folderId, extension: extensionArchive(l.mimeType), horsPortee: demandesHorsPortee.has(l.id) }));
   const sel = selectionArchive({ fichiers: v.fichiers, dossiers: v.dossiers }, lignes, dossiers, { fichiersDansDossiers: compte });
   if (!sel.ok) return refus(409, sel.raison, json);
 

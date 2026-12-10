@@ -5,6 +5,8 @@ import { getSession } from '../../../../lib/auth';
 import { driveRefreshTokenFor } from '../../../../lib/drive-token';
 import { refusMedia, servirMedia, servirAdresseDirecte } from '../../../../lib/media-reponse';
 import { refusLectureBibliotheque } from '../../../../lib/bibliotheque-acces';
+import { getMarquesAtteignables } from '../../../../lib/portee-identifiant';
+import { objetAtteignable } from '@tiktrends/core';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +24,10 @@ export const dynamic = 'force-dynamic';
  * fermée, en-têtes fermés (`nosniff`, CSP en bac à sable) sur toute réponse.
  * Le type stocké venait de la déclaration du navigateur à la synchro : un
  * `text/html` annoncé était servi tel quel sur l'origine de l'application.
+ *
+ * Restrictions de marque · le fichier doit être ATTEIGNABLE par la session
+ * (`objetAtteignable`, noyau), sinon le 404 d'un id inconnu · avant toute
+ * redirection et avant de lire le jeton Drive de sa marque.
  */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const s = await getSession();
@@ -32,7 +38,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
 
   const [a] = await db.select({ ext: schema.assets.externalId, url: schema.assets.url, name: schema.assets.name, brandId: schema.assets.brandId })
     .from(schema.assets).where(and(eq(schema.assets.id, id), eq(schema.assets.workspaceId, s.workspaceId))).limit(1);
-  if (!a) return refusMedia(404);
+  if (!a || !objetAtteignable(a.brandId, await getMarquesAtteignables(s.workspaceId, s.user.id))) return refusMedia(404);
 
   // Déjà hébergé ailleurs (bucket public) : simple redirection, http(s) seulement
   // (un `data:` URI n'est pas une adresse · il se sert par `/api/asset`).
