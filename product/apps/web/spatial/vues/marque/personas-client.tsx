@@ -94,10 +94,12 @@ export function ChoixPersona({ brandId, personas, scenarios, jarvis, creerPub, a
   return (
     <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 14 }}>
+        {/* Le statut du persona choisi prend l'encre de son bouton (`--on` sur le dégradé) · le gris
+            `.faint` y tombait à 1,83:1 sur l'orange (banc, 11 px) · il garde sa taille pour se distinguer. */}
         <div className="seg" role="group" aria-label="Persona" style={{ flexWrap: 'wrap', maxWidth: '100%', height: 'auto' }}>
           {personas.map((x, j) => (
             <button key={x.id} type="button" aria-pressed={j === k} onClick={() => setK(j)} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap', flex: 'none' }}>
-              <span className="av" style={{ background: x.teinte, width: 22, height: 22, fontSize: '10.5px' }}>{x.initiale}</span>{x.rang != null && <b data-lot9="rang" style={{ fontSize: 11 }}>{libelleRangPersona(x.rang)}</b>}{prenom(x.nom)}<small className="faint" style={{ fontSize: 11 }}>{x.statut.libelle}</small>
+              <span className="av" style={{ background: x.teinte, width: 22, height: 22, fontSize: '10.5px' }}>{x.initiale}</span>{x.rang != null && <b data-lot9="rang" style={{ fontSize: 11 }}>{libelleRangPersona(x.rang)}</b>}{prenom(x.nom)}<small className="faint" style={j === k ? { fontSize: 11, color: 'inherit' } : { fontSize: 11 }}>{x.statut.libelle}</small>
             </button>
           ))}
         </div>
