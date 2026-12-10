@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import { marqueActiveResolue, marquesAccessibles, marquesALire, type MarquesALire } from '@tiktrends/core';
 import { lireMarquesSession, type BrandLite } from './portee-socle';
-import { getMarquesAtteignables } from './portee-identifiant';
+import { atteignablesDepuis } from './portee-identifiant';
 
 // Le filtre SQL et le test de ligne vivent au socle (`portee-socle`) · un seul
 // de chaque, partagé avec l'accès par identifiant. Réexportés ici, leurs
@@ -61,13 +61,14 @@ export interface PorteeMarques {
   accessibles: string[];
   /**
    * Les marques qu'une ÉCRITURE de la session peut atteindre, marque active ou
-   * non · `getMarquesAtteignables` (`lib/portee-identifiant.ts`, règle au noyau
-   * `marquesAtteignables`) telle quelle, la MÊME valeur que l'accès par
-   * identifiant · `'toutes'` pour un membre sans restriction (aucun filtre, la
-   * requête d'avant), sinon ses marques accessibles ; sans base, `[]`
-   * (fermé). Sert aux écritures qui, avec une marque active, visent déjà
-   * toutes les marques de l'espace (suivre, ne plus suivre · elles refusent
-   * sans base avant de la lire).
+   * non · `atteignablesDepuis` (`lib/portee-identifiant.ts`, règle au noyau
+   * `marquesAtteignables`) sur les lectures déjà faites, le MÊME calcul que
+   * `getMarquesAtteignables` (accès par identifiant), sans requête de plus ·
+   * `'toutes'` pour un membre sans restriction (aucun filtre, la requête
+   * d'avant), sinon ses marques accessibles ; sans base, `[]` (fermé). Sert
+   * aux écritures qui, avec une marque active, visent déjà toutes les marques
+   * de l'espace (suivre, ne plus suivre · elles refusent sans base avant de la
+   * lire).
    */
   atteignables: MarquesALire;
 }
@@ -91,6 +92,6 @@ export const getPorteeMarques = cache(async (workspaceId: string, userId: string
     active,
     lisibles: marquesALire({ active: active?.id ?? null, marquesDuWorkspace, restrictionsMarque: restrictions }),
     accessibles: marquesAccessibles({ marquesDuWorkspace, restrictionsMarque: restrictions }),
-    atteignables: await getMarquesAtteignables(workspaceId, userId),
+    atteignables: atteignablesDepuis({ espace, restrictions }),
   };
 });

@@ -19,7 +19,8 @@ import { filtreMarquesLisibles, lireMarquesEspace, lireRestrictionsMarque } from
  * Les lectures sont celles de la session (`portee-socle`, mémorisées) · une
  * pour un membre sans restriction (ses restrictions, vides · la règle ne lit
  * alors pas les marques de l'espace), deux pour un membre restreint, aucune de
- * plus dans un rendu qui a déjà lu la marque active.
+ * plus dans un rendu qui a déjà lu la marque active. Le calcul est
+ * `atteignablesDepuis`.
  *
  * SANS BASE · FERMÉ (`[]` · les objets communs seuls). Un accès par
  * identifiant ne s'ouvre jamais faute de pouvoir lire les restrictions. Aucun
@@ -27,11 +28,25 @@ import { filtreMarquesLisibles, lireMarquesEspace, lireRestrictionsMarque } from
  * sans base, avant de le lire.
  */
 export const getMarquesAtteignables = cache(async (workspaceId: string, userId: string): Promise<MarquesALire> => {
-  if (!db) return [];
-  const restrictionsMarque = await lireRestrictionsMarque(workspaceId, userId);
-  const marquesDuWorkspace = restrictionsMarque.length ? (await lireMarquesEspace(workspaceId)).map((b) => b.id) : [];
-  return marquesAtteignables({ marquesDuWorkspace, restrictionsMarque });
+  const restrictions = await lireRestrictionsMarque(workspaceId, userId);
+  const espace = restrictions.length ? await lireMarquesEspace(workspaceId) : [];
+  return atteignablesDepuis({ espace, restrictions });
 });
+
+/**
+ * LE calcul des marques atteignables, sur des lectures DÉJÀ faites · aucune
+ * requête. Les deux portes passent par lui · `getMarquesAtteignables` (accès
+ * par identifiant) et `getPorteeMarques` (`lib/brands.ts`), qui réemploie
+ * ainsi les lectures qu'il vient de faire au lieu d'en relancer une ou deux
+ * hors rendu (action, route · `cache` n'y mémorise rien). Garde
+ * `atteignables-une-regle` · aucune autre porte n'appelle la règle du noyau.
+ *
+ * Sans base, `[]` · FERMÉ, la seule place où cette décision est écrite.
+ */
+export function atteignablesDepuis(lu: { espace: readonly { id: string }[]; restrictions: readonly string[] }): MarquesALire {
+  if (!db) return [];
+  return marquesAtteignables({ marquesDuWorkspace: lu.espace.map((b) => b.id), restrictionsMarque: lu.restrictions });
+}
 
 /**
  * Le filtre SQL des objets atteignables, sur une colonne `brand_id` qui

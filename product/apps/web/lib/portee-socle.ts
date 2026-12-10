@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { and, eq, inArray, isNull, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
-import { objetAtteignable, type MarquesALire } from '@tiktrends/core';
+import type { MarquesALire } from '@tiktrends/core';
 
 /**
  * Le socle de la portée de marque côté web · LES deux lectures de session
@@ -67,11 +67,14 @@ export function filtreMarquesLisibles(colonne: AnyColumn, lisibles: MarquesALire
 }
 
 /**
- * La même règle, sur une ligne déjà lue · `brandId` nul = élément commun. Avec
- * `communs`, c'est la règle du noyau (`objetAtteignable`) telle quelle · sans,
- * une ligne commune n'est lisible que sans aucun filtre (`'toutes'`).
+ * La même règle, sur une ligne déjà lue · `brandId` nul = élément commun. Le
+ * même verdict que `objetAtteignable` (noyau) pour toute ligne lue en base
+ * (`null` ou un id), mais FERMÉ sur une valeur absente · `undefined` n'est pas
+ * une ligne commune, il n'est lisible que sans aucun filtre (`'toutes'`),
+ * communs ou non. Table complète fixée par `atteignables-une-regle`.
  */
 export function ligneLisible(brandId: string | null, lisibles: MarquesALire, o: { communs: boolean }): boolean {
-  if (brandId === null && !o.communs) return lisibles === 'toutes';
-  return objetAtteignable(brandId, lisibles);
+  if (lisibles === 'toutes') return true;
+  if (brandId === null) return o.communs;
+  return lisibles.includes(brandId);
 }
