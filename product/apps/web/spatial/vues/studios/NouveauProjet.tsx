@@ -10,7 +10,7 @@ import {
   LIVRABLES_SPATIAL, OBJECTIFS_V5, OBJECTIF_MAX, PLATEFORMES_V5, TITRE_NOUVEAU_PROJET_MAX,
   EFFET_ROLE, LIBELLES_PORTEE, LIBELLES_ROLE, PORTEES_REFERENCE, ROLES_VERSEMENT, raisonMediasBrief, type PorteeReference, type RoleReference,
   type BriefCanonique, type ContenuVersion, type EtapeAssistant, type EtatNouveauProjet, type OffreBrief, type PlateformeV5, type ReferenceAdsmap,
-  type SaisieBriefV5, type TypeNouveauProjet,
+  type SaisieBriefV5, type TypeNouveauProjet, styleIconeSurVerre,
 } from '@tiktrends/core';
 import { creerProjet } from '../../../app/actions/studios/projets';
 import { ajouterSourcesAuProjet, lireProjetDetail } from '../../../app/actions/studios/sources';
@@ -86,6 +86,13 @@ export interface PropsNouveauProjet {
     medias?: ReadonlyArray<{ id: string; nom: string }>;
   };
 }
+
+/**
+ * Les icônes des cartes « Livrable » et « Point de départ » · la feuille pose `.pickc .ico` sur le verre
+ * sans changer son encre (`--on`) · sous l'encre sombre de Studios, trait sombre sur verre sombre
+ * (1,63:1 calculé) · l'encre du texte (`encre-corail`).
+ */
+const ICONE_SUR_VERRE = styleIconeSurVerre('studios');
 
 interface ProjetCourant { id: string; versionCourante: { id: string; n: number } }
 
@@ -337,7 +344,7 @@ export function NouveauProjet(p: PropsNouveauProjet) {
               <div className="cards3" data-champ="type">
                 {LIVRABLES_SPATIAL.map((l) => (
                   <button key={l.type} type="button" className="pickc" data-wliv={l.type} aria-pressed={type === l.type} onClick={() => choisirType(l.type)} onDoubleClick={() => setEtape('brief')}>
-                    <span className="ico"><Ic n={l.icone} s={false} /></span><strong>{l.titre}</strong><small>{l.sous}</small>
+                    <span className="ico" style={ICONE_SUR_VERRE}><Ic n={l.icone} s={false} /></span><strong>{l.titre}</strong><small>{l.sous}</small>
                   </button>
                 ))}
               </div>
@@ -349,7 +356,7 @@ export function NouveauProjet(p: PropsNouveauProjet) {
                   <button key={d.cle} type="button" className="pickc" data-wfrom={d.cle}
                     aria-pressed={d.origine === null ? !depart : depart?.origine === d.origine}
                     onClick={() => { if (d.origine) setPanneau(d.origine); else { setDepart(null); setReferences([]); } }}>
-                    <span className="ico"><Ic n={d.icone} s={false} /></span><strong>{d.titre}</strong><small>{depart && depart.origine === d.origine ? depart.titre : d.sous}</small>
+                    <span className="ico" style={ICONE_SUR_VERRE}><Ic n={d.icone} s={false} /></span><strong>{d.titre}</strong><small>{depart && depart.origine === d.origine ? depart.titre : d.sous}</small>
                   </button>
                 ))}
               </div>

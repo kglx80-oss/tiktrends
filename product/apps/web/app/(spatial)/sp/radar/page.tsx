@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { and, desc, eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import type { InspoAd } from '@tiktrends/integrations';
 import { alertesSemaine, apercuImage, bibliothequePub, compterNouveautes, etatScanNouveautes, libelleBibliotheque, ligneRadarCreatif, manqueRadarCreatif, nouveautesSemaine, pastilleMarque, resumeRadarCreatif, siteMarque } from '@tiktrends/core';
@@ -7,7 +7,8 @@ import { buildLiveAnalysis } from '../../../../lib/analysis';
 import { getSession } from '../../../../lib/auth';
 import { FEATURES, canAccess, denyReason, roleAtLeast, PLAN_LABEL, type Plan } from '../../../../lib/rbac';
 import { effectiveAccess } from '../../../../lib/access';
-import { getActiveBrand } from '../../../../lib/brands';
+import { getPorteeMarques } from '../../../../lib/brands';
+import { ouSuivis } from '../../../../lib/veille-portee';
 import { lireChiffresClesMeta } from '../../../../lib/chiffres-cles-meta';
 import type { ChiffresClesMeta } from '@tiktrends/core';
 import { Radar, type MarqueRadar } from '../../../../spatial/vues/veille/Radar';
@@ -38,7 +39,9 @@ export default async function RadarSpatial() {
   const access = effectiveAccess(s);
   const ouvert = canAccess(access, feature);
   const raison = denyReason(access, feature);
-  const brand = db ? await getActiveBrand(s.workspaceId, s.user.id) : null;
+  // Marque active, sinon les marques LISIBLES de la session (`getPorteeMarques` · un membre restreint ne lit que les siennes).
+  const portee = db ? await getPorteeMarques(s.workspaceId, s.user.id) : null;
+  const brand = portee?.active ?? null;
 
   const maintenant = new Date();
   let marques: MarqueRadar[] = [];
@@ -46,7 +49,7 @@ export default async function RadarSpatial() {
   let comptes: ReturnType<typeof compterNouveautes> = new Map();
   if (db && roleAtLeast(s.role, 'member')) {
     const fl = await db.select().from(schema.followedBrands)
-      .where(brand ? and(eq(schema.followedBrands.workspaceId, s.workspaceId), eq(schema.followedBrands.brandId, brand.id)) : eq(schema.followedBrands.workspaceId, s.workspaceId))
+      .where(ouSuivis(s.workspaceId, portee!))
       .orderBy(desc(schema.followedBrands.createdAt));
     const ev = await db.select({ advertiserName: schema.brandTrackerEvents.advertiserName, createdAt: schema.brandTrackerEvents.createdAt, seenAt: schema.brandTrackerEvents.seenAt, followedBrandId: schema.brandTrackerEvents.followedBrandId, snapshot: schema.brandTrackerEvents.snapshot })
       .from(schema.brandTrackerEvents).where(eq(schema.brandTrackerEvents.workspaceId, s.workspaceId))

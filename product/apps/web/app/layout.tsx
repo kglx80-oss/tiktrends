@@ -69,7 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script id="tt-theme-auto" dangerouslySetInnerHTML={{ __html: scriptThemeAuto(section ? COULEUR_BARRE_SPATIALE : COULEUR_BARRE) }} />
       </head>
-      {/* Spatial · l'encre du corail (`--on`) dès le premier octet sur l'Accueil · le blanc de la maquette y fait 3,0:1 (`encre-corail`). */}
+      {/* Spatial · l'encre sombre (`--on`) dès le premier octet sur l'Accueil, Studios et la Bibliothèque · le blanc de la maquette y fait 3,0 à 4,2:1 (`encre-corail`). */}
       <body data-sec={section ?? undefined} className={railOuvert ? 'rail-open' : undefined} style={styleEncreSection(section) as CSSProperties | undefined}>{children}</body>
     </html>
   );

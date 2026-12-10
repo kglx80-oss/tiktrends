@@ -4,7 +4,8 @@ import { db, schema } from '@tiktrends/db';
 import type { InspoAd } from '@tiktrends/integrations';
 import { vignetteMarqueAffichee, lireFormatCreatif, styleDuFormat, type AnnonceFormat, type SauvegardePourTendance, type SignalLogoAReimporter } from '@tiktrends/core';
 import type { Session } from '../../../../../lib/auth';
-import type { BrandLite } from '../../../../../lib/brands';
+import type { BrandLite, PorteeMarques } from '../../../../../lib/brands';
+import { ouSauvegardes, ouSuivis } from '../../../../../lib/veille-portee';
 import { roleAtLeast } from '../../../../../lib/rbac';
 import { brandMediaPreview } from '../../../../../lib/brand-media-url';
 import { etatLogoParDefaut } from '../../../../../lib/logos-charte-etat';
@@ -12,7 +13,8 @@ import { etatLogoParDefaut } from '../../../../../lib/logos-charte-etat';
 /**
  * Les lectures RÉELLES des écrans Formats et Tendances (Spatial) · même
  * périmètre que l'écran Formats de l'ancienne interface · les annonces que
- * l'espace a sauvegardées (marque active s'il y en a une), classées à la main.
+ * l'espace a sauvegardées (marque active s'il y en a une, sinon les marques
+ * LISIBLES de la session et les communs · `getPorteeMarques`), classées à la main.
  * Aucune annonce de la Veille ne porte de format (le connecteur n'en fournit
  * pas) · rien n'est classé ici, rien n'est deviné, aucune dépense.
  */
@@ -23,11 +25,9 @@ export interface SauvegardeSpatiale extends AnnonceFormat {
   ad: InspoAd;
 }
 
-export async function lireSauvegardes(s: Session, marque: BrandLite | null): Promise<SauvegardeSpatiale[]> {
+export async function lireSauvegardes(s: Session, portee: Pick<PorteeMarques, 'active' | 'lisibles'>): Promise<SauvegardeSpatiale[]> {
   if (!db) return [];
-  const ou = marque
-    ? and(eq(schema.savedAds.workspaceId, s.workspaceId), eq(schema.savedAds.brandId, marque.id))
-    : eq(schema.savedAds.workspaceId, s.workspaceId);
+  const ou = ouSauvegardes(s.workspaceId, portee);
   const lignes = await db.select({ id: schema.savedAds.id, platform: schema.savedAds.platform, externalId: schema.savedAds.externalId, snapshot: schema.savedAds.snapshot, createdAt: schema.savedAds.createdAt })
     .from(schema.savedAds).where(ou).orderBy(desc(schema.savedAds.createdAt));
   return lignes.map((r) => {
@@ -41,11 +41,9 @@ export async function lireSauvegardes(s: Session, marque: BrandLite | null): Pro
 }
 
 /** Les marques suivies (`plateforme:nom`) · même portée que les sauvegardes. */
-export async function lireSuivis(s: Session, marque: BrandLite | null): Promise<Set<string>> {
+export async function lireSuivis(s: Session, portee: Pick<PorteeMarques, 'active' | 'lisibles'>): Promise<Set<string>> {
   if (!db) return new Set();
-  const ou = marque
-    ? and(eq(schema.followedBrands.workspaceId, s.workspaceId), eq(schema.followedBrands.brandId, marque.id))
-    : eq(schema.followedBrands.workspaceId, s.workspaceId);
+  const ou = ouSuivis(s.workspaceId, portee);
   const fl = await db.select({ platform: schema.followedBrands.platform, name: schema.followedBrands.name }).from(schema.followedBrands).where(ou);
   return new Set(fl.map((b) => `${b.platform}:${b.name}`));
 }

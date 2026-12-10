@@ -6,12 +6,13 @@ import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  DETTE_ENCRE_ACCENT, ENCRE_SUR_CORAIL, SECTIONS_AU_CORAIL, SECTIONS_SPATIALES, SEUILS_CONTRASTE,
-  contrasteCouleurs, entreesRail, entreesRailEspace, palettesDepuisCss, type SectionSpatiale,
+  DETTE_ENCRE_ACCENT, ENCRE_SUR_CORAIL, SECTIONS_AU_CORAIL, SECTIONS_ENCRE_SOMBRE, SECTIONS_SPATIALES, SEUILS_CONTRASTE,
+  contrasteCouleurs, encreSurAccent, entreesRail, entreesRailEspace, palettesDepuisCss, type SectionSpatiale,
 } from '@tiktrends/core';
 
 /**
- * Spatial · l'encre sur le CORAIL, au RÉSULTAT (`encre-corail`, noyau).
+ * Spatial · l'encre SOMBRE sur le dégradé d'accent, au RÉSULTAT (`encre-corail`, noyau) ·
+ * le corail de l'Accueil (#1185), Studios et la Bibliothèque (décision du 10/12/2026).
  *
  * Le contraste se calcule sur les couleurs que le navigateur PEINT · on relit
  * les feuilles livrées (`spatial.css`, `spatial-clair.css`), on rend le layout
@@ -24,6 +25,8 @@ import {
  * Main (6cb383ab) · blanc sur le corail · 3,62 et 2,35 (banc au pixel · 3,00
  * sur l'onglet « Accueil » et « Voir les lots à conclure »), initiale du logo
  * de marque idem, « Validé » de la pastille persona active à 1,84.
+ * Main (7c61cd1c) · blanc sur Studios 3,53 et sur la Bibliothèque 3,68 aux
+ * arrêts (banc au pixel · 3,85 à 4,19 ; sous-titres estompés 2,84 à 3,35).
  */
 
 const WEB = join(__dirname, '..');
@@ -90,11 +93,14 @@ vi.mock('../app/actions/drive', () => ({ getDriveState: async () => ({ available
 vi.mock('../app/actions/stripe', () => ({ createCheckoutAction: async () => {} }));
 vi.mock('../app/actions/adsmap-hypotheses', () => ({ creerHypotheseAction: async () => ({ ok: true }), completerHypotheseAction: async () => ({ ok: true }) }));
 vi.mock('../app/actions/inspo', () => ({ saveAd: async () => ({ ok: true }), unsaveAd: async () => ({ ok: true }), followBrand: async () => ({ ok: true }), unfollowBrand: async () => ({ ok: true }) }));
+vi.mock('../app/actions/studios/archivage', () => ({ supprimerProjet: async () => ({ ok: true }), restaurerProjet: async () => ({ ok: true }) }));
 
 const { default: RootLayout } = await import('../app/layout');
 const { Coquille } = await import('../spatial/coquille/Coquille');
 const { FeuilleModules } = await import('../spatial/coquille/Surcouches');
 const { ChoixPersona } = await import('../spatial/vues/marque/personas-client');
+const { GrilleProjets } = await import('../spatial/vues/studios/GrilleProjets');
+const { avecSpatial } = await import('./spatial/fournisseur');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -110,9 +116,18 @@ async function varsBodyRendu(section: SectionSpatiale): Promise<Vars> {
   } finally { entetes.section = null; }
 }
 
+/** Les sections qui reçoivent l'encre sombre · décision du propriétaire (10/12/2026), écrite ici en clair. */
+const ATTENDU_ENCRE_SOMBRE: readonly SectionSpatiale[] = ['accueil', 'studios', 'bibliotheque'];
+
 describe('Spatial · encre sur le dégradé d’accent · texte courant ≥ 4,5:1, rendu', () => {
-  it('l’encre du corail est celle des jetons V5 (`--on-accent`, sombre) · une seule valeur', () => {
+  it('l’encre sombre est celle des jetons V5 (`--on-accent`, sombre) · une seule valeur', () => {
     expect(ENCRE_SUR_CORAIL).toBe(palettesDepuisCss(TOKENS).effectives.sombre['on-accent']);
+  });
+
+  it('l’encre sombre vaut pour l’Accueil, Studios et la Bibliothèque · aucune autre section · aucune dette', () => {
+    expect([...SECTIONS_ENCRE_SOMBRE].sort(), 'les sections à l’encre sombre ont changé').toEqual([...ATTENDU_ENCRE_SOMBRE].sort());
+    for (const s of SECTIONS_SPATIALES) expect(encreSurAccent(s), s).toBe(ATTENDU_ENCRE_SOMBRE.includes(s) ? ENCRE_SUR_CORAIL : null);
+    expect(DETTE_ENCRE_ACCENT, 'la dette est soldée · une section sous 4,5:1 ne peut plus y être rangée').toEqual({});
   });
 
   it('les sections « au corail » sont exactement celles que la feuille laisse à l’accent de `:root`', () => {
@@ -135,10 +150,12 @@ describe('Spatial · encre sur le dégradé d’accent · texte courant ≥ 4,5:
     }
   }
 
-  it('hors des sections au corail, le layout ne pose AUCUNE encre · la règle de la section reste maîtresse', async () => {
-    for (const s of SECTIONS_SPATIALES.filter((x) => !SECTIONS_AU_CORAIL.includes(x))) {
-      expect(await varsBodyRendu(s), s).toEqual({});
+  it('le layout (rendu serveur) pose l’encre sombre sur les trois sections, et AUCUNE ailleurs (ADMIN+ compris)', async () => {
+    for (const s of SECTIONS_SPATIALES) {
+      expect(await varsBodyRendu(s), s).toEqual(ATTENDU_ENCRE_SOMBRE.includes(s) ? { on: ENCRE_SUR_CORAIL } : {});
     }
+    // ADMIN+ · l'ambre garde son encre de la feuille, `#1a1100`.
+    expect(accent('sombre', 'admin', await varsBodyRendu('admin')).on).toBe('#1a1100');
   });
 });
 
@@ -167,8 +184,34 @@ afterEach(() => {
   delete document.body.dataset.sec;
 });
 
-describe('Spatial · la coquille suit la section · l’encre du corail posée et retirée', () => {
-  it('Accueil → Studios → Accueil · `--on` de `<body>` suit, et la cascade passe 4,5:1 à chaque écran', async () => {
+/** Le chemin de chaque section du rail (entrées ouvertes) · plus MCP (verrouillée) et ADMIN+. */
+const CHEMINS: [SectionSpatiale, string][] = [
+  ...[...donnees().entrees, ...donnees().espace].filter((e) => e.href).map((e) => [e.cle as SectionSpatiale, e.href!] as [SectionSpatiale, string]),
+  ['mcp', '/mcp'], // verrouillée (sans lien) · son entrée reste rendue, active sur son écran
+  ['admin', '/admin'],
+];
+
+/** Le rendu de la coquille (rail ouvert) sur un chemin · le sous-titre de l'entrée active et le logo. */
+function coquilleSur(chemin: string) {
+  h.chemin = chemin;
+  const html = renderToStaticMarkup(<Coquille donnees={{ ...donnees(), admin: true }}><p>x</p></Coquille>);
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  return {
+    sousTitre: t.content.querySelector<HTMLElement>('nav.rail a.on[data-r] .lab small'),
+    logo: t.content.querySelector<HTMLButtonElement>('#brandsw')!,
+  };
+}
+
+/** L'encre que la cascade donne au sous-titre actif · le style en ligne `var(--on)`, sinon la feuille (75 %). */
+function encreSousTitre(sousTitre: HTMLElement, on: string): string {
+  if (sousTitre.style.color === 'var(--on)') return on;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(on.slice(i, i + 2), 16));
+  return `rgba(${r},${g},${b},0.75)`;
+}
+
+describe('Spatial · la coquille suit la section · l’encre sombre posée et retirée', () => {
+  it('Accueil → Studios → Bibliothèque → Veille → Résultats → Accueil · `--on` de `<body>` suit, et la cascade passe 4,5:1 à chaque écran', async () => {
     hote = document.createElement('div');
     document.body.appendChild(hote);
     racine = createRoot(hote);
@@ -178,22 +221,58 @@ describe('Spatial · la coquille suit la section · l’encre du corail posée e
       const a = accent('sombre', sec, enLigne ? { on: enLigne } : {});
       return { sec, enLigne, ratio: pire(a.on, [a.acc, a.acc2]) };
     };
-    await act(async () => { racine!.render(<Coquille donnees={donnees()}><p>x</p></Coquille>); });
-    const accueil = mesure();
-    expect(accueil.sec).toBe('accueil');
-    expect(accueil.enLigne, 'l’Accueil doit recevoir l’encre du corail').toBe(ENCRE_SUR_CORAIL);
-    expect(accueil.ratio, `Accueil · ${accueil.ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(TEXTE);
+    const parcours: [string, SectionSpatiale, string][] = [
+      ['/dashboard', 'accueil', ENCRE_SUR_CORAIL], ['/studio/projets', 'studios', ENCRE_SUR_CORAIL], ['/assets', 'bibliotheque', ENCRE_SUR_CORAIL],
+      ['/veille', 'veille', ''], ['/adsmap', 'resultats', ''], ['/dashboard', 'accueil', ENCRE_SUR_CORAIL],
+    ];
+    for (const [chemin, sec, encre] of parcours) {
+      h.chemin = chemin;
+      await act(async () => { racine!.render(<Coquille donnees={donnees()}><p>{chemin}</p></Coquille>); });
+      const m = mesure();
+      expect(m.sec, chemin).toBe(sec);
+      expect(m.enLigne, `${chemin} · ${encre ? `${sec} doit recevoir l’encre sombre` : `hors encre sombre, l’encre de la section (\`body[data-sec]\`) doit reprendre la main`}`).toBe(encre);
+      expect(m.ratio, `${sec} · ${m.ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(TEXTE);
+    }
+  });
 
-    h.chemin = '/veille';
-    await act(async () => { racine!.render(<Coquille donnees={donnees()}><p>y</p></Coquille>); });
-    const veille = mesure();
-    expect(veille.sec).toBe('veille');
-    expect(veille.enLigne, 'hors corail, l’encre de la section (`body[data-sec]`) doit reprendre la main').toBe('');
-    expect(veille.ratio).toBeGreaterThanOrEqual(TEXTE);
+  it('le sous-titre de l’entrée active · encre pleine sur les trois sections, la feuille ailleurs (ADMIN+ compris)', () => {
+    expect(CHEMINS.map(([s]) => s).sort(), 'chaque section du rail est parcourue').toEqual([...SECTIONS_SPATIALES].sort());
+    for (const [section, chemin] of CHEMINS) {
+      const { sousTitre } = coquilleSur(chemin);
+      if (section === 'admin') {
+        // « Tour de contrôle » · pas une entrée `data-r` · son sous-titre garde la feuille.
+        expect(sousTitre, 'admin · aucune entrée `data-r` active').toBeNull();
+        continue;
+      }
+      expect(sousTitre, `${section} · l’entrée active du rail`).toBeTruthy();
+      expect(sousTitre!.style.color, `${section} · couleur en ligne du sous-titre actif`).toBe(ATTENDU_ENCRE_SOMBRE.includes(section) ? 'var(--on)' : '');
+    }
+  });
 
-    h.chemin = '/dashboard';
-    await act(async () => { racine!.render(<Coquille donnees={donnees()}><p>z</p></Coquille>); });
-    expect(mesure().enLigne).toBe(ENCRE_SUR_CORAIL);
+  for (const theme of ['sombre', 'clair'] as const) {
+    it(`${theme} · le sous-titre actif (11 px) passe 4,5:1 aux deux arrêts sur l’Accueil, Studios et la Bibliothèque`, () => {
+      for (const section of ATTENDU_ENCRE_SOMBRE) {
+        const chemin = CHEMINS.find(([s]) => s === section)![1];
+        const { sousTitre } = coquilleSur(chemin);
+        const a = accent(theme, section, encreSurAccent(section) ? { on: encreSurAccent(section)! } : {});
+        const encre = encreSousTitre(sousTitre!, a.on);
+        const r = pire(encre, [a.acc, a.acc2]);
+        expect(r, `${theme} · ${section} · sous-titre actif · ${encre} sur ${a.acc} → ${a.acc2} fait ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(TEXTE);
+      }
+    });
+  }
+
+  it('le logo de marque (initiale, sans logo) garde l’encre du corail dans TOUTES les sections · son fond est le corail fixe, jamais l’accent', () => {
+    for (const [css, sel] of [[CSS_SOMBRE, '.rail .logo'], [CSS_CLAIR, `${CLAIR} .rail .logo`]] as const) {
+      // Aucune règle de section ne repeint le logo · sinon son encre devrait suivre la section.
+      expect(sansCommentaires(css), `${sel} · une règle de section repeint le logo`).not.toMatch(/body\[data-sec=[^\]]+\][^{}]*\.logo/);
+      expect(dernier(css, sel, 'background'), `${sel} · fond`).toBe('linear-gradient(135deg,#f43f73,#ff8a3d)');
+    }
+    for (const [section, chemin] of CHEMINS) {
+      const { logo } = coquilleSur(chemin);
+      expect(logo.textContent, section).toBe('N');
+      expect(hexDe(logo.style.color), `${section} · l’initiale du logo`).toBe(ENCRE_SUR_CORAIL);
+    }
   });
 
   it('l’initiale de la marque (rail, sans logo) passe 4,5:1 sur le corail de la feuille, sombre et clair', () => {
@@ -213,19 +292,23 @@ describe('Spatial · la coquille suit la section · l’encre du corail posée e
   });
 });
 
-describe('Spatial · rail ouvert · le sous-titre de l’entrée active (11 px) sur le corail', () => {
-  it('« Ta journée en un coup d’œil » passe 4,5:1 aux deux arrêts', () => {
-    const html = renderToStaticMarkup(<Coquille donnees={donnees()}><p>x</p></Coquille>);
+describe('Spatial · Studios · « Nouveau projet » · son sous-titre (11,5 px) sur le dégradé', () => {
+  it('passe 4,5:1 aux deux arrêts, sombre et clair · la feuille l’estompe (`opacity:.85`), le style en ligne le rend plein', () => {
+    const html = renderToStaticMarkup(avecSpatial(<GrilleProjets projets={[]} archives={[]} nouveau={{ href: '/studio/projets/nouveau' }} peutArchiver={false} vide={null} />));
     const t = document.createElement('template');
     t.innerHTML = html;
-    const sous = t.content.querySelector<HTMLElement>('nav.rail a.on .lab small')!;
-    expect(sous, 'l’entrée active du rail').toBeTruthy();
-    const a = accent('sombre', 'accueil', { on: ENCRE_SUR_CORAIL });
-    // Sans style en ligne, la feuille · `.rail a.on .lab small{color:color-mix(in srgb,var(--on) 75%,transparent)}`.
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(a.on.slice(i, i + 2), 16));
-    const encre = sous.style.color === 'var(--on)' ? a.on : `rgba(${r},${g},${b},0.75)`;
-    const ratio = pire(encre, [a.acc, a.acc2]);
-    expect(ratio, `sous-titre actif · ${encre} sur ${a.acc} → ${a.acc2} fait ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(TEXTE);
+    const sous = t.content.querySelector<HTMLElement>('a.ctanew small')!;
+    expect(sous?.textContent).toBe('Le type, le brief, puis le style dans le projet');
+    // La feuille · `.ctanew small{opacity:.85}` · un style en ligne l'emporte.
+    const feuille = /\.ctanew small\{[^}]*opacity:([\d.]+)/.exec(CSS_SOMBRE)?.[1];
+    expect(feuille, 'la feuille n’estompe plus le sous-titre · revoir ce correctif').toBe('.85');
+    const opacite = sous.style.opacity !== '' ? Number(sous.style.opacity) : Number(feuille);
+    for (const theme of ['sombre', 'clair'] as const) {
+      const a = accent(theme, 'studios', { on: encreSurAccent('studios') ?? varsDe(CSS_SOMBRE, 'body[data-sec=studios]').on! });
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(a.on.slice(i, i + 2), 16));
+      const ratio = pire(`rgba(${r},${g},${b},${opacite})`, [a.acc, a.acc2]);
+      expect(ratio, `${theme} · « Le type, le brief… » · ${a.on} à ${opacite} sur ${a.acc} → ${a.acc2} fait ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(TEXTE);
+    }
   });
 });
 

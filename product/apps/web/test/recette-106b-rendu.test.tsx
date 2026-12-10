@@ -13,7 +13,11 @@ vi.mock('../app/actions/storage', () => ({ configureBucketAction: async () => ({
 vi.mock('../lib/auth', () => ({ getSession: async () => ({ workspaceId: 'w', role: 'owner', plan: 'business', user: { id: 'u', email: 'client@exemple.invalid' } }) }));
 vi.mock('../lib/access', () => ({ effectiveAccess: () => ({}) }));
 vi.mock('../lib/rbac', async (orig) => ({ ...(await orig<typeof import('../lib/rbac')>()), canAccess: () => true }));
-vi.mock('../lib/brands', async (orig) => ({ ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: async () => null }));
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => null;
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 vi.mock('../lib/veille-cache', () => ({ getVeilleCache: async () => null, isFresh: () => false, setVeilleCache: async () => {}, refreshAllowed: () => false }));
 vi.mock('../app/actions/competitor', () => ({ analyzeCompetitorAction: async () => ({}), getCompetitorReport: async () => null }));
 // Une base factice minimale · `select().from().where().limit()` rend la marque.

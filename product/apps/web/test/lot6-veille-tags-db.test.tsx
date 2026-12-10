@@ -42,12 +42,13 @@ vi.mock('../lib/auth', () => ({
     workspaceId: session.ws === 'A' ? ids.wsA : ids.wsB, workspaceName: 'Agence', role: session.role, plan: session.plan, equipe: null,
   }),
 }));
-vi.mock('../lib/brands', async (orig) => ({
-  ...(await orig<typeof import('../lib/brands')>()),
-  getActiveBrand: async () => (session.marque === null ? null
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => (session.marque === null ? null
     : session.marque === 'X' ? { id: ids.marqueX, name: 'Marque X', workspaceId: ids.wsA }
-      : session.marque === 'Y' ? { id: ids.marqueY, name: 'Marque Y', workspaceId: ids.wsA } : { id: ids.marqueB, name: 'Marque B', workspaceId: ids.wsB }),
-}));
+      : session.marque === 'Y' ? { id: ids.marqueY, name: 'Marque Y', workspaceId: ids.wsA } : { id: ids.marqueB, name: 'Marque B', workspaceId: ids.wsB });
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 vi.mock('../lib/veille-recette-base', () => ({ baseUrlRecette: () => undefined, cleEffective: () => 'cle-de-test' }));
 const SOURCE = vi.hoisted(() => {
   const pub = (i: number) => ({ id: `lot6-${i}`, platform: 'meta', status: 'active', daysRunning: 10 + i, mediaType: 'image', advertiserName: `Annonceur ${i}`, body: `Texte de la pub ${i}`, callToAction: 'Acheter' });

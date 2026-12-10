@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
-import { lireDemandeRendu, type RatioRendu } from '@tiktrends/core';
+import { lireDemandeRendu, objetAtteignable, type RatioRendu } from '@tiktrends/core';
 import { getSession } from '../../../../lib/auth';
+import { getMarquesAtteignables } from '../../../../lib/portee-identifiant';
 import { renderAdPng, RENDER_VERSION, type AdRecipe } from '../../../../lib/ad-render';
 import { renduConnu, renduDansLeBucket, rangerRendu, adresseRenduPrive } from '../../../../lib/ad-store';
 
@@ -93,13 +94,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const size = ratio ? RATIO_SIZE[ratio] : undefined;
 
   const [g] = await db
-    .select({ input: schema.generations.input, output: schema.generations.output, workspaceId: schema.brands.workspaceId, kind: schema.generations.kind })
+    .select({ input: schema.generations.input, output: schema.generations.output, workspaceId: schema.brands.workspaceId, kind: schema.generations.kind, brandId: schema.generations.brandId })
     .from(schema.generations)
     .leftJoin(schema.brands, eq(schema.generations.brandId, schema.brands.id))
     .where(eq(schema.generations.id, id))
     .limit(1);
 
-  if (!g || g.kind !== 'ad' || g.workspaceId !== s.workspaceId) return new Response('Introuvable', { status: 404 });
+  // Une pub d'une marque que la session n'atteint pas (restriction de marque,
+  // `objetAtteignable`, noyau) · le même 404 qu'un id inconnu, avant tout rendu.
+  if (!g || g.kind !== 'ad' || g.workspaceId !== s.workspaceId || !objetAtteignable(g.brandId, await getMarquesAtteignables(s.workspaceId, s.user.id))) return new Response('Introuvable', { status: 404 });
   const base = g.input as unknown as AdRecipe;
   if (!base?.sceneUrl) return new Response('Recette invalide', { status: 422 });
 
