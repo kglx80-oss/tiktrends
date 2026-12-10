@@ -196,9 +196,7 @@ const DETTE_VEILLE: string[] = [
  *
  *
  */
-const DETTE_RESTE: string[] = [
-  'lib/accueil-v5.ts',
-];
+const DETTE_RESTE: string[] = [];
 
 const DETTE = new Set([...DETTE_BIBLIOTHEQUE, ...DETTE_VEILLE, ...DETTE_RESTE]);
 

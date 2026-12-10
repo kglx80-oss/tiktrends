@@ -13,7 +13,7 @@ import {
 } from '@tiktrends/core';
 import type { Session } from '../../../../lib/auth';
 import { effectiveAccess } from '../../../../lib/access';
-import { getActiveBrand } from '../../../../lib/brands';
+import { getPorteeMarques } from '../../../../lib/brands';
 import { lireChiffresClesMeta } from '../../../../lib/chiffres-cles-meta';
 import { lireJourneesRetenues } from '../../../../lib/adsmap-mesures';
 import { FEATURES, canAccess, denyReason, ouverturesParRole, roleAtLeast, sectionsCompteOuvertes } from '../../../../lib/rbac';
@@ -62,7 +62,9 @@ export async function chargerAccueilSpatial(s: Session, params: Record<string, s
   const pagesCompte = new Set(sectionsCompteOuvertes(acces).flatMap((g) => g.items.map((i) => i.href)));
   const admin = roleAtLeast(s.role, 'admin');
 
-  const ab = await getActiveBrand(s.workspaceId, s.user.id);
+  // Marque active, sinon les marques LISIBLES de la session (`getPorteeMarques`) · les comptes de
+  // l'Accueil d'un membre restreint ne comptent jamais les marques qui lui sont interdites.
+  const { active: ab, lisibles } = await getPorteeMarques(s.workspaceId, s.user.id);
   const marque = ab ? { id: ab.id, nom: ab.name } : null;
 
   const tete = await chargerTeteAccueilProjets(s, ouvert);
@@ -73,7 +75,7 @@ export async function chargerAccueilSpatial(s: Session, params: Record<string, s
   const analyticsOuvert = canAccess(acces, F('analytics')) && !!marque && !!db;
 
   const [v5, parcours, fiche, lotsLus, notifs, metaBrand, etats] = await Promise.all([
-    chargerAccueilV5(s, { marque, nouveauProjet, nbProjets: tete.nbProjets }),
+    chargerAccueilV5(s, { marque, lisibles, nouveauProjet, nbProjets: tete.nbProjets }),
     roleAtLeast(s.role, 'member') ? lire('parcours', () => onboardingState(s.workspaceId, admin)) : Promise.resolve(null),
     // La fiche s'ouvre aux admins (`/brands/[id]`) · même lecture et même règle de complétude que l'Accueil V5.
     marque && admin && db ? lire('fiche marque', async () => {
