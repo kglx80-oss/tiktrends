@@ -47,7 +47,11 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
   return { ...actual, db };
 });
 vi.mock('../lib/auth', () => ({ getSession: async () => h.session }));
-vi.mock('../lib/brands', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/brands')>()), getActiveBrand: async () => h.marque }));
+vi.mock('../lib/brands', async (importOriginal) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => h.marque;
+  return { ...(await importOriginal<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 vi.mock('next/navigation', () => ({
   redirect: (u: string) => { throw new Error(`redirect ${u}`); },
   notFound: () => { throw new Error('notFound'); },

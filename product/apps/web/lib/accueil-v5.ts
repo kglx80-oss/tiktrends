@@ -3,8 +3,9 @@ import { and, count, countDistinct, eq, gte, inArray, isNull, ne, sql } from 'dr
 import { db, schema } from '@tiktrends/db';
 import {
   chosesQuiAttendent, completudeFicheMarque, etatProchainesIterations, gagnantsProuves, kpiAccueil, tuilesAccueil,
-  type ContexteGagnante, type EtatProchainesIterations, type KpiAccueil, type PhraseAttente, type TuileAccueil,
+  type ContexteGagnante, type EtatProchainesIterations, type KpiAccueil, type MarquesALire, type PhraseAttente, type TuileAccueil,
 } from '@tiktrends/core';
+import { filtreMarquesLisibles } from './brands';
 import type { Session } from './auth';
 import { effectiveAccess } from './access';
 import { canAccess, denyReason, FEATURES, roleAtLeast } from './rbac';
@@ -116,7 +117,12 @@ export async function chargerProchainesIterations(
 
 export async function chargerAccueilV5(
   s: Session,
-  p: { marque: { id: string } | null; nouveauProjet: string | null; nbProjets: number | null },
+  p: {
+    marque: { id: string } | null;
+    /** Sans marque active · les marques LISIBLES de la session (`getPorteeMarques`) · `'toutes'` = l'espace entier, comme avant. */
+    lisibles: MarquesALire;
+    nouveauProjet: string | null; nbProjets: number | null;
+  },
 ): Promise<AccueilV5> {
   const a = effectiveAccess(s);
   const veilleOuverte = canAccess(a, F('saved'));
@@ -140,9 +146,13 @@ export async function chargerAccueilV5(
       : null,
     veilleOuverte && db
       ? lire('sauvegardes', async () => {
+        // Sans marque active · les sauvegardes des marques LISIBLES et les communes (membre restreint) ;
+        // l'espace entier, la même clause qu'avant, pour un membre sans restriction.
+        const lisibles = filtreMarquesLisibles(schema.savedAds.brandId, p.lisibles, { communs: true });
+        const espace = eq(schema.savedAds.workspaceId, s.workspaceId);
         const ou = p.marque
-          ? and(eq(schema.savedAds.workspaceId, s.workspaceId), eq(schema.savedAds.brandId, p.marque.id))
-          : eq(schema.savedAds.workspaceId, s.workspaceId);
+          ? and(espace, eq(schema.savedAds.brandId, p.marque.id))
+          : lisibles ? and(espace, lisibles) : espace;
         const [r] = await db!.select({ n: count(), dossiers: countDistinct(schema.savedAds.folder) }).from(schema.savedAds).where(ou);
         return { n: Number(r?.n ?? 0), dossiers: Number(r?.dossiers ?? 0) };
       })
