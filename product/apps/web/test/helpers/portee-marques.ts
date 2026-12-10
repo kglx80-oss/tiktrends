@@ -5,6 +5,6 @@
  * marque active (aucun filtre posé, la requête d'avant). Les membres
  * restreints sont éprouvés par les VRAIES lectures (`restrictions-marque-*`).
  */
-export function porteeSansRestriction<T extends { id: string } | null>(active: T): { active: T; lisibles: 'toutes' | string[]; accessibles: string[] } {
-  return { active, lisibles: active ? [active.id] : 'toutes', accessibles: active ? [active.id] : [] };
+export function porteeSansRestriction<T extends { id: string } | null>(active: T): { active: T; lisibles: 'toutes' | string[]; accessibles: string[]; atteignables: 'toutes' } {
+  return { active, lisibles: active ? [active.id] : 'toutes', accessibles: active ? [active.id] : [], atteignables: 'toutes' };
 }

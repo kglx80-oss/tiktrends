@@ -7,7 +7,7 @@ import {
   type FormatCreatifId, type TagVeille,
 } from '@tiktrends/core';
 import { getSession } from '../../lib/auth';
-import { filtreMarquesLisibles, getActiveBrand, getPorteeMarques, ligneLisible } from '../../lib/brands';
+import { filtreMarquesLisibles, getPorteeMarques, ligneLisible } from '../../lib/brands';
 import { FEATURES, denyReason } from '../../lib/rbac';
 import { effectiveAccess } from '../../lib/access';
 import { gardeVeille } from '../../lib/veille-garde';
@@ -302,15 +302,31 @@ export async function followBrand(input: { platform: string; name: string; exter
   if ('error' in g) return { ok: false, error: g.error };
   const { s } = g;
   if (!db || !input.name) return { ok: false, error: 'Marque introuvable · recharge la page.' };
-  const brand = await getActiveBrand(s.workspaceId, s.user.id);
+  const { active: brand, atteignables } = await getPorteeMarques(s.workspaceId, s.user.id);
   // On capte le domaine de la créa qui a servi à suivre · c'est ce qui offre le
   // lien « site » sur la puce, sans nouvelle recherche.
   const domain = input.domain?.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '').trim() || null;
-  await db.insert(schema.followedBrands)
+  const ajout = db.insert(schema.followedBrands)
     .values({ workspaceId: s.workspaceId, brandId: brand?.id ?? null, platform: input.platform, name: input.name, externalId: input.externalId || null, logoUrl: input.logoUrl || null, domain })
     .onConflictDoNothing();
+  // Membre sans restriction · la requête d'avant, rien de plus.
+  if (atteignables === 'toutes') { await ajout; return { ok: true }; }
+  // Membre restreint · la clé unique est (espace, plateforme, nom) · une marque
+  // déjà suivie pour une marque qui lui est interdite n'est pas réécrite et
+  // reste invisible dans son Radar · répondre « ajoutée » serait un faux succès.
+  const ecrite = await ajout.returning({ id: schema.followedBrands.id });
+  if (ecrite.length === 0) {
+    const [deja] = await db.select({ brandId: schema.followedBrands.brandId }).from(schema.followedBrands).where(and(
+      eq(schema.followedBrands.workspaceId, s.workspaceId),
+      eq(schema.followedBrands.platform, input.platform),
+      eq(schema.followedBrands.name, input.name),
+    )).limit(1);
+    if (deja && !ligneLisible(deja.brandId, atteignables, { communs: true })) return { ok: false, error: SUIVIE_AILLEURS };
+  }
   return { ok: true };
 }
+
+const SUIVIE_AILLEURS = 'Marque suivie pour une autre marque de l’espace · elle n’apparaît pas dans ton Radar.';
 
 /**
  * Ne plus suivre un concurrent · même matrice que les écritures sur une
@@ -327,10 +343,23 @@ export async function unfollowBrand(input: { platform: string; name: string }): 
   if (denyReason(effectiveAccess(s), Veille) === 'role') {
     return { ok: false, error: 'Ton rôle ne permet pas d’utiliser la Veille · demande à un administrateur de l’espace.' };
   }
-  await db.delete(schema.followedBrands).where(and(
+  // Membre restreint · seules ses marques et les communes (`atteignables`) ·
+  // jamais le suivi d'une marque qui lui est interdite, ni ses nouveautés
+  // (`brand_tracker_events` · suppression en cascade). Membre sans
+  // restriction · `'toutes'`, aucun filtre, la requête d'avant.
+  const { atteignables } = await getPorteeMarques(s.workspaceId, s.user.id);
+  const espace = and(
     eq(schema.followedBrands.workspaceId, s.workspaceId),
     eq(schema.followedBrands.platform, input.platform),
     eq(schema.followedBrands.name, input.name),
-  ));
+  );
+  const atteint = filtreMarquesLisibles(schema.followedBrands.brandId, atteignables, { communs: true });
+  if (!atteint) { await db.delete(schema.followedBrands).where(espace); return { ok: true }; }
+  const retirees = await db.delete(schema.followedBrands).where(and(espace, atteint)).returning({ id: schema.followedBrands.id });
+  if (retirees.length === 0) {
+    // Rien dans sa portée · si l'espace la suit pour une autre marque, on le dit au lieu de répondre « retirée ».
+    const [ailleurs] = await db.select({ id: schema.followedBrands.id }).from(schema.followedBrands).where(espace).limit(1);
+    if (ailleurs) return { ok: false, error: SUIVIE_AILLEURS };
+  }
   return { ok: true };
 }

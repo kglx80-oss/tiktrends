@@ -61,7 +61,7 @@ vi.mock('@tiktrends/integrations/src/safe-fetch', () => ({ safeFetch: async () =
 
 import { db, schema } from '@tiktrends/db';
 import { session, semer } from './studios-semis';
-import { classerFormatSauvegarde, lireSauvegardeVeille, majSauvegarde, saveAd, setSavedAdFolder, unsaveAd } from '../app/actions/inspo';
+import { classerFormatSauvegarde, followBrand, lireSauvegardeVeille, majSauvegarde, saveAd, setSavedAdFolder, unfollowBrand, unsaveAd } from '../app/actions/inspo';
 import { getPorteeMarques } from '../lib/brands';
 import { lireSauvegardes, lireSuivis } from '../app/(spatial)/sp/veille/formats/donnees';
 import SauvegardesSpatiales from '../app/(spatial)/sp/saved/page';
@@ -79,6 +79,15 @@ const SAUVEGARDES = [
   { ext: 'sv-a2', brandId: () => ids.brandA2, annonceur: 'Annonceur-de-A2', dossier: 'Collection-de-A2' },
   { ext: 'sv-commun', brandId: () => null, annonceur: 'Annonceur-commun', dossier: 'Collection-commune' },
 ] as const;
+
+/** La marque suivie `nom` de l'espace A et le nombre de ses nouveautés relevées (`brand_tracker_events`). */
+const suivi = async (nom: string) => {
+  const [f] = await db!.select().from(schema.followedBrands)
+    .where(and(eq(schema.followedBrands.workspaceId, ids.wsA), eq(schema.followedBrands.platform, 'meta'), eq(schema.followedBrands.name, nom)));
+  const ev = f ? await db!.select({ id: schema.brandTrackerEvents.id }).from(schema.brandTrackerEvents).where(eq(schema.brandTrackerEvents.followedBrandId, f.id)) : [];
+  return f ? { brandId: f.brandId, events: ev.length } : undefined;
+};
+const SUIVIE_AILLEURS = 'Marque suivie pour une autre marque de l’espace · elle n’apparaît pas dans ton Radar.';
 
 const ligne = async (ext: string) => (await db!.select().from(schema.savedAds)
   .where(and(eq(schema.savedAds.workspaceId, ids.wsA), eq(schema.savedAds.platform, 'meta'), eq(schema.savedAds.externalId, ext))))[0];
@@ -199,6 +208,44 @@ describe('membre restreint à A1, sans marque active · écritures sur une sauve
     expect((await ligne('sv-a2'))!.note, 'saveAd · un membre restreint à A1 a annoté une sauvegarde de A2').toBeNull();
     expect(r, 'saveAd · faux succès sur une sauvegarde de A2 (invisible pour un membre restreint à A1)').toEqual({ ok: false, error: 'Annonce déjà sauvegardée pour une autre marque de l’espace · elle n’apparaît pas dans tes sauvegardes.' });
   });
+  it('unfollowBrand · le suivi de A2 et ses nouveautés restent en base, refus dit', async () => {
+    restreintSansMarque();
+    const r = await unfollowBrand({ platform: 'meta', name: 'Suivi-de-A2' });
+    expect(await suivi('Suivi-de-A2'), 'unfollowBrand · un membre restreint à A1 a SUPPRIMÉ le suivi de A2 (et ses nouveautés en cascade)').toEqual({ brandId: ids.brandA2, events: 1 });
+    expect(r, 'unfollowBrand · « retirée » répondu alors que le suivi de A2 est toujours là').toEqual({ ok: false, error: SUIVIE_AILLEURS });
+  });
+  it('unfollowBrand · même AVEC sa marque A1 active, le suivi de A2 n’est pas atteint', async () => {
+    etat.session = session(ids, 'ur'); etat.cookie = ids.brandA1;
+    const r = await unfollowBrand({ platform: 'meta', name: 'Suivi-de-A2' });
+    expect(await suivi('Suivi-de-A2'), 'unfollowBrand · depuis A1 active, un membre restreint à A1 a supprimé le suivi de A2').toEqual({ brandId: ids.brandA2, events: 1 });
+    expect(r.ok, 'unfollowBrand · depuis A1 active, « retirée » répondu alors que le suivi de A2 est toujours là').toBe(false);
+  });
+  it('followBrand · une marque déjà suivie pour A2 · refus honnête, pas de faux « ajoutée »', async () => {
+    restreintSansMarque();
+    const r = await followBrand({ platform: 'meta', name: 'Suivi-de-A2' });
+    expect(r, 'followBrand · faux succès sur un suivi de A2 (invisible pour un membre restreint à A1)').toEqual({ ok: false, error: SUIVIE_AILLEURS });
+    expect(await suivi('Suivi-de-A2')).toEqual({ brandId: ids.brandA2, events: 1 });
+  });
+  it('followBrand · une marque neuve · un suivi COMMUN (aucune marque active), retiré ensuite', async () => {
+    restreintSansMarque();
+    expect(await followBrand({ platform: 'meta', name: 'Neuve-ur' })).toEqual({ ok: true });
+    expect(await suivi('Neuve-ur')).toEqual({ brandId: null, events: 0 });
+    expect(await followBrand({ platform: 'meta', name: 'Neuve-ur' }), 'followBrand · re-suivre son propre suivi commun · oui (idempotent)').toEqual({ ok: true });
+    expect(await unfollowBrand({ platform: 'meta', name: 'Neuve-ur' })).toEqual({ ok: true });
+    expect(await suivi('Neuve-ur')).toBeUndefined();
+  });
+  it('saveAd · une pub neuve · une sauvegarde COMMUNE (aucune marque active)', async () => {
+    restreintSansMarque();
+    expect(await saveAd({ platform: 'meta', externalId: 'sv-neuve-ur', snapshot: snap('sv-neuve-ur', 'Neuve') })).toEqual({ ok: true });
+    expect((await ligne('sv-neuve-ur'))!.brandId, 'saveAd · une pub neuve d’un membre restreint sans marque active doit être commune').toBeNull();
+    await db!.delete(schema.savedAds).where(eq(schema.savedAds.externalId, 'sv-neuve-ur'));
+  });
+  it('classerFormatSauvegarde · une sauvegarde de A1 se classe', async () => {
+    restreintSansMarque();
+    const r = await classerFormatSauvegarde({ platform: 'meta', externalId: 'sv-a1', format: 'packshot' });
+    expect(r.ok, 'classerFormatSauvegarde · un membre restreint ne peut plus classer une sauvegarde de SA marque').toBe(true);
+    expect(((await ligne('sv-a1'))!.snapshot as { formatCreatif?: { id: string } }).formatCreatif?.id).toBe('packshot');
+  });
   it('ses propres sauvegardes (A1, commune) · rangées et retirées comme avant', async () => {
     restreintSansMarque();
     expect(await setSavedAdFolder({ platform: 'meta', externalId: 'sv-a1', folder: 'Rangée' })).toEqual({ ok: true });
@@ -217,6 +264,17 @@ describe('membre SANS restriction, sans marque active · exactement comme avant 
     for (const nom of ['Suivi-de-A1', 'Suivi-de-A2', 'Suivi-commun']) expect(radar).toContain(nom);
     const suivies = await pageSuivies();
     for (const nom of ['Nouveaute-Suivi-de-A1', 'Nouveaute-Suivi-de-A2', 'Nouveaute-Suivi-commun']) expect(suivies).toContain(nom);
+  });
+  it('suivre et ne plus suivre · la marque suivie de A2 comme avant (re-suivre oui, retirer supprime)', async () => {
+    libreSansMarque();
+    expect(await followBrand({ platform: 'meta', name: 'Suivi-de-A2' }), 'followBrand · un membre libre refusé sur un suivi existant').toEqual({ ok: true });
+    // Avec SA marque A1 active, un membre libre retirait déjà le suivi de toute marque de l'espace · inchangé.
+    etat.cookie = ids.brandA1;
+    expect(await unfollowBrand({ platform: 'meta', name: 'Suivi-de-A2' }), 'unfollowBrand · un membre libre, marque A1 active, ne retire plus le suivi de A2 (sémantique changée)').toEqual({ ok: true });
+    expect(await suivi('Suivi-de-A2'), 'unfollowBrand · un membre libre ne retire plus le suivi de A2').toBeUndefined();
+    // Remis en place pour les tests suivants (même ligne, mêmes nouveautés).
+    const [f] = await db!.insert(schema.followedBrands).values({ workspaceId: ids.wsA, brandId: ids.brandA2, platform: 'meta', name: 'Suivi-de-A2' }).returning({ id: schema.followedBrands.id });
+    await db!.insert(schema.brandTrackerEvents).values({ workspaceId: ids.wsA, followedBrandId: f!.id, platform: 'meta', advertiserName: 'Suivi-de-A2', snapshot: snap('ev-Suivi-de-A2', 'Nouveaute-Suivi-de-A2') });
   });
   it('tendances · toutes les créas du marché', async () => {
     libreSansMarque();

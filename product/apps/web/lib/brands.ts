@@ -77,6 +77,14 @@ export interface PorteeMarques {
   lisibles: MarquesALire;
   /** Les marques ACCESSIBLES de l'espace (`marquesAccessibles`), marque active ou non · le sélecteur, une marque reçue du client. */
   accessibles: string[];
+  /**
+   * Les marques qu'une ÉCRITURE de la session peut atteindre, marque active ou
+   * non · `marquesALire` sans marque active · `'toutes'` pour un membre sans
+   * restriction (aucun filtre, la requête d'avant), sinon ses marques
+   * accessibles. Sert aux écritures qui, avec une marque active, visent déjà
+   * toutes les marques de l'espace (suivre, ne plus suivre).
+   */
+  atteignables: MarquesALire;
 }
 
 /**
@@ -94,6 +102,7 @@ export const getPorteeMarques = cache(async (workspaceId: string, userId: string
     active,
     lisibles: marquesALire({ active: active?.id ?? null, marquesDuWorkspace, restrictionsMarque: restrictions }),
     accessibles: marquesAccessibles({ marquesDuWorkspace, restrictionsMarque: restrictions }),
+    atteignables: marquesALire({ active: null, marquesDuWorkspace, restrictionsMarque: restrictions }),
   };
 });
 
