@@ -29,7 +29,12 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
   return { ...actual, db };
 });
 vi.mock('../lib/auth', () => ({ getSession: async () => h.session }));
-vi.mock('../lib/brands', () => ({ getActiveBrand: async () => h.marque, listBrands: async () => [] }));
+// La marque active fixée par le test · la porte (`getPorteeMarques`) la suit, membre sans restriction.
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => h.marque;
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()), listBrands: async () => [] };
+});
 vi.mock('next/navigation', () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error('notFound'); }, useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }), usePathname: () => '/assets', useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 

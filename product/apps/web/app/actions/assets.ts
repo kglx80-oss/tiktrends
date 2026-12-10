@@ -7,7 +7,7 @@ import { describeAssetImage } from '@tiktrends/ai';
 import { costFor, decisionDepot, dureeLienDepot, jetonDepotPour, lireUsageDepot, resoudreJetonDepot, REFUS_USAGE_DEPOT, TEXTES_REFUS_JETON_FICHIER, type UsageDepot, avecTemplate, tagsVisibles, messageServiceInactif, typeMediaReel, cleTeleversable, idLienInterne, type OrigineStudioBibliotheque, ecritureTagsMain, fusionTagsAnalyse, lireTagsFichier } from '@tiktrends/core';
 import { getSession } from '../../lib/auth';
 import { roleAtLeast } from '../../lib/rbac';
-import { getActiveBrand } from '../../lib/brands';
+import { filtreMarquesLisibles, getActiveBrand, getPorteeMarques } from '../../lib/brands';
 import { unlimitedCredits, reserveCredits, refundCredits } from '../../lib/credits';
 import { logAndTranslate } from '../../lib/error-log';
 import { referencesObjetEnBase } from '../../lib/references-objet';
@@ -82,7 +82,9 @@ const FORMATS_TELEVERSES: ReadonlySet<string> = new Set(['image/png', 'image/jpe
 
 /**
  * Liste les assets. Par défaut, scope sur la MARQUE active (+ assets communs sans marque) :
- * chaque marque voit sa propre bibliothèque. Sans marque active, renvoie tout l'espace.
+ * chaque marque voit sa propre bibliothèque. Sans marque active, renvoie les marques
+ * LISIBLES de la session et les communs (`getPorteeMarques` · tout l'espace pour un
+ * membre sans restriction, ses seules marques pour un membre restreint).
  * `brandOnly` force le strict-marque (exclut les communs).
  *
  * Corbeille · un fichier mis à la corbeille (`deleted_at` posé) n'est JAMAIS
@@ -104,9 +106,12 @@ export async function listAssets(filter?: { kind?: AssetKind; brandOnly?: boolea
   const conds = [eq(schema.assets.workspaceId, s.workspaceId), filter?.corbeille ? isNotNull(schema.assets.deletedAt) : isNull(schema.assets.deletedAt)];
   if (cible) conds.push(eq(schema.assets.id, cible));
   if (filter?.kind) conds.push(eq(schema.assets.kind, filter.kind));
-  const brand = await getActiveBrand(s.workspaceId, s.user.id);
+  const { active: brand, lisibles } = await getPorteeMarques(s.workspaceId, s.user.id);
   if (brand) {
     conds.push((filter?.brandOnly ? eq(schema.assets.brandId, brand.id) : or(eq(schema.assets.brandId, brand.id), isNull(schema.assets.brandId)))!);
+  } else {
+    const f = filtreMarquesLisibles(schema.assets.brandId, lisibles, { communs: true });
+    if (f) conds.push(f);
   }
 
   // `select()` remontait TOUTES les colonnes, dont `url` · qui contient jusqu'à
@@ -145,8 +150,8 @@ export async function pageBibliothequeAction(demande: unknown): Promise<PageBibl
   if ('error' in g) return { error: g.error };
   const v = lireDemandePage(demande);
   if (!v.ok) return { error: v.raison };
-  const marque = await getActiveBrand(g.s.workspaceId, g.s.user.id);
-  return lirePageBibliotheque({ workspaceId: g.s.workspaceId, marque: marque?.id ?? null }, v.demande);
+  const { active: marque, lisibles } = await getPorteeMarques(g.s.workspaceId, g.s.user.id);
+  return lirePageBibliotheque({ workspaceId: g.s.workspaceId, marque: marque?.id ?? null, lisibles }, v.demande);
 }
 
 /** Téléverse des images (data URI) dans la bibliothèque. */

@@ -42,7 +42,12 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
   return { ...actual, db };
 });
 vi.mock('../lib/auth', () => ({ getSession: async () => etat.session }));
-vi.mock('../lib/brands', () => ({ getActiveBrand: async () => etat.brand }));
+// La marque active fixée par le test · la porte (`getPorteeMarques`) la suit, membre sans restriction.
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => etat.brand;
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 vi.mock('../lib/secrets', () => ({ decryptSecret: (v: string | null | undefined) => (v ? 'jeton-rafraichi' : null) }));
 vi.mock('../lib/drive-token', () => ({ driveRefreshTokenFor: async () => 'jeton-de-test' }));
 vi.mock('@tiktrends/integrations/src/safe-fetch', () => ({ safeFetch: async () => etat.fetchDistant }));
