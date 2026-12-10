@@ -97,6 +97,9 @@ const CHOIX = [
 /** Correctif DÉCLARÉ (planche finale, D5) · l'étiquette d'une créa ne se pose plus sur son accroche. */
 const CORRECTIFS_CREAS: CorrectifParite[] = [
   { selecteur: '.ad .tag', style: ['position', 'order', 'align-self', 'margin', 'background', 'backdrop-filter', '-webkit-backdrop-filter'], motif: 'D5 · « Gagnante » posée sur le titre de la créa (Studios, prochaines itérations)' },
+  // Contraste (décision du propriétaire, 10/12/2026) · sous l'encre sombre de Studios, le sous-titre estompé
+  // par la feuille (`.ctanew small{opacity:.85}`) faisait 4,04:1 à l'arrêt violet · encre pleine, 4,64:1 (`encre-corail`).
+  { selecteur: 'a.ctanew small', style: ['opacity'], motif: 'contraste · sous-titre de « Nouveau projet » sur le dégradé de Studios · opacité .85 → 1, 4,04 → 4,64:1' },
 ];
 
 describe('Spatial · Studios · parité de structure avec la maquette', () => {

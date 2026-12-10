@@ -210,7 +210,7 @@ describe('Spatial · parité de structure avec la maquette', () => {
       correctifs: [
         { selecteur: '.brandrow', style: ['width'], motif: 'barre mobile · la rangée de marque vide (width:100%) écrasait les onglets à 20 px' },
         { selecteur: '.brandrow .logo', style: ['color'], motif: 'contraste · l’initiale de la marque sur le corail · blanc 2,35:1 → encre du corail 5,44:1 (`encre-corail`)' },
-        { selecteur: 'a.on[data-r] > .lab > small', style: ['color'], motif: 'contraste · sous-titre de l’entrée active sur le corail (11 px) · color-mix 75 % → encre pleine, 4,03 → 5,44:1 (`encre-corail`)' },
+        { selecteur: 'a.on[data-r] > .lab > small', style: ['color'], motif: 'contraste · sous-titre de l’entrée active sur l’encre sombre (Accueil, Studios, Bibliothèque · 11 px) · color-mix 75 % → encre pleine, 3,54 à 4,03 → 4,64 à 5,44:1 (`encre-corail`)' },
         // Rail ouvert, nom de marque long (banc · +296 px ; recette propriétaire #14) · coupé net par `.rail .lab{overflow:hidden}`, il finit par « … ».
         ...['.brandrow .lab > strong', '.brandrow .lab > small', 'a[data-r]:not(.rup) > .lab > strong', 'a[data-r]:not(.rup) > .lab > small']
           .map((selecteur) => ({ selecteur, style: ['overflow', 'text-overflow'], motif: 'rail ouvert · un libellé qui porte le nom de la marque finit par une ellipse au lieu d’être coupé net' })),

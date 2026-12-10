@@ -144,7 +144,12 @@ describe('Spatial · Nouveau projet · parité avec la maquette', () => {
   it('l’étape 1 reproduit la maquette · quatre puces, marque, livrable, point de départ', () => {
     const html = rendre(<NouveauProjet {...propsNouveau()} />);
     // Le bandeau Jarvis de la maquette vend un remplissage payant de l'étape, service qui n'existe pas avant le projet (assertion dédiée).
-    const p = parite(html, 'nouveau', { ignorer: ['.jfill'] });
+    const p = parite(html, 'nouveau', {
+      ignorer: ['.jfill'],
+      // Écart DÉCLARÉ · contraste (relecture de #1198) · sous l'encre sombre de Studios, l'icône des cartes posée sur
+      // le verre (`.pickc .ico{background:#ffffff26}`, encre `--on` héritée) faisait 1,63:1 · l'encre du texte (`encre-corail`).
+      correctifs: [{ selecteur: '.pickc > .ico', style: ['color'], motif: 'contraste · icône de « Livrable » et « Point de départ » sur le verre · encre sombre → var(--fg)' }],
+    });
     expect(p.rendu).toEqual(p.reference);
     // Mutation éprouvée · une puce de plus fait tomber la parité.
     expect(squelette(html.replace('<span class="sep"></span>', '<span class="sep"></span><button type="button" disabled=""><b>9</b>x</button><span class="sep"></span>'), { ignorer: ['.jfill'] })).not.toEqual(p.reference);
