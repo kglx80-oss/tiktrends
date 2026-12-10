@@ -11,7 +11,7 @@ import { googleAccessToken, objectKeyFromUrl, privateObjectUrl, storageFromEnv }
 import { enteteTailleObjetEspace, fluxFichierDrive, fluxObjetEspace, metaTailleFichierDrive } from '@tiktrends/integrations/src/lecture-flux';
 import { safeFetch } from '@tiktrends/integrations/src/safe-fetch';
 import { getSession } from '../../../../lib/auth';
-import { getActiveBrand } from '../../../../lib/brands';
+import { filtreMarquesLisibles, getPorteeMarques, ligneLisible } from '../../../../lib/brands';
 import { driveRefreshTokenFor } from '../../../../lib/drive-token';
 import { assetServing, isPrivateDriveUrl } from '../../../../lib/asset-url';
 import { octetsDataUri } from '../../../../lib/import-image';
@@ -44,7 +44,9 @@ export const dynamic = 'force-dynamic';
  * parcouru une fois. Son contenu est lu en UNE requête bornée à
  * `PLAFOND_ARCHIVE_FICHIERS` + 1 lignes (le compte exact vient avec). Même
  * portée que l'écran · la marque active et les éléments communs (un dossier ou
- * un fichier d'une autre marque n'y entre pas), sinon tout l'espace.
+ * un fichier d'une autre marque n'y entre pas), sinon les marques LISIBLES de
+ * la session et les communs (`getPorteeMarques` · tout l'espace pour un membre
+ * sans restriction, jamais une marque interdite à un membre restreint).
  *
  * Chaque objet est lu par son adresse EN BASE, par les mêmes portes que le
  * proxy : octets embarqués décodés, objet du bucket de l'espace lu par
@@ -178,12 +180,14 @@ export async function POST(req: Request): Promise<Response> {
   const demandes = await lireDemandes();
   const F = schema.libraryFolders;
   // Un dossier · même portée que l'écran (`listAssets`, page Bibliothèque) · la marque
-  // active et les éléments communs, sinon tout l'espace. Ce qu'on voit est ce qu'on télécharge.
-  const marque = v.dossiers.length ? await getActiveBrand(ws, s.user.id) : null;
+  // active et les éléments communs, sinon les marques lisibles et les communs. Ce qu'on voit est ce qu'on télécharge.
+  const porteeMarques = v.dossiers.length ? await getPorteeMarques(ws, s.user.id) : null;
+  const marque = porteeMarques?.active ?? null;
+  const lisibles = porteeMarques?.lisibles ?? 'toutes';
   // Les dossiers de l'ESPACE seuls · l'arborescence ne sort jamais de l'espace de la session.
   const dossiers = v.dossiers.length || demandes.some((l) => l.folderId)
     ? (await db.select({ id: F.id, parentId: F.parentId, deletedAt: F.deletedAt, name: F.name, brandId: F.brandId }).from(F).where(eq(F.workspaceId, ws)))
-      .map((x) => ({ id: x.id, parentId: x.parentId, supprime: x.deletedAt != null, nom: x.name, horsPortee: !!marque && x.brandId != null && x.brandId !== marque.id }))
+      .map((x) => ({ id: x.id, parentId: x.parentId, supprime: x.deletedAt != null, nom: x.name, horsPortee: marque ? x.brandId != null && x.brandId !== marque.id : !ligneLisible(x.brandId, lisibles, { communs: true }) }))
     : [];
   let contenus: Ligne[] = [];
   let compte = 0;
@@ -192,7 +196,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!arbre.ok) return refus(409, arbre.raison, json);
     // Une requête, bornée · au-delà du plafond on ne lit pas tout pour refuser, le compte exact suffit.
     const rangs = await db.select({ ...colonnes, total: sql<number>`count(*) over ()` }).from(A)
-      .where(and(eq(A.workspaceId, ws), isNull(A.deletedAt), inArray(A.folderId, arbre.dossiers), ...(marque ? [or(eq(A.brandId, marque.id), isNull(A.brandId))!] : [])))
+      .where(and(eq(A.workspaceId, ws), isNull(A.deletedAt), inArray(A.folderId, arbre.dossiers), marque ? or(eq(A.brandId, marque.id), isNull(A.brandId)) : filtreMarquesLisibles(A.brandId, lisibles, { communs: true })))
       .limit(PLAFOND_ARCHIVE_FICHIERS + 1);
     compte = rangs.length ? Number(rangs[0]!.total) : 0;
     contenus = rangs;

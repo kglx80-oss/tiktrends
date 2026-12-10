@@ -168,12 +168,7 @@ const FORMES: Array<{ nom: string; motif: RegExp }> = [
  * sienne. Un fichier de la dette où la forme a disparu doit en sortir (la
  * garde le dit) · une dette ne s'allonge jamais.
  */
-const DETTE_BIBLIOTHEQUE: string[] = [
-  'app/actions/assets.ts',
-  'app/api/bibliotheque/archive/route.ts',
-  'lib/bibliotheque-pages.ts',
-  'lib/creations-historiques.ts',
-];
+const DETTE_BIBLIOTHEQUE: string[] = [];
 
 /*
  * (séparateur · chaque lot ne touche que sa liste)

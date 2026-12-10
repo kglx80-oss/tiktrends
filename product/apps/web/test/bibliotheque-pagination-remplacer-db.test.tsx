@@ -32,7 +32,12 @@ vi.mock('@tiktrends/db', async (importOriginal) => {
   return { ...actual, db };
 });
 vi.mock('../lib/auth', () => ({ getSession: async () => etat.session }));
-vi.mock('../lib/brands', () => ({ getActiveBrand: async () => null }));
+// La marque active fixée par le test · la porte (`getPorteeMarques`) la suit, membre sans restriction.
+vi.mock('../lib/brands', async (orig) => {
+  const { porteeSansRestriction } = await import('./helpers/portee-marques');
+  const active = async () => null;
+  return { ...(await orig<typeof import('../lib/brands')>()), getActiveBrand: active, getPorteeMarques: async () => porteeSansRestriction(await active()) };
+});
 vi.mock('@tiktrends/integrations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tiktrends/integrations')>()),
   storageFromEnv: () => CFG,
@@ -133,7 +138,7 @@ beforeEach(() => { etat.session = session(ids, 'ua'); });
 describe('une adresse servie, quelle que soit la lecture', () => {
   it('fenêtre et page suivante · même adresse versionnée (`&e=`), même contenu, la même que `listAssets`', async () => {
     const { donnees } = await pageRendue();
-    const fenetre = (await lireFenetre({ workspaceId: ids.wsA, marque: null }, { corbeille: false, limite: FENETRE_BIBLIOTHEQUE })).medias;
+    const fenetre = (await lireFenetre({ workspaceId: ids.wsA, marque: null, lisibles: 'toutes' }, { corbeille: false, limite: FENETRE_BIBLIOTHEQUE })).medias;
     const premiere = (await lire(null)).medias;
     expect(premiere.length).toBeGreaterThan(0);
     for (const m of premiere) {
