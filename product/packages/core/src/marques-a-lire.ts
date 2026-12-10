@@ -24,7 +24,7 @@ import { marquesAccessibles } from './studios/portee';
  *
  * Les éléments COMMUNS (colonne `brand_id` nulle · bibliothèque, sauvegardes,
  * suivis) ne sont pas une marque · leur visibilité reste décidée par
- * l'appelant, comme avant (`filtreMarquesLisibles`, `apps/web/lib/brands.ts`).
+ * l'appelant, comme avant (`filtreMarquesLisibles`, `apps/web/lib/portee-socle.ts`).
  *
  * Le rôle n'entre pas dans la règle · une restriction s'applique à qui elle
  * vise, comme dans `marquesAccessibles` et la garde des Studios.
