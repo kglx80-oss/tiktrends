@@ -4,11 +4,12 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db, schema } from '@tiktrends/db';
 import {
   validerNomDossier, estDroitAsset, validerTagCouleur, validerSelectionTag, validerSelectionFichiers, validerDroitSelection, type CleTagCouleur, type DossierPlat, type DroitAsset,
-  estIdDossier, validerRenommageDossier, validerDeplacementDossier, validerDeplacementDossiers, REFUS_DOSSIER,
+  estIdDossier, validerRenommageDossier, validerDeplacementDossier, validerDeplacementDossiers, REFUS_DOSSIER, objetAtteignable, type MarquesALire,
 } from '@tiktrends/core';
 import { getSession } from '../../lib/auth';
 import { GUARD } from '../../lib/guard-error';
 import { refusEcritureBibliotheque, TEXTE_REFUS_BIBLIOTHEQUE } from '../../lib/bibliotheque-acces';
+import { filtreAtteignables, getMarquesAtteignables } from '../../lib/portee-identifiant';
 
 /**
  * Bibliothèque V5 · actions des DOSSIERS et des DROITS (fondation PR-1, sans UI).
@@ -30,6 +31,13 @@ import { refusEcritureBibliotheque, TEXTE_REFUS_BIBLIOTHEQUE } from '../../lib/b
  *
  * Le test `securite-bibliotheque-dossiers` énumère les exports de ce fichier et
  * refuse tout export qui n'est pas une action gardée · un oubli le fait tomber.
+ *
+ * Restrictions de marque · chaque dossier ou fichier désigné par IDENTIFIANT
+ * doit être ATTEIGNABLE par la session (`getMarquesAtteignables`, règle au
+ * noyau `marquesAtteignables` / `objetAtteignable`) · hors portée, il n'est
+ * pas trouvé et la réponse est celle d'un id inconnu. Une marque reçue du
+ * client à la création aussi. Un membre sans restriction · aucun filtre, la
+ * requête d'avant ; les éléments communs restent atteignables.
  */
 
 type SessionBiblio = NonNullable<Awaited<ReturnType<typeof getSession>>>;
@@ -54,11 +62,15 @@ async function dossiersVivants(workspaceId: string): Promise<DossierPlat[]> {
   return rows;
 }
 
-/** Un dossier vivant de l'espace, par id · null si absent, d'un autre espace ou en corbeille. */
-async function lireDossier(workspaceId: string, id: unknown) {
+/** Les marques que la session atteint par identifiant · `'toutes'` pour un membre sans restriction. */
+const atteignablesDe = (s: SessionBiblio): Promise<MarquesALire> => getMarquesAtteignables(s.workspaceId, s.user.id);
+
+/** Un dossier vivant de l'espace, ATTEIGNABLE par la session, par id · null si absent, d'un autre espace, en corbeille ou hors portée. */
+async function lireDossier(s: SessionBiblio, id: unknown) {
   if (!db || typeof id !== 'string' || !id) return null;
-  const [row] = await db.select().from(schema.libraryFolders)
-    .where(and(eq(schema.libraryFolders.id, id), eq(schema.libraryFolders.workspaceId, workspaceId), isNull(schema.libraryFolders.deletedAt)))
+  const F = schema.libraryFolders;
+  const [row] = await db.select().from(F)
+    .where(and(eq(F.id, id), eq(F.workspaceId, s.workspaceId), isNull(F.deletedAt), filtreAtteignables(F.brandId, await atteignablesDe(s))))
     .limit(1);
   return row ?? null;
 }
@@ -99,13 +111,14 @@ export async function creerDossierAction(input: { nom: string; parentId?: string
   // null (commun à l'espace, comme `assets.brandId`).
   let brandId: string | null = null;
   if (input?.parentId != null) {
-    const parent = await lireDossier(s.workspaceId, input.parentId);
+    const parent = await lireDossier(s, input.parentId);
     if (!parent) return { error: 'Dossier parent introuvable.' };
     brandId = parent.brandId;
   } else if (input?.brandId != null) {
     const [b] = await db.select({ id: schema.brands.id }).from(schema.brands)
       .where(and(eq(schema.brands.id, input.brandId), eq(schema.brands.workspaceId, s.workspaceId))).limit(1);
-    if (!b) return { error: 'Marque introuvable dans cet espace.' };
+    // Une marque que la session n'atteint pas (restriction de marque) · la phrase d'une marque inconnue.
+    if (!b || !objetAtteignable(b.id, await atteignablesDe(s))) return { error: 'Marque introuvable dans cet espace.' };
     brandId = input.brandId;
   }
 
@@ -129,7 +142,7 @@ export async function renommerDossierAction(input: { id: string; nom: string }):
   const { s } = g;
   if (!db) return { error: GUARD.session() };
 
-  const dossier = estIdDossier(input?.id) ? await lireDossier(s.workspaceId, input.id) : null;
+  const dossier = estIdDossier(input?.id) ? await lireDossier(s, input.id) : null;
   const v = validerRenommageDossier(dossier, input?.nom);
   if (!v.ok) return { error: v.raison };
 
@@ -164,10 +177,13 @@ export async function deplacerDossierAction(input: { id: string; parentId: strin
   if (parentId !== null && !estIdDossier(parentId)) return { error: REFUS_DOSSIER.destinationIntrouvable };
 
   const F = schema.libraryFolders;
+  const atteignables = await atteignablesDe(s);
   try {
     await db.transaction(async (tx) => {
-      const vivants: DossierPlat[] = await tx.select({ id: F.id, parentId: F.parentId, name: F.name, brandId: F.brandId, locked: F.locked })
-        .from(F).where(and(eq(F.workspaceId, s.workspaceId), isNull(F.deletedAt))).for('update');
+      // L'arbre ENTIER (un cycle se voit à travers tous les dossiers) · ceux hors portée marqués, refusés comme inconnus (noyau).
+      const vivants: DossierPlat[] = (await tx.select({ id: F.id, parentId: F.parentId, name: F.name, brandId: F.brandId, locked: F.locked })
+        .from(F).where(and(eq(F.workspaceId, s.workspaceId), isNull(F.deletedAt))).for('update'))
+        .map((d) => ({ ...d, horsPortee: !objetAtteignable(d.brandId, atteignables) }));
       // Les identifiants arrivent du navigateur · la casse ne change pas l'UUID.
       const id = input.id.toLowerCase();
       const dest = parentId?.toLowerCase() ?? null;
@@ -209,10 +225,13 @@ export async function deplacerDossiersAction(input: { ids: string[]; parentId: s
   if (parentId !== null && !estIdDossier(parentId)) return { error: REFUS_DOSSIER.destinationIntrouvable };
 
   const F = schema.libraryFolders;
+  const atteignables = await atteignablesDe(s);
   try {
     const n = await db.transaction(async (tx) => {
-      const vivants: DossierPlat[] = await tx.select({ id: F.id, parentId: F.parentId, name: F.name, brandId: F.brandId, locked: F.locked })
-        .from(F).where(and(eq(F.workspaceId, s.workspaceId), isNull(F.deletedAt))).for('update');
+      // L'arbre ENTIER (un cycle se voit à travers tous les dossiers) · ceux hors portée marqués, refusés comme inconnus (noyau).
+      const vivants: DossierPlat[] = (await tx.select({ id: F.id, parentId: F.parentId, name: F.name, brandId: F.brandId, locked: F.locked })
+        .from(F).where(and(eq(F.workspaceId, s.workspaceId), isNull(F.deletedAt))).for('update'))
+        .map((d) => ({ ...d, horsPortee: !objetAtteignable(d.brandId, atteignables) }));
       const dest = parentId?.toLowerCase() ?? null;
       const v = validerDeplacementDossiers(vivants, input?.ids, dest);
       if (!v.ok) throw new DeplacementRefuse(v.raison);
@@ -236,7 +255,7 @@ export async function supprimerDossierAction(input: { id: string }): Promise<{ o
   const { s } = g;
   if (!db) return { error: GUARD.session() };
 
-  const dossier = await lireDossier(s.workspaceId, input?.id);
+  const dossier = await lireDossier(s, input?.id);
   if (!dossier) return { error: 'Dossier introuvable.' };
   if (dossier.locked) return { error: 'Ce dossier système ne peut pas être supprimé.' };
 
@@ -257,7 +276,7 @@ export async function restaurerDossierAction(input: { id: string }): Promise<{ o
   if (typeof input?.id !== 'string' || !input.id) return { error: 'Dossier introuvable.' };
   // Dossier en corbeille de CET espace.
   const [dossier] = await db.select().from(schema.libraryFolders)
-    .where(and(eq(schema.libraryFolders.id, input.id), eq(schema.libraryFolders.workspaceId, s.workspaceId))).limit(1);
+    .where(and(eq(schema.libraryFolders.id, input.id), eq(schema.libraryFolders.workspaceId, s.workspaceId), filtreAtteignables(schema.libraryFolders.brandId, await atteignablesDe(s)))).limit(1);
   if (!dossier || dossier.deletedAt == null) return { error: 'Dossier introuvable dans la corbeille.' };
 
   // Restaure ce dossier et ses descendants en corbeille (chaîne par parentId).
@@ -279,12 +298,12 @@ export async function affecterAssetDossierAction(input: { assetId: string; folde
   if (typeof input?.assetId !== 'string' || !input.assetId) return { error: 'Asset introuvable.' };
   const folderId = input?.folderId ?? null;
   if (folderId != null) {
-    const dossier = await lireDossier(s.workspaceId, folderId);
+    const dossier = await lireDossier(s, folderId);
     if (!dossier) return { error: 'Dossier de destination introuvable.' };
   }
 
   const maj = await db.update(schema.assets).set({ folderId })
-    .where(and(eq(schema.assets.id, input.assetId), eq(schema.assets.workspaceId, s.workspaceId)))
+    .where(and(eq(schema.assets.id, input.assetId), eq(schema.assets.workspaceId, s.workspaceId), filtreAtteignables(schema.assets.brandId, await atteignablesDe(s))))
     .returning({ id: schema.assets.id });
   if (!maj.length) return { error: 'Asset introuvable.' };
   return { ok: true };
@@ -302,7 +321,7 @@ export async function definirDroitsAssetAction(input: { assetId: string; droit: 
   if (droit != null && !estDroitAsset(droit)) return { error: 'Droit d’usage inconnu.' };
 
   const maj = await db.update(schema.assets).set({ rights: droit })
-    .where(and(eq(schema.assets.id, input.assetId), eq(schema.assets.workspaceId, s.workspaceId)))
+    .where(and(eq(schema.assets.id, input.assetId), eq(schema.assets.workspaceId, s.workspaceId), filtreAtteignables(schema.assets.brandId, await atteignablesDe(s))))
     .returning({ id: schema.assets.id });
   if (!maj.length) return { error: 'Asset introuvable.' };
   return { ok: true };
@@ -324,7 +343,7 @@ export async function definirTagDossierAction(input: { id: string; tag: CleTagCo
 
   const v = validerTagCouleur(input?.tag);
   if (!v.ok) return { error: v.raison };
-  const dossier = await lireDossier(s.workspaceId, input?.id);
+  const dossier = await lireDossier(s, input?.id);
   if (!dossier) return { error: 'Dossier introuvable.' };
 
   await db.update(schema.libraryFolders).set({ colorTag: v.tag, updatedAt: new Date() })
@@ -359,10 +378,11 @@ export async function definirTagDossiersAction(input: { ids: string[]; tag: CleT
   if (!v.ok) return { error: v.raison };
 
   const F = schema.libraryFolders;
+  const atteignables = filtreAtteignables(F.brandId, await atteignablesDe(s));
   try {
     const n = await db.transaction(async (tx) => {
       const maj = await tx.update(F).set({ colorTag: v.tag, updatedAt: new Date() })
-        .where(and(eq(F.workspaceId, s.workspaceId), inArray(F.id, v.ids), isNull(F.deletedAt)))
+        .where(and(eq(F.workspaceId, s.workspaceId), inArray(F.id, v.ids), isNull(F.deletedAt), atteignables))
         .returning({ id: F.id });
       if (maj.length !== v.ids.length) throw new SelectionIncomplete();
       return maj.length;
@@ -400,13 +420,14 @@ export async function affecterAssetsDossierAction(input: { ids: string[]; folder
   const v = validerSelectionFichiers(input?.ids);
   if (!v.ok) return { error: v.raison };
   const folderId = input?.folderId ?? null;
-  if (folderId != null && !(await lireDossier(s.workspaceId, folderId))) return { error: 'Dossier de destination introuvable.' };
+  if (folderId != null && !(await lireDossier(s, folderId))) return { error: 'Dossier de destination introuvable.' };
 
   const A = schema.assets;
+  const atteignables = filtreAtteignables(A.brandId, await atteignablesDe(s));
   try {
     const n = await db.transaction(async (tx) => {
       const maj = await tx.update(A).set({ folderId })
-        .where(and(eq(A.workspaceId, s.workspaceId), inArray(A.id, v.ids)))
+        .where(and(eq(A.workspaceId, s.workspaceId), inArray(A.id, v.ids), atteignables))
         .returning({ id: A.id });
       if (maj.length !== v.ids.length) throw new SelectionIncomplete();
       return maj.length;
@@ -435,10 +456,11 @@ export async function definirDroitsAssetsAction(input: { ids: string[]; droit: D
   if (!v.ok) return { error: v.raison };
 
   const A = schema.assets;
+  const atteignables = filtreAtteignables(A.brandId, await atteignablesDe(s));
   try {
     const n = await db.transaction(async (tx) => {
       const maj = await tx.update(A).set({ rights: v.droit })
-        .where(and(eq(A.workspaceId, s.workspaceId), inArray(A.id, v.ids)))
+        .where(and(eq(A.workspaceId, s.workspaceId), inArray(A.id, v.ids), atteignables))
         .returning({ id: A.id });
       if (maj.length !== v.ids.length) throw new SelectionIncomplete();
       return maj.length;

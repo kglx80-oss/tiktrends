@@ -121,6 +121,13 @@ export interface DossierPlat {
   name: string;
   brandId: string | null;
   locked: boolean;
+  /**
+   * Hors de la portée de la SESSION (dossier d'une marque qu'elle n'atteint
+   * pas · restriction de marque, `objetAtteignable`). Il reste dans l'arbre
+   * (un cycle se voit à travers lui) mais ne se déplace pas et ne reçoit
+   * rien · refusé avec la phrase d'un dossier inconnu.
+   */
+  horsPortee?: boolean;
 }
 export interface NoeudDossier extends DossierPlat {
   enfants: NoeudDossier[];
@@ -257,11 +264,12 @@ export function validerRenommageDossier(dossier: Pick<DossierPlat, 'locked'> | n
  * base, dans sa transaction ; l'écran la projette depuis ses données). Dans
  * l'ordre :
  *  · le dossier est dans la liste (sinon introuvable · un dossier d'un autre
- *    espace, en corbeille ou virtuel reçoit la même phrase qu'un inconnu) ;
+ *    espace, en corbeille, virtuel ou hors de la portée de la session ·
+ *    `horsPortee` · reçoit la même phrase qu'un inconnu) ;
  *  · il n'est pas système (verrouillé) ;
  *  · vers la racine · permis ;
  *  · la destination n'est pas lui-même, est dans la liste (une destination en
- *    corbeille ou d'un autre espace est introuvable), n'est pas système ;
+ *    corbeille, d'un autre espace ou hors portée est introuvable), n'est pas système ;
  *  · la destination n'est pas l'un de ses DESCENDANTS (cycle · `peutDeplacerDossier`) ;
  *  · la destination porte la même marque (un sous-arbre reste dans une seule
  *    marque, comme à la création · un dossier hérite de la marque de son parent).
@@ -272,12 +280,12 @@ export function validerDeplacementDossier(
   nouveauParentId: string | null,
 ): DeplacementDossier {
   const source = dossiers.find((d) => d.id === id);
-  if (!source) return { ok: false, raison: REFUS_DOSSIER.introuvable };
+  if (!source || source.horsPortee) return { ok: false, raison: REFUS_DOSSIER.introuvable };
   if (source.locked) return { ok: false, raison: REFUS_DOSSIER.systemeDeplacer };
   if (nouveauParentId == null) return { ok: true };
   if (nouveauParentId === id) return { ok: false, raison: REFUS_DOSSIER.soiMeme };
   const dest = dossiers.find((d) => d.id === nouveauParentId);
-  if (!dest) return { ok: false, raison: REFUS_DOSSIER.destinationIntrouvable };
+  if (!dest || dest.horsPortee) return { ok: false, raison: REFUS_DOSSIER.destinationIntrouvable };
   if (dest.locked) return { ok: false, raison: REFUS_DOSSIER.destinationSysteme };
   const cycle = peutDeplacerDossier(dossiers, id, nouveauParentId);
   if (!cycle.ok) return { ok: false, raison: REFUS_DOSSIER.descendant };
