@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { colonnesGrilleMarques, styleGrilleMarques, type CarteMarque } from '@tiktrends/core';
+import { colonnesGrilleMarques, styleGrilleMarques, styleLienSeulTelephone, type CarteMarque } from '@tiktrends/core';
 import { useSpatial } from '../../coquille/contexte';
-import { Ic } from '../../communs';
+import { Ic, useTelephone } from '../../communs';
 
 /**
  * « Rendre active » · la marque active de l'espace, par l'action EXISTANTE
@@ -22,6 +22,22 @@ export function RendreActive({ id, nom, choisir }: { id: string; nom: string; ch
       })}>
       <Ic n="check" />{encours ? 'Changement…' : 'Rendre active'}
     </button>
+  );
+}
+
+/**
+ * Le site d'une marque, SEUL dans sa ligne de la carte (`small`) · ni lien de
+ * phrase (la coquille n'étend que ceux-là), ni bouton · 185 × 13 au téléphone
+ * (relevé n° 2). Au téléphone, sa zone s'étend en hauteur jusqu'à la cible et
+ * passe devant les compteurs qui la suivent (`styleLienSeulTelephone`, noyau) ·
+ * le texte ne bouge pas, la carte non plus. Au bureau, le lien de la maquette,
+ * sans style.
+ */
+export function LienSite({ domaine, children }: { domaine: string; children: ReactNode }) {
+  const telephone = useTelephone();
+  return (
+    <a href={`https://${domaine}`} target="_blank" rel="noopener noreferrer nofollow" data-site=""
+      style={telephone ? styleLienSeulTelephone() : undefined}>{children}</a>
   );
 }
 

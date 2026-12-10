@@ -85,7 +85,8 @@ const monter = async (lectureSeule: string | null = null) => {
 const clic = async (b: Element | null | undefined) => { expect(b, 'contrôle introuvable').toBeTruthy(); await act(async () => { (b as HTMLElement).click(); }); };
 const apercu = (h: HTMLElement, nom: string) => clic(h.querySelector(`button.dopen[aria-label="Aperçu de ${nom}"]`));
 const gesteApercu = (h: HTMLElement) => h.querySelector('aside.dprev button[data-geste="projet-fichier"]') as HTMLButtonElement | null;
-const fenetre = (h: HTMLElement) => h.querySelector('[role="dialog"] [data-versement=""]') as HTMLElement | null;
+/** La fenêtre est rendue dans `document.body` (portail de `DialogueSpatial`). */
+const fenetre = (_h: HTMLElement) => document.querySelector('[role="dialog"] [data-versement=""]') as HTMLElement | null;
 const champ = (h: HTMLElement, cle: string) => fenetre(h)!.querySelector(`[data-versement="${cle}"]`) as HTMLElement | null;
 const choisir = async (s: HTMLElement | null, valeur: string) => {
   const x = s as HTMLSelectElement;

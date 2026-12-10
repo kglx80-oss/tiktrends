@@ -1,7 +1,7 @@
 import { EnTete, Ic, Lien, Vue } from '../../communs';
 import { AnnonceRetour, SupprimerConfirme } from './interactifs';
 import { STYLE_TEXTE_CARTE_MARQUE } from '@tiktrends/core';
-import { GrilleMarques, RendreActive } from './liste-client';
+import { GrilleMarques, LienSite, RendreActive } from './liste-client';
 
 /**
  * « Marques » · la liste des marques de l'espace (écran sans fragment de
@@ -58,7 +58,7 @@ export function ListeMarques(p: PropsListeMarques) {
                 <strong style={STYLE_TEXTE_CARTE_MARQUE}>{m.nom}</strong>
                 {m.active && <span className="pill g" style={{ marginLeft: 0 }}>Active</span>}
                 <small className="faint" style={STYLE_TEXTE_CARTE_MARQUE}>
-                  {m.domaine ? <a href={`https://${m.domaine}`} target="_blank" rel="noopener noreferrer nofollow">{m.ligne}</a> : m.ligne}
+                  {m.domaine ? <LienSite domaine={m.domaine}>{m.ligne}</LienSite> : m.ligne}
                 </small>
                 <small className="muted" style={STYLE_TEXTE_CARTE_MARQUE}>
                   {[pluriel(m.comptes.pub, 'compte pub', 'comptes pub'), pluriel(m.comptes.scenarios, 'scénario', 'scénarios'), pluriel(m.comptes.personas, 'persona', 'personas'), pluriel(m.comptes.concurrents, 'concurrent', 'concurrents')].join(' · ')}

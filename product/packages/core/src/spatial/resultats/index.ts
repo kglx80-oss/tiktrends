@@ -16,3 +16,4 @@ export * from './fin-prevue';
 export * from './import-lot';
 export * from './mesure-arretee';
 export * from './lecture-lot';
+export * from './decisions-telephone';

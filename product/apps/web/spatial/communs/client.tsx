@@ -1,7 +1,7 @@
 'use client';
 
-import { useSyncExternalStore, type ReactNode } from 'react';
-import { STYLE_EN_TETE_TELEPHONE, outilsEnTete, partSolde } from '@tiktrends/core';
+import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import { MEDIA_ECRAN_COURT, STYLE_EN_TETE_COURT, STYLE_EN_TETE_TELEPHONE, STYLE_MOT_INSECABLE, outilsEnTete, partSolde, segmentsTitre, styleLienSeulTelephone, STYLE_CELLULE_LIEN_SEUL } from '@tiktrends/core';
 import { useSpatial } from '../coquille/contexte';
 import { Anneau, Ic, Lien, formatNombre } from './base';
 import { Touche, useToucheVisible } from './touches';
@@ -40,11 +40,13 @@ export function EnTete({ titre, sous, outils = 'complets' }: { titre: ReactNode;
   // Lot 13 ter · la touche de la recherche, lue dans la table · Ctrl K, ⌘ K sur Mac (jamais coupée).
   const recherche = useToucheVisible('recherche');
   const telephone = useTelephone();
+  const court = useEcranCourt();
   const montres = outilsEnTete(outils, telephone);
-  const st = telephone ? STYLE_EN_TETE_TELEPHONE : null;
+  // Téléphone en paysage · titre et sous-titre empilés à côté des outils, sur leur hauteur (`hauteur-courte`).
+  const st = telephone ? (court ? STYLE_EN_TETE_COURT : STYLE_EN_TETE_TELEPHONE) : null;
   return (
     <header className="top" style={st?.entete}>
-      <div className="ttl" style={st?.titre}>{sous != null && <small style={st?.sous}>{sous}</small>}<h1 style={st?.h1}>{titre}</h1></div>
+      <div className="ttl" style={st?.titre}>{sous != null && <small style={st?.sous}>{sous}</small>}<h1 style={st?.h1}>{telephone && typeof titre === 'string' ? <TitreSansCesureCourte titre={titre} /> : titre}</h1></div>
       <div className="tools" style={st?.outils}>
         {outils === 'complets' ? (
           <>
@@ -68,6 +70,16 @@ export function EnTete({ titre, sous, outils = 'complets' }: { titre: ReactNode;
   );
 }
 
+/**
+ * Le titre au téléphone · chaque mot de moins de 8 lettres dans un `<span>`
+ * sans césure (`segmentsTitre`, noyau) · « Nou-veau », « Bon-jour » ne se
+ * coupent plus, Safari compris (il ignore `hyphenate-limit-chars`). Les mots
+ * longs gardent la césure du titre.
+ */
+function TitreSansCesureCourte({ titre }: { titre: string }) {
+  return <>{segmentsTitre(titre).map((x, i) => (x.insecable ? <span key={i} data-insecable="" style={STYLE_MOT_INSECABLE}>{x.texte}</span> : x.texte))}</>;
+}
+
 /** Téléphone · le seuil de la maquette (`max-width:760px`). */
 const MEDIA_TELEPHONE = '(max-width: 760px)';
 function suivreTelephone(f: () => void) {
@@ -83,4 +95,43 @@ function suivreTelephone(f: () => void) {
  */
 export function useTelephone(): boolean {
   return useSyncExternalStore(suivreTelephone, () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(MEDIA_TELEPHONE).matches, () => false);
+}
+
+/**
+ * Un lien SEUL sur sa ligne (ni dans une phrase, que la coquille étend, ni
+ * bouton) · au téléphone, sa zone s'étend en hauteur jusqu'à 44 px à l'écran
+ * (`styleLienSeulTelephone`, noyau) sans déplacer le texte ni la mise en page.
+ * `ligne` · la hauteur de sa ligne mesurée au banc (`LIGNES_LIENS_SEULS`),
+ * `zoom` · celui de sa vue. Au bureau et au rendu serveur · le lien de la
+ * maquette, son style inchangé.
+ */
+export function LienSeul({ ligne, zoom, affichage, margeBas, style, ...lien }: ComponentProps<typeof Lien> & { ligne: number; zoom?: number; affichage?: 'inline-block' | 'inline-flex'; margeBas?: number }) {
+  const telephone = useTelephone();
+  return <Lien {...lien} data-lien-seul="" style={telephone ? { ...style, ...styleLienSeulTelephone(ligne, { zoom, affichage, margeBas }) } : style} />;
+}
+
+/**
+ * La cellule de table (`.atr > span`) qui porte un `LienSeul` · la feuille la
+ * rogne, et rognait la zone étendue du lien. Au téléphone, elle laisse
+ * déborder (`STYLE_CELLULE_LIEN_SEUL`, noyau) ; au bureau et au rendu
+ * serveur, la cellule de la maquette, sans style.
+ */
+export function CelluleLienSeul({ children }: { children: ReactNode }) {
+  const telephone = useTelephone();
+  return <span style={telephone ? STYLE_CELLULE_LIEN_SEUL : undefined}>{children}</span>;
+}
+
+function suivreEcranCourt(f: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const mq = window.matchMedia(MEDIA_ECRAN_COURT);
+  mq.addEventListener('change', f);
+  return () => mq.removeEventListener('change', f);
+}
+/**
+ * Vrai sur un téléphone en paysage (règle · `hauteur-courte`, noyau) · les
+ * couches de la coquille se replient. Même compromis que `useTelephone` · le
+ * rendu serveur vaut ordinateur, la lecture suit au montage et aux rotations.
+ */
+export function useEcranCourt(): boolean {
+  return useSyncExternalStore(suivreEcranCourt, () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(MEDIA_ECRAN_COURT).matches, () => false);
 }

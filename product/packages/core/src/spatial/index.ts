@@ -37,6 +37,7 @@ export * from './theme-clair';
 export * from './encre-corail';
 export * from './connexion-meta';
 export * from './connexion-aero';
+export * from './introuvable';
 export * from './largeur-minimale';
 export * from './chiffres-cles-meta';
 export * from './jarvis/contexte';

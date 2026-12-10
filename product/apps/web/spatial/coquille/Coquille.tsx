@@ -2,14 +2,15 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ENCRE_SUR_CORAIL, FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, encreSurAccent, basOrbe, feuilleTelephone, margeDroiteApplication, panneauTelephone, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
+import { ENCRE_SUR_CORAIL, FOND_SURCOUCHE_OPAQUE, ancrageSousDeclencheur, encreSurAccent, basOrbe, couchesCourtes, estPanneauEnTete, fermerAuFocusSortant, fermerDansPanneau, idDeclencheurPanneau, feuilleTelephone, margeDroiteApplication, panneauTelephone, orbeSurChemin, ecranSpatial, cheminPorte, sectionDuChemin, groupesPalette, modulesMobiles, messageRaccourciIndisponible, raccourciDeLaFrappe, raccourcisActifs, toucheVisible, EVENEMENT_PREFERENCE_RACCOURCIS, type EntreeRail, type PastilleAImporter, type PreferencesTouches, type PorteeRaccourci, type PrefixeRaccourci, type Raccourci, type SectionSpatiale } from '@tiktrends/core';
 import { railCookieString } from '../../lib/rail-preference';
 import { setActiveBrand } from '../../app/actions/brands';
 import { listerProjets } from '../../app/actions/studios/projets';
 import { SPRITE_SYMBOLES } from '../sprite';
-import { Ic, Lien, Touche, useTelephone } from '../communs';
+import { Ic, Lien, Touche, useEcranCourt, useTelephone } from '../communs';
 import { useCiblesTactiles } from './CiblesTactiles';
 import { useSousNavDefilante } from './SousNavDefilante';
+import { useTablesDefilantes } from './TablesDefilantes';
 import { FournisseurSpatial, type CtxSpatial, type PanneauSpatial } from './contexte';
 import { BandeauNotification, VueNotifications, useNotifications } from './Notifications';
 import { FeuilleMarques, FeuilleModules, MenuProfil, Palette } from './Surcouches';
@@ -234,10 +235,18 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
   // avatar, interrupteurs) reçoivent une cible tactile de 44 px · après la
   // section, dont dépend le zoom de la vue.
   const telephone = useTelephone();
+  // Téléphone en paysage · le rail passe sur le côté, l'orbe et la barre d'action
+  // redescendent, la feuille et les panneaux vont jusqu'au bas (`hauteur-courte`).
+  const court = useEcranCourt();
+  const cc = telephone && court ? couchesCourtes(orbe) : null;
+  const courtActif = cc !== null;
   useCiblesTactiles(telephone);
   // Au téléphone, la sous-navigation tient sur une rangée qui défile (la
   // feuille la ferait passer à la ligne · `.seg{flex-wrap:wrap}`).
   useSousNavDefilante(telephone);
+  // Au téléphone, une table qui défile de côté le dit · un fondu sur le bord
+  // qui cache encore des colonnes.
+  useTablesDefilantes(telephone);
   useEffect(() => { document.body.classList.toggle('rail-open', railOuvert); }, [railOuvert]);
   useEffect(() => { document.body.classList.toggle('jd-open', panneau === 'jarvis'); }, [panneau]);
   // Le fond flou de la maquette · l'image de la marque active, sinon rien.
@@ -265,7 +274,10 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
     setPalette(false);
     setPanneau((cur) => {
       if (cur === p) { const el = declencheur.current; declencheur.current = null; if (el) setTimeout(() => el.focus(), 0); return null; }
-      declencheur.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+      // Un bouton touché n'a pas le focus sous iOS Safari · la cloche et l'avatar se retrouvent par leur id.
+      const actif = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+      const id = idDeclencheurPanneau(p);
+      declencheur.current = actif ?? (id ? document.getElementById(id) : null);
       return p;
     });
     if (p === 'notifs') { setMaintenant(new Date()); void chargerNotifs(); }
@@ -336,11 +348,33 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
     const clic = (e: MouseEvent) => {
       const t = e.target as Element | null;
       if (!t || t.closest(`#${id}`) || t.closest(declenche)) return;
+      // Le pointeur a choisi où va le focus · rien ne lui est rendu (le focus qui entre ailleurs, écran court, ne le vole pas).
+      declencheur.current = null;
       setPanneau(null);
     };
     document.addEventListener('mousedown', clic);
     return () => document.removeEventListener('mousedown', clic);
   }, [panneau]);
+  // Écran court · le panneau couvre son déclencheur · quand le focus ENTRE dans un élément hors de lui
+  // (tabulation au-delà de sa dernière commande, y compris après un passage par la barre du navigateur, où
+  // la sortie n'a pas de cible), il se ferme et rend le focus au déclencheur (`fermerAuFocusSortant`).
+  useEffect(() => {
+    if (!fermerDansPanneau({ court: courtActif, panneau })) return;
+    const el = document.getElementById(panneau === 'notifs' ? 'notif' : 'memenu');
+    if (!el) return;
+    const entree = (e: FocusEvent) => {
+      const cible = e.target instanceof Node ? e.target : null;
+      if (fermerAuFocusSortant({ court: courtActif, panneau, cibleHorsPanneau: cible ? !el.contains(cible) : null })) fermer();
+    };
+    document.addEventListener('focusin', entree);
+    return () => document.removeEventListener('focusin', entree);
+  }, [courtActif, panneau, fermer]);
+  // Écran court → portrait (rotation) avec le focus sur « Fermer » · le bouton disparaît, le focus tombait
+  // sur `body` · il revient au panneau, toujours ouvert.
+  useEffect(() => {
+    if (courtActif || !estPanneauEnTete(panneau) || document.activeElement !== document.body) return;
+    document.getElementById(panneau === 'notifs' ? 'notif' : 'memenu')?.focus();
+  }, [courtActif, panneau]);
   // Le panneau ouvert reçoit le focus (lecteur d'écran, clavier).
   useEffect(() => {
     const id = panneau === 'notifs' ? 'notif' : panneau === 'profil' ? 'memenu' : panneau === 'marques' || panneau === 'modules' ? 'sheet' : null;
@@ -404,9 +438,11 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
           contenu et le fond flou apparaissait en bande grise dessous. */}
       {/* `paddingRight` · au bureau, la gouttière de l'orbe Jarvis (le contenu
           s'arrêtait sous elle) ; au téléphone, la valeur de la maquette
-          (`couches-basses`, une seule valeur en ligne pour les deux formats). */}
-      <div className="app" style={orbe ? { minHeight: '100vh', paddingRight: margeDroiteApplication() } : { minHeight: '100vh' }} inert={panneau === 'raccourcis' || undefined}>
-        <nav className="rail glass" aria-label="Navigation principale">
+          (`couches-basses`, une seule valeur en ligne pour les deux formats).
+          Téléphone en paysage (`hauteur-courte`) · la colonne du rail à gauche,
+          la gouttière de l'orbe à droite, la réserve de la seule barre d'action. */}
+      <div className="app" style={cc ? cc.app : orbe ? { minHeight: '100vh', paddingRight: margeDroiteApplication() } : { minHeight: '100vh' }} inert={panneau === 'raccourcis' || undefined}>
+        <nav className="rail glass" aria-label="Navigation principale" style={cc?.rail}>
           {/* `width:auto` · la maquette donne `width:100%` à la rangée de marque ;
               en barre mobile (≤ 760 px) ses deux enfants sont masqués, mais elle
               réclamait toute la largeur et écrasait les onglets à 20 px. En
@@ -414,7 +450,7 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
               rail ouvert · `align-items:stretch`). L'initiale de la marque
               (sans logo) prend l'encre du corail · le blanc de la feuille y
               fait 2,35 à 3,62:1 (`encre-corail`). */}
-          <div className="brandrow" style={{ width: 'auto' }}>
+          <div className="brandrow" style={cc ? cc.rangeeMarque : { width: 'auto' }}>
             <button className={montrerLogo ? 'logo hasfav' : 'logo'} id="brandsw" type="button" aria-label={`Changer de marque${d.marque ? ` · ${d.marque.nom}` : ''}${signal ? ` · ${signal.libelle}` : ''}`}
               title={signal ? `${signal.libelle} · ${signal.raison}` : undefined} data-logo-etat={signal ? 'a_reimporter' : undefined}
               onClick={(e) => { setAncreMarques(ancrageSousDeclencheur(e.currentTarget.getBoundingClientRect(), window.innerHeight)); basculer('marques'); }} aria-expanded={panneau === 'marques'} style={{ color: ENCRE_SUR_CORAIL, ...(signal ? { position: 'relative' } : null) }}>
@@ -456,15 +492,15 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
             <Ic n="more" s={false} />
           </button>
         </nav>
-        <main className="win glass" id="win">{children}</main>
+        <main className="win glass" id="win" style={cc?.fenetre}>{children}</main>
       </div>
 
-      <div className="orn glass" id="orn" hidden />
+      <div className="orn glass" id="orn" hidden style={cc?.barreAction} />
       {/* `bottom` · au téléphone, l'orbe passe au-dessus du rail (elle mordait le
           rail du compte fondateur et couvrait « Plus de modules » à 360 px) ;
           au bureau, sa place de la maquette (`couches-basses`). */}
       {orbe && (
-        <button className="jv" id="jv" type="button" style={{ bottom: basOrbe() }} aria-label="Demander à Jarvis sur cette page" aria-expanded={panneau === 'jarvis'} title="Demander à Jarvis sur cette page"
+        <button className="jv" id="jv" type="button" style={cc ? cc.orbe : { bottom: basOrbe() }} aria-label="Demander à Jarvis sur cette page" aria-expanded={panneau === 'jarvis'} title="Demander à Jarvis sur cette page"
           aria-keyshortcuts={toucheJarvis?.aria} onClick={() => (panneau === 'jarvis' ? fermer() : ouvrirJarvis())}>
           <span className="orb">J</span>
           {/* Lot 13 ter · la touche du tiroir, lue dans la table, en pastille sur l'orbe (rien au téléphone, sans clavier) · écart déclaré. */}
@@ -472,7 +508,7 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
         </button>
       )}
 
-      <div className="sheet glass" id="sheet" tabIndex={-1} hidden={panneau !== 'marques' && panneau !== 'modules'} style={telephone ? feuilleTelephone() : panneau === 'marques' && ancreMarques ? ancreMarques : undefined}>
+      <div className="sheet glass" id="sheet" tabIndex={-1} hidden={panneau !== 'marques' && panneau !== 'modules'} style={telephone ? { ...feuilleTelephone(), ...cc?.feuille } : panneau === 'marques' && ancreMarques ? ancreMarques : undefined}>
         {panneau === 'marques' && (
           <FeuilleMarques marques={d.marques} active={d.marque?.id ?? null} ajouter={d.peutGererMarques ? '/brands/new' : null} signalLogo={signal}
             onChoisir={(id) => {
@@ -489,17 +525,18 @@ export function Coquille({ donnees, children }: { donnees: DonneesCoquille; chil
       {/* Au téléphone, les deux panneaux de l'en-tête (`.notif`) sont centrés et s'arrêtent
           au-dessus du rail · la maquette les décalait (4 px à gauche, 20 à droite) et
           couvrait la barre de navigation (`panneauTelephone`, couches basses). */}
-      <section className="notif glass memenu" id="memenu" tabIndex={-1} hidden={panneau !== 'profil'} aria-label="Profil" style={{ background: FOND_SURCOUCHE_OPAQUE, ...(telephone ? panneauTelephone() : null) }}>
+      <section className="notif glass memenu" id="memenu" tabIndex={-1} hidden={panneau !== 'profil'} aria-label="Profil" style={{ background: FOND_SURCOUCHE_OPAQUE, ...(telephone ? { ...panneauTelephone(), ...cc?.panneau } : null) }}>
         {panneau === 'profil' && (
           <MenuProfil utilisateur={d.utilisateur} equipe={ouvert('/team') ? '/team' : null} forfaits={ouvert('/billing') ? '/billing' : null}
-            demarrage={d.demarrage ?? null} deconnexion={d.deconnexion} />
+            demarrage={d.demarrage ?? null} deconnexion={d.deconnexion} onFermer={fermerDansPanneau({ court: courtActif, panneau }) ? fermer : undefined} />
         )}
       </section>
 
-      <section className="notif glass" id="notif" tabIndex={-1} hidden={panneau !== 'notifs'} aria-label="Notifications" style={{ background: FOND_SURCOUCHE_OPAQUE, ...(telephone ? panneauTelephone() : null) }}>
+      <section className="notif glass" id="notif" tabIndex={-1} hidden={panneau !== 'notifs'} aria-label="Notifications" style={{ background: FOND_SURCOUCHE_OPAQUE, ...(telephone ? { ...panneauTelephone(), ...cc?.panneau } : null) }}>
         {panneau === 'notifs' && (
           <VueNotifications items={notifs.items} nonLues={notifs.nonLues} filtre={filtre} maintenant={maintenant}
-            onFiltre={setFiltre} onToutLire={notifs.toutLire} onOuvrir={ouvrirNotif} onMarquer={notifs.marquer} />
+            onFiltre={setFiltre} onToutLire={notifs.toutLire} onOuvrir={ouvrirNotif} onMarquer={notifs.marquer}
+            onFermer={fermerDansPanneau({ court: courtActif, panneau }) ? fermer : undefined} />
         )}
       </section>
 

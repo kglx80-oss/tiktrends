@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CHEMIN_MES_MENTIONS, FILTRES_NOTIF, bandeauTelephone, grouperNotifs, libelleNonLues, nonLuesParFiltre, notifDansFiltre, presentationNotif, quandNotif, type FiltreNotif,
+  CHEMIN_MES_MENTIONS, FILTRES_NOTIF, bandeauTelephone, grouperNotifs, libelleNonLues, nonLuesParFiltre, notifDansFiltre, presentationNotif, quandNotif, type FiltreNotif, LIBELLE_FERMER_PANNEAU, STYLE_FERMER_PANNEAU, type PanneauEnTete,
 } from '@tiktrends/core';
 import { fetchNotifications, markAllNotificationsRead, markNotificationRead, type NotifItem } from '../../app/actions/notifications';
 import { Ic, Lien } from '../communs/base';
@@ -62,10 +62,25 @@ export interface VueNotificationsProps {
   onToutLire: () => void;
   onOuvrir: (n: NotifItem) => void;
   onMarquer: (n: NotifItem) => void;
+  /** Écran court seulement (`fermerDansPanneau`) · le panneau couvre la cloche · un bouton « Fermer » dans son en-tête. */
+  onFermer?: () => void;
+}
+
+/**
+ * Le bouton « Fermer » d'un panneau de l'en-tête (cloche, profil) · posé sur
+ * un écran court seulement, où le panneau couvre son déclencheur
+ * (`hauteur-courte`, noyau) · cible de 44 px, il ferme et rend le focus.
+ */
+export function FermerPanneau({ panneau, onFermer }: { panneau: PanneauEnTete; onFermer: () => void }) {
+  return (
+    <button type="button" data-fermer-panneau={panneau} aria-label={LIBELLE_FERMER_PANNEAU[panneau]} title={LIBELLE_FERMER_PANNEAU[panneau]} onClick={onFermer} style={STYLE_FERMER_PANNEAU}>
+      <Ic n="x" />
+    </button>
+  );
 }
 
 /** Le contenu du panneau `#notif` · présentationnel (rendu tel quel par la garde de parité). */
-export function VueNotifications({ items, nonLues, filtre, maintenant, onFiltre, onToutLire, onOuvrir, onMarquer }: VueNotificationsProps) {
+export function VueNotifications({ items, nonLues, filtre, maintenant, onFiltre, onToutLire, onOuvrir, onMarquer, onFermer }: VueNotificationsProps) {
   const compte = nonLuesParFiltre(items ?? []);
   const liste = (items ?? []).filter((n) => notifDansFiltre(n, filtre));
   const { aujourdhui, plusTot } = grouperNotifs(liste, maintenant);
@@ -84,6 +99,7 @@ export function VueNotifications({ items, nonLues, filtre, maintenant, onFiltre,
           <Lien className="btn sm" href={CHEMIN_MES_MENTIONS} data-mes-mentions=""><Ic n="chat" />Mes mentions</Lien>
           <button className="btn sm" type="button" id="nall" disabled={!nonLues} onClick={onToutLire}><Ic n="check" />Tout lire</button>
         </span>
+        {onFermer && <FermerPanneau panneau="notifs" onFermer={onFermer} />}
       </header>
       {/* `flexShrink: 0` · la rangée défile de côté (`overflow-x`), sa hauteur minimale tombe donc à 0 ·
           dans la colonne bornée du panneau, une longue liste la rognait (30 px sur 50 au téléphone). */}

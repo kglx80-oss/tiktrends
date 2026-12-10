@@ -5,6 +5,7 @@ import { ATTRIBUT_PREFERENCE_THEME, COULEUR_BARRE_SPATIALE, ENCRE_SUR_CORAIL, PR
 import { appliquerTheme, preferenceCourante } from '../../lib/theme-preference';
 import { Ic, Lien } from '../communs/base';
 import { PastilleCredits, useTelephone } from '../communs/client';
+import { FermerPanneau } from './Notifications';
 
 /**
  * Les surcouches simples de la coquille, au DOM de la maquette :
@@ -36,7 +37,7 @@ export interface MenuProfilProps {
  * Au téléphone, l'en-tête ne porte plus les crédits (`en-tete`, noyau) · leur
  * pastille, la même, vient ici sous le nom.
  */
-export function MenuProfil({ utilisateur, equipe, forfaits, demarrage, deconnexion }: MenuProfilProps) {
+export function MenuProfil({ utilisateur, equipe, forfaits, demarrage, deconnexion, onFermer }: MenuProfilProps & { onFermer?: () => void }) {
   const [enCours, demarrer] = useTransition();
   const credits = creditsDansMenuProfil(useTelephone());
   return (
@@ -47,6 +48,8 @@ export function MenuProfil({ utilisateur, equipe, forfaits, demarrage, deconnexi
           <strong style={{ font: '600 15px var(--sfd)' }}>{utilisateur.nom || utilisateur.email}</strong>
           <small className="faint">{utilisateur.email} · {utilisateur.role}</small>
         </div>
+        {/* Écran court seulement · le panneau couvre l'avatar (`fermerDansPanneau`). */}
+        {onFermer && <FermerPanneau panneau="profil" onFermer={onFermer} />}
       </header>
       {credits && (
         <div data-credits-profil="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>

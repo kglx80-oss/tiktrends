@@ -68,6 +68,16 @@ export type ModeCibleTactile = 'agrandir' | 'deborder' | 'zone';
 /** `zone` · l'attribut de l'enfant vide qui porte la zone tactile (rendu par l'écran dans la case). */
 export const ATTRIBUT_ZONE_TACTILE = 'data-zone-tactile';
 
+/**
+ * `zone` · le style que l'écran donne lui-même à l'enfant vide quand la case
+ * hôte est une boîte flexible ou une grille AVEC un écart (`gap`) · sinon, au
+ * bureau, l'enfant vide est un élément du flux et l'écart l'ajoute à la case
+ * (la pastille de tag s'élargissait de 6 px · relecture de #1193). Hors du
+ * flux, 0 × 0, il est inerte au bureau ; au téléphone, la coquille lui donne
+ * sa place et sa taille (`styleZoneTactile`, même `position`).
+ */
+export const STYLE_ZONE_HORS_FLUX: Readonly<Record<string, string>> = { position: 'absolute' };
+
 export interface PrimitiveTactile {
   /** Sélecteur CSS de la primitive (classes de `spatial.css`). */
   selecteur: string;
@@ -107,6 +117,7 @@ export const PRIMITIVES_TACTILES: readonly PrimitiveTactile[] = [
   { selecteur: '.chip', mode: 'agrandir', motif: 'puce de filtre · 32 à 35 px' },
   { selecteur: '.seg a', mode: 'agrandir', style: CENTRER, motif: 'onglet de sous-navigation (`nav.seg.subnav`) · 33 px' },
   { selecteur: '.seg button', mode: 'agrandir', motif: 'segment de période ou de vue · 33 px' },
+  { selecteur: '.steps button', mode: 'agrandir', motif: 'étape de l’assistant « Nouveau projet » (`nav.steps`) · 38 px' },
   { selecteur: '.bell', mode: 'agrandir', motif: 'cloche de l’en-tête · 40 × 40' },
   { selecteur: '.me', mode: 'agrandir', motif: 'avatar de l’en-tête (menu profil) · 38 × 38' },
   { selecteur: '.credit', mode: 'agrandir', motif: 'pastille de crédits de l’en-tête · 40 px' },
@@ -126,6 +137,11 @@ export const PRIMITIVES_TACTILES: readonly PrimitiveTactile[] = [
   { selecteur: '.pill', mode: 'agrandir', motif: 'pastille cliquable « Ouvrir la fiche », « Cibler Jarvis » (fiche projet) · 27 px' },
   { selecteur: '.jx', mode: 'zone', hauteur: 24, motif: 'geste « Renommer » d’une conversation (Jarvis) · rond de 24 × 24 posé en absolu sur la ligne, dessin gardé' },
   { selecteur: '.jact', mode: 'agrandir', motif: 'geste « Copier » sous une réponse de Jarvis (écran et tiroir) · 78 × 25' },
+  // Relevé n° 2 (G9) · les cibles encore sous 44 px une fois les zones étendues comptées.
+  { selecteur: '.itsteps button', mode: 'agrandir', motif: 'étape de « Nouvelle itération » (`ol.itsteps`) · 42 px' },
+  { selecteur: '.bladd', mode: 'agrandir', motif: '« Ajouter une hypothèse » de la Boucle · 188 × 36 (34 sous le zoom de Résultats)' },
+  { selecteur: '.dstar', mode: 'zone', hauteur: 28, motif: 'menu « … » d’une carte de fichier (Bibliothèque) · rond de 28 × 28 en coin de carte, 27 à l’écran, dessin gardé' },
+  { selecteur: '.dtr .dstar', mode: 'zone', hauteur: 28, ligne: { rembourrage: 6, ecart: 4 }, motif: 'menu « … » d’une ligne de la liste (Bibliothèque) · 28 × 28 dans une ligne de 42 espacée de 4' },
   { selecteur: '.xtabs button', mode: 'agrandir', motif: 'onglets « Toutes les pubs / Tendance / Suivies » (Pubs du moment) · 26 px' },
   { selecteur: '.xfc', mode: 'agrandir', motif: 'tri et filtres (Pubs du moment) · 29 à 31 px' },
   { selecteur: '.xi', mode: 'agrandir', motif: 'icône « Sauvegarder » d’une carte (Pubs du moment) · 32 × 32' },
@@ -138,7 +154,12 @@ export const PRIMITIVES_TACTILES: readonly PrimitiveTactile[] = [
   { selecteur: '.facts button', mode: 'agrandir', motif: 'case de sélection d’un dossier (Bibliothèque) · 28 × 28' },
   { selecteur: '.dchk', mode: 'zone', hauteur: 26, motif: 'case de sélection d’un fichier, carte de la grille (Bibliothèque) · 26 × 26, bordure dessinée' },
   { selecteur: '.dtr .dchk', mode: 'zone', hauteur: 22, ligne: { rembourrage: 6, ecart: 4 }, motif: 'case d’un fichier ou d’un dossier, ligne de la liste (Bibliothèque) · 22 × 22 dans une colonne de 30, lignes de 42 espacées de 4 · pas de 43,7 px à l’écran' },
+  // Parcours téléphone complet (main 95506420) · la pastille d'un tag du drive, 102 × 26 à 390 et 360 (27 px posés, 25,5 à
+  // l'écran sous le zoom 0,95). Une bordure et un fond dessinés · `agrandir` l'épaissirait, `deborder` remplacerait sa
+  // bordure. Les pastilles passent à la ligne (`.tgl{gap:6px;flex-wrap:wrap}`) · la marge porte le pas des rangées à la cible.
+  { selecteur: '.tgchip', mode: 'zone', hauteur: 27, ligne: { rembourrage: 0, ecart: 6 }, motif: 'pastille d’un tag (« Inspiration », Bibliothèque) · 102 × 26, bordure et fond dessinés, rangées espacées de 6' },
   { selecteur: '.astrip-b', mode: 'agrandir', motif: 'retour à l’outil du bandeau Admin+ · 28 px' },
+  { selecteur: '.amc', mode: 'agrandir', motif: 'case de la matrice des droits (Admin · Rôles & droits) · 76 × 30, 102 cases espacées de 4 px' },
   { selecteur: '.pal .res a', mode: 'agrandir', motif: 'entrée de la palette ⌘K (page, projet, action, thème) · 39 px' },
   { selecteur: '.search', mode: 'agrandir', motif: 'bouton « Rechercher » de l’en-tête, rond de 44 px au téléphone (`en-tete`) · 39,6 px à l’écran sous le zoom de la Veille' },
 ];

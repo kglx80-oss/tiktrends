@@ -189,7 +189,7 @@ describe('menu « … » d’une carte de dossier · grille', () => {
     expect(etat(h)).toEqual([['ouvrir', null, ''], ['renommer', 'true', REFUS_DOSSIER.systemeRenommer], ['deplacer', 'true', REFUS_DOSSIER.systemeDeplacer]]);
     await clic(entree(h, 'renommer'));
     await clic(entree(h, 'deplacer'));
-    expect([h.querySelector('[role="dialog"]'), menu(h)!.querySelector('[data-destination]'), f.renommer.mock.calls.length, f.deplacer.mock.calls.length]).toEqual([null, null, 0, 0]);
+    expect([document.querySelector('[role="dialog"]'), menu(h)!.querySelector('[data-destination]'), f.renommer.mock.calls.length, f.deplacer.mock.calls.length]).toEqual([null, null, 0, 0]);
     expect(declencheur(h, 'Système')!.closest('.fcard')!.querySelector('.ftb')).toBeTruthy();
   });
 
@@ -201,7 +201,7 @@ describe('menu « … » d’une carte de dossier · grille', () => {
     await ouvrir(h, 'Photos produit');
     expect(etat(h)).toEqual([['ouvrir', null, ''], ['renommer', 'true', LS], ['deplacer', 'true', LS], ['tag', 'true', LS], ['telecharger', 'true', LS], ['corbeille', 'true', LS]]);
     await clic(entree(h, 'renommer'));
-    expect(h.querySelector('[role="dialog"]'), 'la fenêtre de renommage s’ouvre en lecture seule').toBeNull();
+    expect(document.querySelector('[role="dialog"]'), 'la fenêtre de renommage s’ouvre en lecture seule').toBeNull();
     await act(async () => { entree(h, 'deplacer')!.focus(); });
     await touche(document.activeElement, 'ArrowRight');
     expect(menu(h)!.querySelector('[data-destination]')).toBeNull();

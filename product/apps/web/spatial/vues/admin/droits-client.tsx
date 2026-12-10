@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { Ic } from '../../communs';
+import { useState, useTransition, type ReactNode } from 'react';
+import { LARGEUR_MIN_TABLE_TELEPHONE, styleTableTelephone } from '@tiktrends/core';
+import { Ic, useTelephone } from '../../communs';
 import { enregistrerMatriceAction, enregistrerStaffAction, retirerStaffAction } from '../../../app/actions/equipe';
 import { DialogueSpatial } from '../marque/interactifs';
 
@@ -39,6 +40,20 @@ export function MatriceDroitsSpatiale({ roles, lignes, verrouille }: {
       ))}
     </div>
   );
+}
+
+/**
+ * La table « Équipe interne » · au téléphone, elle DÉFILE de côté (le patron
+ * des tables d'argent, #1167 · `styleTableDefilante`) au lieu de serrer ses
+ * colonnes dans la tuile (courriels rognés, pastilles l'une sur l'autre).
+ * Largeur mesurée · `LARGEUR_MIN_TABLE_TELEPHONE.equipe`. Au bureau, la table
+ * vit dans une demi-tuile (`.agrid2`) · aucun style, la maquette tient.
+ * Sans membre, la table ne défile pas (`styleTableTelephone`) · « Aucun
+ * membre inscrit… » tient dans la largeur de l'écran.
+ */
+export function TableEquipe({ lignes, children }: { lignes: number; children: ReactNode }) {
+  const telephone = useTelephone();
+  return <div className="atable" data-table="equipe" style={telephone ? styleTableTelephone(LARGEUR_MIN_TABLE_TELEPHONE.equipe, lignes) : undefined}>{children}</div>;
 }
 
 export function InviterMembre({ roles }: { roles: ReadonlyArray<{ cle: string; libelle: string }> }) {

@@ -75,7 +75,7 @@ describe('Spatial · cibles tactiles (règles)', () => {
 
   it('une case dessinée (`zone`) ne reçoit ni taille, ni bordure, ni fond · seule une ligne trop serrée lui donne une marge verticale', () => {
     const zones = PRIMITIVES_TACTILES.filter((p) => p.mode === 'zone');
-    expect(zones.map((p) => p.selecteur)).toEqual(['.jx', '.dchk', '.dtr .dchk']);
+    expect(zones.map((p) => p.selecteur)).toEqual(['.jx', '.dstar', '.dtr .dstar', '.dchk', '.dtr .dchk', '.tgchip']);
     for (const z of [1, ...Object.values(ZOOM_VUE_SECTION)]) {
       for (const p of zones) expect(Object.keys(styleCibleTactile(p, z)).filter((k) => !/^margin(Top|Bottom)$/.test(k)), `${p.selecteur} · le dessin changerait`).toEqual([]);
     }
@@ -83,6 +83,9 @@ describe('Spatial · cibles tactiles (règles)', () => {
     expect(styleCibleTactile(grille, 0.95), 'la carte de la grille n’est pas une ligne').toEqual({});
     const liste = zones.find((p) => p.selecteur === '.dtr .dchk')!;
     expect(styleCibleTactile(liste, 0.95), 'Bibliothèque (0,95) · lignes de 42 + 4 · 47 voulus').toEqual({ marginTop: '4.5px', marginBottom: '4.5px' });
+    expect(styleCibleTactile(zones.find((p) => p.selecteur === '.dstar')!, 0.95), '« … » de la carte n’est pas une ligne').toEqual({});
+    expect(styleCibleTactile(zones.find((p) => p.selecteur === '.dtr .dstar')!, 0.95), '« … » d’une ligne · 28 px dans une ligne de 42 + 4').toEqual({ marginTop: '1.5px', marginBottom: '1.5px' });
+    expect(styleCibleTactile(zones.find((p) => p.selecteur === '.tgchip')!, 0.95), 'pastille de tag · 27 px, rangées espacées de 6 · 47 voulus').toEqual({ marginTop: '7px', marginBottom: '7px' });
   });
 
   it('le pas d’une ligne (2 rembourrages + boîte de marge de la case + écart) atteint la cible À L’ÉCRAN sous chaque zoom', () => {
@@ -114,5 +117,41 @@ describe('Spatial · cibles tactiles (règles)', () => {
 
   it('le filtre interactif · liens, boutons, champs, résumés et rôles ARIA de contrôle', () => {
     for (const s of ['a[href]', 'button', 'select', 'textarea', 'summary', '[role=switch]', '[role=tab]']) expect(SELECTEUR_INTERACTIF.split(',')).toContain(s);
+  });
+});
+
+describe('Cibles isolées · site d’une marque et « Retirer cette règle » (relecture de #1189)', () => {
+  it('le lien du site · 13 + 2 × 16 ≥ 44, marges négatives égales, et devant les compteurs', async () => {
+    const { styleLienSeulTelephone, LIGNE_SITE_MARQUE_PX } = await import('../src');
+    const s = styleLienSeulTelephone();
+    expect(LIGNE_SITE_MARQUE_PX + 2 * parseFloat(s.paddingTop!)).toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
+    expect([s.paddingBottom, s.marginTop, s.marginBottom]).toEqual([s.paddingTop, `-${s.paddingTop}`, `-${s.paddingTop}`]);
+    expect(s.position, 'sans `relative`, le `small` suivant passe devant la zone').toBe('relative');
+  });
+
+  it('un lien seul sous le zoom de sa vue · 44 px À L’ÉCRAN, et `inline-flex` sur demande (parcours téléphone complet)', async () => {
+    const { styleLienSeulTelephone, LIGNES_LIENS_SEULS, ZOOM_VUE_SECTION } = await import('../src');
+    const zoom = ZOOM_VUE_SECTION.veille!;
+    const s = styleLienSeulTelephone(LIGNES_LIENS_SEULS.courant, { zoom, affichage: 'inline-flex' });
+    expect((LIGNES_LIENS_SEULS.courant + 2 * parseFloat(s.paddingTop!)) * zoom, '« Tous les formats » sous 44 px à l’écran (zoom 0,9)').toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
+    expect(s.display).toBe('inline-flex');
+    expect(LIGNES_LIENS_SEULS.petit + 2 * parseFloat(styleLienSeulTelephone(LIGNES_LIENS_SEULS.petit).paddingTop!)).toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
+    expect(styleLienSeulTelephone(), 'le site d’une marque change').toEqual(styleLienSeulTelephone(13, { zoom: 1 }));
+    // La marge de la feuille est gardée (relecture de #1193) · « Tous les formats », 14 px.
+    const { MARGE_BAS_RETOUR_PX } = await import('../src');
+    const r = styleLienSeulTelephone(LIGNES_LIENS_SEULS.courant, { zoom, affichage: 'inline-flex', margeBas: MARGE_BAS_RETOUR_PX });
+    expect(parseFloat(r.paddingBottom!) + parseFloat(r.marginBottom!), 'la suite remonte · la marge de la feuille est écrasée').toBe(MARGE_BAS_RETOUR_PX);
+  });
+
+  it('« Retirer » · la zone ne mord ni sur le texte de la règle, ni sur la zone de la rangée voisine', async () => {
+    const { styleRetirerTelephone, PASTILLE_REGLE, ecartRangeesPastilles } = await import('../src');
+    const r = styleRetirerTelephone();
+    const deborde = (CIBLE_TACTILE_PX - PASTILLE_REGLE.croix) / 2;
+    expect(PASTILLE_REGLE.ecart + parseFloat(r.croix.marginLeft!), 'la zone mord sur le texte').toBeGreaterThanOrEqual(deborde);
+    const pas = PASTILLE_REGLE.hauteur + parseFloat(r.rangee.rowGap!);
+    expect(pas, 'deux zones de 44 px de rangées voisines se chevauchent').toBeGreaterThanOrEqual(CIBLE_TACTILE_PX);
+    expect(ecartRangeesPastilles(26, 6, 44)).toBe(18);
+    expect(ecartRangeesPastilles(50, 6, 44), 'une pastille assez haute garde son écart').toBe(6);
+    expect(r.zone.width).toBe(`${CIBLE_TACTILE_PX}px`);
   });
 });
