@@ -9,7 +9,7 @@ import { canAccess, FEATURES, roleAtLeast } from '../../../../lib/rbac';
 import { effectiveAccess } from '../../../../lib/access';
 import { lireVocabulaire } from '../../../../lib/veille-tags';
 import { refusEcritureBibliotheque, refusLectureBibliotheque, TEXTE_REFUS_BIBLIOTHEQUE } from '../../../../lib/bibliotheque-acces';
-import { getActiveBrand } from '../../../../lib/brands';
+import { getPorteeMarques } from '../../../../lib/brands';
 import { listerSortiesStudiosBibliotheque, sortieCommeAsset } from '../../../../lib/studios/bibliotheque';
 import { lireUtilisationsBibliotheque } from '../../../../lib/studios/bibliotheque-utilisations';
 import { listerCreationsHistoriques, creationCommeAsset } from '../../../../lib/creations-historiques';
@@ -74,9 +74,10 @@ export default async function BibliothequeSpatiale({ searchParams }: { searchPar
   const refusEcriture = refusEcritureBibliotheque(s);
   const admin = roleAtLeast(s.role, 'admin');
 
-  // La portée de la session · l'espace et la marque active (ses médias et les communs), la même que `listAssets`.
-  const marque = await getActiveBrand(s.workspaceId, s.user.id);
-  const portee = { workspaceId: s.workspaceId, marque: marque?.id ?? null };
+  // La portée de la session · l'espace et la marque active (ses médias et les communs), sinon les marques
+  // LISIBLES et les communs (membre restreint · ses seules marques), la même que `listAssets`.
+  const { active: marque, lisibles } = await getPorteeMarques(s.workspaceId, s.user.id);
+  const portee = { workspaceId: s.workspaceId, marque: marque?.id ?? null, lisibles };
   // Lot 12 · le vocabulaire de tags de la Veille (marque active) PROPOSÉ à la saisie d'un tag de fichier · lu seulement pour qui a la Veille, lecture seule.
   const veilleOuverte = canAccess(effectiveAccess(s), FEATURE_VEILLE);
   const [vivants, jetes, comptes, lignesDossiers, studios, anciennes, driveState, utilisations, vocabulaire] = await Promise.all([

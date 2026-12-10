@@ -8,7 +8,7 @@ import {
 import { getSession } from '../../../../../lib/auth';
 import { FEATURES, canAccess, denyReason } from '../../../../../lib/rbac';
 import { effectiveAccess } from '../../../../../lib/access';
-import { getActiveBrand } from '../../../../../lib/brands';
+import { filtreMarquesLisibles, getPorteeMarques } from '../../../../../lib/brands';
 import { radarState } from '../../../../../lib/radar';
 import { Tendances } from '../../../../../spatial/vues/formats/Tendances';
 import { AccesFerme } from '../../../../../spatial/vues/formats/AccesFerme';
@@ -36,10 +36,12 @@ export default async function TendancesSpatial() {
 
   const maintenant = Date.now();
   const depuis = new Date(maintenant - 3 * FENETRE_TENDANCE_JOURS * JOUR);
-  const marque = await getActiveBrand(s.workspaceId, s.user.id);
+  // Marque active, sinon les marques LISIBLES de la session (`getPorteeMarques` · un membre restreint ne lit que les siennes).
+  const portee = await getPorteeMarques(s.workspaceId, s.user.id);
+  const marque = portee.active;
   const [annonces, suivis, marche, radar] = await Promise.all([
-    lireSauvegardes(s, marque),
-    lireSuivis(s, marque),
+    lireSauvegardes(s, portee),
+    lireSuivis(s, portee),
     db
       ? db.select({
         creeLe: schema.marketCreatives.createdAt, hookType: schema.marketCreatives.hookType,
@@ -48,7 +50,7 @@ export default async function TendancesSpatial() {
         jours: schema.marketCreatives.daysRunning, plateforme: schema.marketCreatives.platform,
       }).from(schema.marketCreatives).where(and(
         eq(schema.marketCreatives.workspaceId, s.workspaceId),
-        ...(marque ? [eq(schema.marketCreatives.brandId, marque.id)] : []),
+        marque ? eq(schema.marketCreatives.brandId, marque.id) : filtreMarquesLisibles(schema.marketCreatives.brandId, portee.lisibles, { communs: true }),
         gte(schema.marketCreatives.createdAt, depuis),
       )).limit(5000)
       : Promise.resolve([]),

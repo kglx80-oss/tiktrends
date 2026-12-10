@@ -275,7 +275,7 @@ describe('la garde · lecture de la Bibliothèque, portée de la session', () =>
     expect((await lire({ type: 'dossier', dossier: 'r:assets' }, null)).medias.map((m) => m.name)).toEqual(['etiquette secrete B.png']);
   });
   it('la lecture ciblée du lien interne · le fichier vivant de la portée, et rien d’autre', async () => {
-    const A1 = { workspaceId: ids.wsA, marque: ids.brandA1 };
+    const A1 = { workspaceId: ids.wsA, marque: ids.brandA1, lisibles: [ids.brandA1] };
     expect((await lireMediaCible(A1, F.ancien))?.name).toBe('Étiquette d’hiver 2019.png');
     const hors = await idsDe(sql`name in ('etiquette corbeille.png', 'etiquette A2.png', 'etiquette secrete B.png')`);
     expect(hors.length).toBe(3);
