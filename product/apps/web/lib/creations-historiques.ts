@@ -4,7 +4,7 @@ import { db, schema } from '@tiktrends/db';
 import { elementCreationHistorique, SORTES_CREATION_HISTORIQUE, STATUT_CREATION_LIVREE, LIMITE_BIBLIOTHEQUE, type ElementCreationHistorique } from '@tiktrends/core';
 import { getSession } from './auth';
 import { roleAtLeast } from './rbac';
-import { getActiveBrand } from './brands';
+import { filtreMarquesLisibles, getPorteeMarques } from './brands';
 import type { AssetItem } from '../app/actions/assets';
 
 /**
@@ -12,7 +12,9 @@ import type { AssetItem } from '../app/actions/assets';
  * retirés le 10/10), pour la bibliothèque `/assets` · LECTURE SEULE.
  *
  * Portée : celle de la bibliothèque (`listAssets`) · l'espace de la session,
- * la marque active si elle est posée, sinon toutes les marques de l'espace.
+ * la marque active si elle est posée, sinon les marques LISIBLES de la session
+ * (`getPorteeMarques` · toutes pour un membre sans restriction, ses seules
+ * marques pour un membre restreint).
  * `generations` n'a pas d'espace direct · il est relu par la marque. Aucune
  * écriture, aucun appel fournisseur ; la sélection vit dans le noyau
  * (`elementCreationHistorique`).
@@ -20,7 +22,7 @@ import type { AssetItem } from '../app/actions/assets';
 export async function listerCreationsHistoriques(limite: number = LIMITE_BIBLIOTHEQUE): Promise<ElementCreationHistorique[] & { tronque?: boolean }> {
   const s = await getSession();
   if (!s || !db || !roleAtLeast(s.role, 'member')) return [];
-  const active = await getActiveBrand(s.workspaceId, s.user.id);
+  const { active, lisibles } = await getPorteeMarques(s.workspaceId, s.user.id);
   const G = schema.generations;
   const borne = Math.max(1, Math.min(Math.trunc(limite), LIMITE_BIBLIOTHEQUE));
   const B = schema.brands;
@@ -28,7 +30,7 @@ export async function listerCreationsHistoriques(limite: number = LIMITE_BIBLIOT
     .from(G).innerJoin(B, eq(G.brandId, B.id))
     .where(and(
       eq(B.workspaceId, s.workspaceId),
-      ...(active ? [eq(G.brandId, active.id)] : []),
+      active ? eq(G.brandId, active.id) : filtreMarquesLisibles(G.brandId, lisibles, { communs: false }),
       eq(G.status, STATUT_CREATION_LIVREE),
       inArray(G.kind, SORTES_CREATION_HISTORIQUE as unknown as Array<'ad' | 'image' | 'video' | 'script' | 'copy'>),
     ))
