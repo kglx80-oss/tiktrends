@@ -6,6 +6,7 @@ import { adsmapGuard } from '../../lib/adsmap-guard';
 import { logAndTranslate } from '../../lib/error-log';
 import { invalidateJarvisMemory, briefConceptBeforeLaunch } from '../../lib/jarvis-memory';
 import { ensureGraphPath } from '../../lib/adsmap-path';
+import { filtreAtteignables, getMarquesAtteignables } from '../../lib/portee-identifiant';
 
 /**
  * Passerelles entre le reste du produit et ADSMAP.
@@ -30,6 +31,11 @@ export interface BridgeResult { ok?: true; adId?: string; conceptId?: string; pr
  * Le cahier des charges type ces ads à part (§5) : on ne reprend pas une pub
  * concurrente comme une idée maison, on assume qu'on en reprend la structure, et
  * le verdict dira si elle transpose.
+ *
+ * Restrictions de marque · la sauvegarde doit être ATTEIGNABLE par la session
+ * (commune, ou d'une marque permise · `getMarquesAtteignables`, règle au noyau)
+ * · un membre restreint à A ne recopie jamais dans A la sauvegarde de B ; la
+ * réponse est celle d'une sauvegarde inconnue, rien n'est créé.
  */
 export async function trackSavedAdAction(ref: { platform: string; externalId: string }): Promise<BridgeResult> {
   const g = await guard();
@@ -44,6 +50,7 @@ export async function trackSavedAdAction(ref: { platform: string; externalId: st
         eq(schema.savedAds.workspaceId, g.s.workspaceId),
         eq(schema.savedAds.platform, ref.platform),
         eq(schema.savedAds.externalId, ref.externalId),
+        filtreAtteignables(schema.savedAds.brandId, await getMarquesAtteignables(g.s.workspaceId, g.s.user.id)),
       ))
       .limit(1);
     if (!saved) return { error: 'Pub sauvegardée introuvable.' };

@@ -23,8 +23,21 @@ import { decisionDepotRelu, OCTETS_RELUS_DEPOT, MESSAGES_RELECTURE_DEPOT, valide
 import { safeFetch } from '@tiktrends/integrations/src/safe-fetch';
 import { decideImportedImage, octetsDataUri } from '../../lib/import-image';
 import { refusEcritureBibliotheque, refusLectureBibliotheque, TEXTE_REFUS_BIBLIOTHEQUE } from '../../lib/bibliotheque-acces';
+import { filtreAtteignables, getMarquesAtteignables } from '../../lib/portee-identifiant';
 
 type SessionBibliotheque = NonNullable<Awaited<ReturnType<typeof getSession>>>;
+
+/**
+ * Restrictions de marque · le filtre des fichiers qu'une action désignée par
+ * IDENTIFIANT a le droit de toucher (`getMarquesAtteignables`, règle au noyau
+ * `marquesAtteignables`) · un membre restreint à A n'écrit jamais un fichier
+ * de B, quel que soit l'id envoyé. Hors portée, le fichier n'est pas trouvé ·
+ * la réponse est celle d'un id inconnu. Un membre sans restriction · aucun
+ * filtre (`undefined`), la requête d'avant ; les fichiers communs restent.
+ */
+async function fichiersAtteignables(s: SessionBibliotheque) {
+  return filtreAtteignables(schema.assets.brandId, await getMarquesAtteignables(s.workspaceId, s.user.id));
+}
 
 /**
  * La feature `assets` du catalogue (`lib/rbac.ts` · rôle ET offre), appliquée à
@@ -251,7 +264,7 @@ export async function toggleAssetAiAction(input: { id: string; useForAi: boolean
   if ('error' in g) return { error: g.error };
   const { s } = g;
   if (!db) return { error: GUARD.session() };
-  await db.update(schema.assets).set({ useForAi: input.useForAi }).where(and(eq(schema.assets.id, input.id), eq(schema.assets.workspaceId, s.workspaceId)));
+  await db.update(schema.assets).set({ useForAi: input.useForAi }).where(and(eq(schema.assets.id, input.id), eq(schema.assets.workspaceId, s.workspaceId), await fichiersAtteignables(s)));
   return { ok: true };
 }
 
@@ -279,10 +292,11 @@ export async function basculerAssetsIaAction(input: { ids: string[]; useForAi: b
   const v = validerIaSelection(input?.ids, input?.useForAi);
   if (!v.ok) return { error: v.raison };
   const A = schema.assets;
+  const atteignables = await fichiersAtteignables(s);
   try {
     const n = await db.transaction(async (tx) => {
       const maj = await tx.update(A).set({ useForAi: v.useForAi })
-        .where(and(eq(A.workspaceId, s.workspaceId), inArray(A.id, v.ids)))
+        .where(and(eq(A.workspaceId, s.workspaceId), inArray(A.id, v.ids), atteignables))
         .returning({ id: A.id });
       if (maj.length !== v.ids.length) throw new SelectionIncomplete();
       return maj.length;
@@ -319,10 +333,11 @@ export async function mettreAssetsCorbeilleAction(input: { ids: string[] }): Pro
   const v = validerSelectionFichiers(input?.ids);
   if (!v.ok) return { error: v.raison };
   const A = schema.assets;
+  const atteignables = await fichiersAtteignables(s);
   try {
     const n = await db.transaction(async (tx) => {
       const maj = await tx.update(A).set({ deletedAt: new Date() })
-        .where(and(eq(A.workspaceId, s.workspaceId), inArray(A.id, v.ids), isNull(A.deletedAt)))
+        .where(and(eq(A.workspaceId, s.workspaceId), inArray(A.id, v.ids), isNull(A.deletedAt), atteignables))
         .returning({ id: A.id });
       if (maj.length !== v.ids.length) throw new SelectionIncomplete();
       return maj.length;
@@ -348,10 +363,11 @@ export async function restaurerAssetsAction(input: { ids: string[] }): Promise<{
   const v = validerSelectionFichiers(input?.ids);
   if (!v.ok) return { error: v.raison };
   const A = schema.assets;
+  const atteignables = await fichiersAtteignables(s);
   try {
     const n = await db.transaction(async (tx) => {
       const maj = await tx.update(A).set({ deletedAt: null })
-        .where(and(eq(A.workspaceId, s.workspaceId), inArray(A.id, v.ids), isNotNull(A.deletedAt)))
+        .where(and(eq(A.workspaceId, s.workspaceId), inArray(A.id, v.ids), isNotNull(A.deletedAt), atteignables))
         .returning({ id: A.id });
       if (maj.length !== v.ids.length) throw new SelectionIncomplete();
       return maj.length;
@@ -389,14 +405,15 @@ export async function renommerAssetAction(input: { id: string; nom: string }): P
   if (typeof input?.id !== 'string' || !ID_MEDIA.test(input.id)) return { error: REFUS_FICHIER.introuvable };
   const id = input.id.toLowerCase();
   const A = schema.assets;
+  const atteignables = await fichiersAtteignables(s);
   try {
     const nom = await db.transaction(async (tx) => {
       const [f] = await tx.select({ name: A.name }).from(A)
-        .where(and(eq(A.id, id), eq(A.workspaceId, s.workspaceId), isNull(A.deletedAt))).for('update');
+        .where(and(eq(A.id, id), eq(A.workspaceId, s.workspaceId), isNull(A.deletedAt), atteignables)).for('update');
       const v = validerRenommageFichier(f ?? null, input?.nom);
       if (!v.ok) throw new RenommageRefuse(v.raison);
       const maj = await tx.update(A).set({ name: v.nom })
-        .where(and(eq(A.id, id), eq(A.workspaceId, s.workspaceId), isNull(A.deletedAt)))
+        .where(and(eq(A.id, id), eq(A.workspaceId, s.workspaceId), isNull(A.deletedAt), atteignables))
         .returning({ id: A.id });
       if (maj.length !== 1) throw new RenommageRefuse(REFUS_FICHIER.introuvable);
       return v.nom;
@@ -420,11 +437,12 @@ export async function basculerTemplateAction(input: { id: string; on: boolean })
   const { s } = g;
   if (!db) return { error: GUARD.session() };
   if (!roleAtLeast(s.role, 'admin')) return { error: 'Seule l’agence (admin) gère les templates.' };
+  const atteignables = await fichiersAtteignables(s);
   const [a] = await db.select({ tags: schema.assets.tags }).from(schema.assets)
-    .where(and(eq(schema.assets.id, input.id), eq(schema.assets.workspaceId, s.workspaceId))).limit(1);
+    .where(and(eq(schema.assets.id, input.id), eq(schema.assets.workspaceId, s.workspaceId), atteignables)).limit(1);
   if (!a) return { error: 'Asset introuvable.' };
   const tags = avecTemplate(a.tags, input.on);
-  await db.update(schema.assets).set({ tags }).where(and(eq(schema.assets.id, input.id), eq(schema.assets.workspaceId, s.workspaceId)));
+  await db.update(schema.assets).set({ tags }).where(and(eq(schema.assets.id, input.id), eq(schema.assets.workspaceId, s.workspaceId), atteignables));
   return { ok: true, isTemplate: input.on };
 }
 
@@ -463,14 +481,15 @@ export async function definirTagsMainAssetAction(input: { id: string; tags: stri
   if (typeof input?.id !== 'string' || !ID_MEDIA.test(input.id)) return { error: REFUS_FICHIER.introuvable };
   const id = input.id.toLowerCase();
   const A = schema.assets;
+  const atteignables = await fichiersAtteignables(s);
   try {
     const main = await db.transaction(async (tx) => {
       const [f] = await tx.select({ tags: A.tags }).from(A)
-        .where(and(eq(A.id, id), eq(A.workspaceId, s.workspaceId), isNull(A.deletedAt))).for('update');
+        .where(and(eq(A.id, id), eq(A.workspaceId, s.workspaceId), isNull(A.deletedAt), atteignables)).for('update');
       if (!f) throw new RenommageRefuse(REFUS_FICHIER.introuvable);
       const v = ecritureTagsMain(f.tags, input?.tags, input?.ia);
       if (!v.ok) throw new RenommageRefuse(v.raison);
-      await tx.update(A).set({ tags: v.tags }).where(and(eq(A.id, id), eq(A.workspaceId, s.workspaceId), isNull(A.deletedAt)));
+      await tx.update(A).set({ tags: v.tags }).where(and(eq(A.id, id), eq(A.workspaceId, s.workspaceId), isNull(A.deletedAt), atteignables));
       return lireTagsFichier(v.tags);
     });
     return { ok: true, main: main.main.map((t) => t.nom), ia: main.ia };
@@ -488,9 +507,10 @@ export async function tagAssetAction(input: { id: string }): Promise<{ ok?: true
   if (!db) return { error: GUARD.session() };
   const client = guardedAnthropic({ workspaceId: s.workspaceId, action: 'assets' });
   if (!client) return { error: GUARD.aiOff() };
-  // Un fichier en corbeille n'est pas analysé (aucun crédit, aucune IA) · même réponse qu'un inconnu.
+  // Un fichier en corbeille, ou d'une marque hors de la portée de la session,
+  // n'est pas analysé (aucun crédit, aucune IA) · même réponse qu'un inconnu.
   const [a] = await db.select({ id: schema.assets.id, kind: schema.assets.kind, url: schema.assets.url, tags: schema.assets.tags })
-    .from(schema.assets).where(and(eq(schema.assets.id, input.id), eq(schema.assets.workspaceId, s.workspaceId), isNull(schema.assets.deletedAt))).limit(1);
+    .from(schema.assets).where(and(eq(schema.assets.id, input.id), eq(schema.assets.workspaceId, s.workspaceId), isNull(schema.assets.deletedAt), await fichiersAtteignables(s))).limit(1);
   if (!a) return { error: 'Asset introuvable.' };
   if (a.kind !== 'image') return { error: 'Le tagging IA ne concerne que les images pour l’instant.' };
 
@@ -545,6 +565,9 @@ export async function tagUntaggedImagesAction(): Promise<{ ok?: true; tagged?: n
       eq(schema.assets.kind, 'image'),
       // La corbeille n'est jamais analysée · aucun crédit ne part sur un fichier jeté.
       isNull(schema.assets.deletedAt),
+      // Ni une marque hors de la portée de la session · un membre restreint à A
+      // ne tague (ni ne dépense pour) les images de B ; les communs restent.
+      await fichiersAtteignables(s),
       sql`(${schema.assets.tags} is null or cardinality(${schema.assets.tags}) = 0)`,
     ))
     .orderBy(desc(schema.assets.createdAt)).limit(20);
@@ -755,13 +778,14 @@ export async function remplacerAssetAction(input: { id: string; jetonDepot: stri
   if (!d.ok) { await retirer(); return { error: d.erreur }; }
   const A = schema.assets;
   const base = db;
+  const atteignables = await fichiersAtteignables(s);
   try {
     await ecrireApresDepot({
       storage: cfg, workspaceId: s.workspaceId, deposes: [url], references,
       ecrire: () => base.transaction(async (tx) => {
         // Un jeton ne sert qu'une fois · deux remplacements concurrents du même dépôt sont mis en file.
         await verrouDepot(tx, cle);
-        const vivant = and(eq(A.id, id), eq(A.workspaceId, s.workspaceId), isNull(A.deletedAt));
+        const vivant = and(eq(A.id, id), eq(A.workspaceId, s.workspaceId), isNull(A.deletedAt), atteignables);
         const [f] = await tx.select({ kind: A.kind, source: A.source, url: A.url }).from(A).where(vivant).for('update');
         const v = decisionRemplacement(f ? { kind: f.kind, source: f.source, url: f.url, contenu: contenuMedia(f.url, objectKeyFromUrl(cfg, f.url) !== null) } : null, { kind: d.kind, url });
         if (!v.ok) throw new RemplacementRefuse(v.raison);
@@ -794,7 +818,7 @@ export async function deleteAssetAction(input: { id: string }): Promise<{ ok?: t
   const { s } = g;
   if (!db) return { error: GUARD.session() };
   if (typeof input?.id !== 'string' || !input.id) return { error: REFUS_SUPPRESSION_HORS_CORBEILLE };
-  const enCorbeille = and(eq(schema.assets.id, input.id), eq(schema.assets.workspaceId, s.workspaceId), isNotNull(schema.assets.deletedAt));
+  const enCorbeille = and(eq(schema.assets.id, input.id), eq(schema.assets.workspaceId, s.workspaceId), isNotNull(schema.assets.deletedAt), await fichiersAtteignables(s));
   const [row] = await db.select({ url: schema.assets.url, source: schema.assets.source })
     .from(schema.assets).where(enCorbeille).limit(1);
   if (!row) return { error: REFUS_SUPPRESSION_HORS_CORBEILLE };
