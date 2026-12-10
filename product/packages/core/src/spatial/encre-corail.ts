@@ -167,3 +167,47 @@ export function styleTexteSecondaireSurAccent(section: SectionSpatiale | null | 
   if (!encreSurAccent(section)) return undefined;
   return estompe === 'couleur' ? { color: 'var(--on)' } : { opacity: 1 };
 }
+
+/**
+ * Une ICÔNE qui hérite de l'encre `--on` mais que la feuille pose sur le VERRE ·
+ * `.ico{background:dégradé;color:var(--on)}`, puis `.pickc .ico{background:#ffffff26}`
+ * remplace le fond sans remplacer l'encre (`svg.i{stroke:currentColor}`). Sous
+ * l'encre sombre, le trait sombre tombe sur le verre sombre · 1,63:1 calculé
+ * (relecture de #1198), sous le 3:1 d'un élément graphique (WCAG 1.4.11). Elle
+ * reprend l'encre du texte (`var(--fg)`), celle que le thème clair lui donne
+ * déjà (`html[data-theme="clair"] .pickc .ico{color:var(--fg)}`) · `undefined`
+ * hors des sections à l'encre sombre, la feuille reste maîtresse.
+ */
+export function styleIconeSurVerre(section: SectionSpatiale | null | undefined): { color: 'var(--fg)' } | undefined {
+  return encreSurAccent(section) ? { color: 'var(--fg)' } : undefined;
+}
+
+/**
+ * Les porteurs d'encre `--on` dont une règle PLUS FORTE de la feuille remplace le
+ * fond (verre) sans remplacer la couleur · la garde (`spatial-icones-sur-verre-rendu`)
+ * les trouve en lisant `spatial.css` et `spatial-clair.css`, et refuse tout
+ * sélecteur absent de cette liste. `corrigee` · un style en ligne du noyau lui
+ * rend une encre lisible, prouvé au rendu ; `dette` · mesuré et laissé hors
+ * correctif (la liste ne peut pas grandir).
+ *
+ * Les rapports des motifs sont CALCULÉS sur la feuille, thème sombre (le clair
+ * donne déjà `color:var(--fg)` à ces icônes) · couches de verre composées sur
+ * les deux extrêmes de l'image floutée (noir / blanc), comme la garde. Le banc
+ * (`next start` + Chromium, 1440 × 900 et 390 × 844, médiane des pixels du
+ * trait · encre sur le fond réel sous le trait) suit, mesuré sur `main` pour
+ * les dettes (elles n'en dépendent pas).
+ */
+export interface IconeSurVerre {
+  readonly selecteur: string;
+  readonly section: SectionSpatiale;
+  readonly statut: 'corrigee' | 'dette';
+  readonly motif: string;
+}
+
+export const ICONES_SUR_VERRE: readonly IconeSurVerre[] = [
+  { selecteur: '.pickc .ico', section: 'studios', statut: 'corrigee', motif: 'Nouveau projet · icônes de « Livrable » et « Point de départ » · encre sombre de Studios sur le verre · `styleIconeSurVerre` · calculé sur la feuille (verre de l’icône, carte, fenêtre, sur base noire / blanche) · 1,61 / 2,66:1 avant, 12,21 / 7,40:1 après · banc · PR #1198' },
+  { selecteur: '.pickc .ico', section: 'jarvis', statut: 'dette', motif: 'Jarvis · tuiles de questions · encre de la maquette (#0b1220) sur le verre, antérieure à l’encre sombre · calculé ≈ 1,53 / 2,53:1 · banc (main, pixels du trait, médiane) · 1,98:1 sombre, 11,39:1 clair' },
+  { selecteur: '.feed .it .ico', section: 'accueil', statut: 'dette', motif: 'Accueil · fil des nouveautés et assistant · encre du corail sur le verre depuis #1185, sauf quand la nouveauté porte sa couleur · calculé ≈ 1,47 / 2,44:1 sur une tuile · banc (main, pixels du trait, médiane) · 1,49 à 1,66:1 sombre, 11,1 à 12,4:1 clair' },
+  { selecteur: '.obpts .ico', section: 'accueil', statut: 'dette', motif: 'Parcours d’accueil · « Créer, Tester, Apprendre » · encre du corail sur le verre depuis #1185 · calculé ≈ 1,47 / 2,44:1 sur une tuile · banc (main, `/onboarding?redo=1`, médiane) · 1,74 à 1,76:1 sombre, 10,6 à 10,7:1 clair' },
+  { selecteur: '.obopt .ico', section: 'accueil', statut: 'dette', motif: 'Parcours d’accueil · profils non choisis · encre du corail sur le verre depuis #1185 · calculé ≈ 1,47 / 2,44:1 sur une tuile · banc (main, étape « Tu es plutôt… », médiane) · 1,75 à 1,78:1 sombre, 9,1 à 10,7:1 clair' },
+];
